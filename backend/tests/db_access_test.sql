@@ -1,0 +1,112 @@
+-- Who can do what, checked as each Supabase role. Run via run_db_access_test.sh.
+\set ON_ERROR_STOP on
+\set QUIET on
+\pset format unaligned
+\pset tuples_only on
+
+-- Runs a statement as a role (and login), and returns 'denied' or the number
+-- of rows it returned or changed.
+create function pg_temp.try(who text, uid text, stmt text) returns text language plpgsql as $$
+declare n bigint;
+begin
+    perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', who)::text, true);
+    execute format('set local role %I', who);
+    begin
+        execute stmt;
+        get diagnostics n = row_count;
+    exception when insufficient_privilege then
+        reset role;
+        return 'denied';
+    end;
+    reset role;
+    return n::text;
+end $$;
+
+create function pg_temp.expect(label text, got text, want text) returns text language plpgsql as $$
+begin
+    if got is distinct from want then
+        raise exception 'FAIL: % (got %, wanted %)', label, got, want;
+    end if;
+    return 'ok - ' || label;
+end $$;
+
+begin;
+
+-- Ann and Bob are players in a qualifier (Bob marks Ann's card); Cat is coach.
+\set ann '00000000-0000-0000-0000-00000000000a'
+\set bob '00000000-0000-0000-0000-00000000000b'
+\set cat '00000000-0000-0000-0000-00000000000c'
+\set newbie '00000000-0000-0000-0000-00000000000d'
+\set course '00000000-0000-0000-0000-0000000000c1'
+\set hole '00000000-0000-0000-0000-0000000000f1'
+\set round '00000000-0000-0000-0000-0000000000e1'
+insert into auth.users (id) values (:'ann'), (:'bob'), (:'cat'), (:'newbie');
+insert into players (id, full_name, role) values (:'ann', 'Ann', 'player'), (:'bob', 'Bob', 'player'), (:'cat', 'Cat', 'coach');
+insert into courses (id, name) values (:'course', 'Test Course');
+insert into holes (id, course_id, hole_number, par, handicap) values (:'hole', :'course', 1, 4, 1);
+insert into tournaments (name, course_id, slug) values ('Test', :'course', 'access-test');
+insert into rounds (id, player_id, course_id, round_type, marked_by) values (:'round', :'ann', :'course', 'qualifier', :'bob');
+insert into hole_scores (round_id, hole_id, strokes) values (:'round', :'hole', 5);
+insert into combine_sessions (player_id, combine_type, attempts, total_points) values (:'ann', 'driver', '[]', 10);
+
+-- Anonymous visitor (public key only)
+select pg_temp.expect('anon cannot read ' || t, pg_temp.try('anon', null, 'select 1 from ' || t), 'denied')
+from unnest(array['courses', 'holes', 'tournaments', 'rounds_admin_view']) t;
+select pg_temp.expect('anon sees no rows in ' || t, pg_temp.try('anon', null, 'select 1 from ' || t), '0')
+from unnest(array['players', 'rounds', 'hole_scores', 'combine_sessions']) t;
+select pg_temp.expect('anon cannot delete from ' || t, pg_temp.try('anon', null, 'delete from ' || t), 'denied')
+from unnest(array['courses', 'holes', 'tournaments', 'rounds', 'hole_scores', 'combine_sessions', 'rounds_admin_view']) t;
+
+-- Player
+select pg_temp.expect('player reads own ' || t, pg_temp.try('authenticated', :'ann', 'select 1 from ' || t), '1')
+from unnest(array['players', 'rounds', 'hole_scores', 'combine_sessions']) t;
+select pg_temp.expect('player sees nobody else''s ' || t, pg_temp.try('authenticated', :'bob', 'select 1 from ' || t), '0')
+from unnest(array['rounds', 'hole_scores', 'combine_sessions']) t;
+select pg_temp.expect('player cannot: ' || s, pg_temp.try('authenticated', :'ann', s), 'denied')
+from unnest(array[
+    'update hole_scores set strokes = 3',
+    'delete from hole_scores',
+    'update rounds set completed_at = now(), marker_signed_at = now()',
+    'update rounds set marked_by = null',
+    'update rounds set is_qualifying = true, summary_strokes = 60',
+    'insert into rounds (player_id, round_type, summary_strokes) values (auth.uid(), ''qualifier'', 60)',
+    'delete from rounds',
+    'update combine_sessions set total_points = 999',
+    'select 1 from rounds_admin_view',
+    'delete from rounds_admin_view',
+    'update courses set name = ''x''',
+    'update holes set par = 5'
+]) s;
+select pg_temp.expect('player cannot become coach', pg_temp.try('authenticated', :'ann', 'update players set role = ''coach'''), '0');
+
+-- Sign-up, exactly as Login.jsx inserts it
+select pg_temp.expect('sign-up cannot claim coach', pg_temp.try('authenticated', :'newbie',
+    format('insert into players (id, full_name, role, team) values (%L, ''New'', ''coach'', ''men'')', :'newbie')), 'denied');
+select pg_temp.expect('sign-up creates own player row', pg_temp.try('authenticated', :'newbie',
+    format('insert into players (id, full_name, role, team) values (%L, ''New'', ''player'', ''men'')', :'newbie')), '1');
+
+-- Coach login
+select pg_temp.expect('coach reads all players', pg_temp.try('authenticated', :'cat', 'select 1 from players'), '4');
+select pg_temp.expect('coach reads all ' || t, pg_temp.try('authenticated', :'cat', 'select 1 from ' || t), '1')
+from unnest(array['rounds', 'hole_scores', 'combine_sessions']) t;
+
+-- Backend (service key)
+select pg_temp.expect('service reads ' || t, pg_temp.try('service_role', null, 'select 1 from ' || t), '1')
+from unnest(array['courses', 'holes', 'tournaments', 'rounds', 'hole_scores', 'combine_sessions', 'rounds_admin_view']) t;
+select pg_temp.expect('service can: ' || s, pg_temp.try('service_role', null, s), '1')
+from unnest(array[
+    'update hole_scores set strokes = 4',
+    'update rounds set completed_at = now()',
+    'update combine_sessions set total_points = 11',
+    'update courses set name = ''Renamed''',
+    'insert into rounds (player_id, course_id) select player_id, course_id from rounds'
+]) s;
+
+-- Table Editor (postgres): the admin view shows names and can delete a round
+select pg_temp.expect('table editor sees rounds with names', pg_temp.try('postgres', null,
+    'select 1 from rounds_admin_view where player_name = ''Ann'''), '2');
+select pg_temp.expect('table editor deletes a round', pg_temp.try('postgres', null,
+    format('delete from rounds_admin_view where round_id = %L', :'round')), '1');
+select pg_temp.expect('its scores are gone too', (select count(*)::text from hole_scores), '0');
+
+rollback;

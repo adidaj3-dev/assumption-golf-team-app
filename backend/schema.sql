@@ -72,7 +72,11 @@ create table hole_scores (
 alter publication supabase_realtime add table rounds;
 alter publication supabase_realtime add table hole_scores;
 
--- Row Level Security: players manage their own rounds/scores, coaches see everything
+-- Row Level Security: players read their own rounds/scores, coaches read
+-- everything, and only the backend (service role) writes them.
+alter table courses enable row level security;
+alter table holes enable row level security;
+alter table tournaments enable row level security;
 alter table rounds enable row level security;
 alter table hole_scores enable row level security;
 alter table players enable row level security;
@@ -104,14 +108,18 @@ create policy "coaches read all players" on players
 create policy "users can create own player row" on players
     for insert with check (auth.uid() = id and role = 'player');
 
-create policy "players manage own rounds" on rounds
-    for all using (auth.uid() = player_id);
+-- Read-only on purpose. Who may write a score (the marker rule on qualifier
+-- cards, signing, coach corrections) is enforced in backend/main.py, so a
+-- write policy here would let a player skip those rules by calling Supabase
+-- directly with their own login.
+create policy "players read own rounds" on rounds
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all rounds" on rounds
     for select using (is_coach());
 
-create policy "players manage own hole_scores" on hole_scores
-    for all using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
+create policy "players read own hole_scores" on hole_scores
+    for select using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
 
 create policy "coaches read all hole_scores" on hole_scores
     for select using (is_coach());
@@ -133,8 +141,9 @@ create table combine_sessions (
 
 alter table combine_sessions enable row level security;
 
-create policy "players manage own combine_sessions" on combine_sessions
-    for all using (auth.uid() = player_id);
+-- Read-only for the same reason as rounds: the backend works out the points.
+create policy "players read own combine_sessions" on combine_sessions
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all combine_sessions" on combine_sessions
     for select using (is_coach());
@@ -234,7 +243,11 @@ create policy "anyone signed in reads wolf_hole_decisions" on wolf_hole_decision
 -- from this view) cascades to remove that round's hole_scores too, via
 -- the INSTEAD OF DELETE trigger below — this is the quickest way to clear
 -- out a dormant/mistaken round straight from Supabase.
-create or replace view rounds_admin_view as
+--
+-- security_invoker makes the view follow the row rules of whoever is asking.
+-- Without it the view would show every player's rounds to anyone with the
+-- public key. The Table Editor connects as postgres, so it still sees it all.
+create or replace view rounds_admin_view with (security_invoker = true) as
 select
     p.full_name as player_name,
     case
@@ -463,3 +476,9 @@ create table drill_assignments (
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
+
+-- Second lock behind the row rules: take away table permissions the browser
+-- never needs, so one mistaken policy can't reopen writes. The backend
+-- (service role) and the Table Editor (postgres) are not affected.
+revoke all on courses, holes, tournaments, rounds_admin_view from anon, authenticated;
+revoke insert, update, delete, truncate on rounds, hole_scores, combine_sessions from anon, authenticated;
