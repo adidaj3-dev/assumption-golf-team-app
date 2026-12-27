@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { api } from '../profilesApi.js'
 import PlayerProfile from '../components/PlayerProfile.jsx'
 import RosterGrid from '../components/RosterGrid.jsx'
 import { ui } from '../components/profileStyles.js'
@@ -12,9 +12,9 @@ export default function Profiles({ player }) {
   const [roster, setRoster] = useState(null)
   const [error, setError] = useState(null)
 
+  const loadRoster = () => api('/profiles').then(setRoster).catch((err) => setError(err.message))
   useEffect(() => {
-    if (openId) return
-    api('/profiles').then(setRoster).catch((err) => setError(err.message))
+    if (!openId) loadRoster()
   }, [openId])
 
   if (openId) {
@@ -32,9 +32,57 @@ export default function Profiles({ player }) {
   return (
     <div style={ui.page}>
       {isCoach && <AthleticsLink />}
+      {isCoach && <SiteSync onDone={loadRoster} />}
       {error && <div style={ui.card}><p style={ui.error}>{error}</p></div>}
       {!roster && !error && <div style={ui.card}><p style={ui.muted}>Loading…</p></div>}
       {roster && <RosterGrid players={roster} onOpen={(p) => setOpenId(p.id)} />}
+    </div>
+  )
+}
+
+function SiteSync({ onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+
+  async function sync() {
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    try {
+      setResult(await api('/profiles/sync', { method: 'POST' }))
+      onDone()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const nicknames = result?.updated.filter((u) => u.app_name.trim() !== u.site_name)
+  return (
+    <div style={ui.card}>
+      <h3 style={ui.h3}>Headshots and player info</h3>
+      <p style={{ ...ui.muted, marginBottom: '0.8rem' }}>
+        Pulls photos, class year, height, hometown and high school from assumptiongreyhounds.com. Run it again each season.
+      </p>
+      <button style={ui.primaryBtn} disabled={busy} onClick={sync}>
+        {busy ? 'Updating…' : 'Update from Assumption site'}
+      </button>
+      {error && <p style={ui.error}>{error}</p>}
+      {result && (
+        <div style={{ ...ui.muted, marginTop: '0.8rem', lineHeight: 1.5 }}>
+          <div>Updated {result.updated.length} player{result.updated.length === 1 ? '' : 's'}.</div>
+          {nicknames.length > 0 && (
+            <div>Matched by nickname: {nicknames.map((u) => `${u.app_name.trim()} = ${u.site_name}`).join(', ')}.</div>
+          )}
+          {result.team_differs.map((t) => (
+            <div key={t.name}>{t.name} is on the {t.site_team}'s roster on the site. To change it here, open the profile and tap Edit info.</div>
+          ))}
+          {result.not_on_site.length > 0 && <div>Not found on the site: {result.not_on_site.join(', ')}.</div>}
+          {result.not_in_app.length > 0 && <div>On the site but not signed up here: {result.not_in_app.join(', ')}.</div>}
+        </div>
+      )}
     </div>
   )
 }

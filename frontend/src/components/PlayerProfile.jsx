@@ -220,7 +220,7 @@ const INFO_FIELDS = [
 ]
 
 function EditInfo({ api, profile, onCancel, onSaved }) {
-  const [form, setForm] = useState(() => Object.fromEntries(INFO_FIELDS.map(([k]) => [k, profile[k] || ''])))
+  const [form, setForm] = useState(() => Object.fromEntries([...INFO_FIELDS, ['team']].map(([k]) => [k, profile[k] || ''])))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
@@ -245,6 +245,14 @@ function EditInfo({ api, profile, onCancel, onSaved }) {
           <input style={ui.input} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
         </label>
       ))}
+      <label style={styles.field}>
+        Team
+        <select style={ui.input} value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })}>
+          {!profile.team && <option value="">Not set</option>}
+          <option value="men">Men's</option>
+          <option value="women">Women's</option>
+        </select>
+      </label>
       <div style={{ display: 'flex', gap: '0.6rem' }}>
         <button style={ui.primaryBtn} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" style={ui.secondaryBtn} onClick={onCancel}>Cancel</button>

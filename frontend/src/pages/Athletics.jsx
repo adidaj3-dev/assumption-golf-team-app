@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { athleticsApi } from '../api.js'
+import { athleticsApi } from '../profilesApi.js'
 import PlayerProfile from '../components/PlayerProfile.jsx'
 import RosterGrid from '../components/RosterGrid.jsx'
 import { shortDate, toPar, ui } from '../components/profileStyles.js'
