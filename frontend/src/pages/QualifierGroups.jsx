@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -126,28 +127,13 @@ export default function QualifierGroups({ onBack }) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 480,
-    margin: '1.5rem auto',
-    background: colors.white,
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  subtitleText: { color: colors.textMuted, marginTop: '-0.25rem' },
+  page: shared.page,
+  subtitleText: shared.lead,
   teeTimeGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '1rem' },
   teeTimeBox: {},
-  label: { display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '0.3rem' },
-  input: {
-    width: '100%',
-    padding: '0.6rem',
-    fontSize: '0.95rem',
-    boxSizing: 'border-box',
-    border: `1px solid ${colors.gray}`,
-    borderRadius: '0.4rem',
-  },
-  sectionTitle: { marginTop: '1.75rem', marginBottom: '0.5rem' },
+  label: shared.label,
+  input: shared.input,
+  sectionTitle: shared.sectionTitle,
   rosterRow: {
     display: 'flex',
     alignItems: 'center',
@@ -156,35 +142,10 @@ const styles = {
     padding: '0.6rem 0',
     borderBottom: `1px solid ${colors.grayLight}`,
   },
-  rosterName: { fontWeight: 600 },
-  select: {
-    padding: '0.5rem',
-    fontSize: '0.9rem',
-    border: `1px solid ${colors.gray}`,
-    borderRadius: '0.4rem',
-  },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: colors.primary,
-    color: colors.white,
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.05rem',
-    fontWeight: 600,
-  },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error, marginTop: '1rem' },
-  success: { color: '#2e7d32', marginTop: '1rem', fontWeight: 600 },
+  rosterName: shared.rowTitle,
+  select: { ...shared.input, width: 'auto', minHeight: 44, marginTop: 0 },
+  button: shared.primary,
+  linkBtn: shared.back,
+  error: shared.error,
+  success: shared.success,
 }

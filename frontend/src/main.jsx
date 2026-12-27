@@ -3,7 +3,9 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App.jsx'
+import '@fontsource-variable/archivo/wdth.css'
 import './index.css'
+import './shell/shell.css'
 
 // As soon as a new deployed version is detected, activate it and reload
 // immediately — without this, updates silently wait in the background and

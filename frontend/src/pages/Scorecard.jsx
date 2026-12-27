@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -19,7 +20,8 @@ async function authedFetch(path, options = {}) {
   return res.json()
 }
 
-export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
+// `fetcher` lets the athletic department link load a card without a sign-in.
+export default function Scorecard({ roundId, onBack, editable, onDeleted, fetcher = authedFetch }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -33,7 +35,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
   }, [roundId])
 
   function load() {
-    authedFetch(`/rounds/${roundId}/scorecard`).then(setData).catch((err) => setError(err.message))
+    fetcher(`/rounds/${roundId}/scorecard`).then(setData).catch((err) => setError(err.message))
   }
 
   function startEditing() {
@@ -115,6 +117,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
   const rows = editing ? draft : data.holes
   const played = rows.filter((h) => h.strokes !== null)
   const totalStrokes = played.reduce((s, h) => s + h.strokes, 0)
+  const scoresOnly = data.round_type === 'qualifier' // no putts, fairways or greens on a qualifier
   const totalPar = played.reduce((s, h) => s + h.par, 0)
 
   const puttsCounted = played.filter((h) => h.putts !== null)
@@ -159,9 +162,13 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
               <th style={styles.th}>HDCP</th>
               <th style={styles.th}>Yds</th>
               <th style={styles.th}>Score</th>
-              <th style={styles.th}>Putts</th>
-              <th style={styles.th}>FIR</th>
-              <th style={styles.th}>GIR</th>
+              {!scoresOnly && (
+                <>
+                  <th style={styles.th}>Putts</th>
+                  <th style={styles.th}>FIR</th>
+                  <th style={styles.th}>GIR</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -181,41 +188,49 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
                         onChange={(e) => updateDraftHole(i, 'strokes', e.target.value)}
                       />
                     </td>
-                    <td style={styles.td}>
-                      <input
-                        type="number"
-                        style={styles.editInput}
-                        value={h.putts ?? ''}
-                        onChange={(e) => updateDraftHole(i, 'putts', e.target.value)}
-                      />
-                    </td>
-                    <td style={styles.td}>
-                      {h.fairway_hit === null ? (
-                        '—'
-                      ) : (
-                        <button
-                          style={styles.toggleCell}
-                          onClick={() => updateDraftHole(i, 'fairway_hit', h.fairway_hit ? 0 : 1)}
-                        >
-                          {h.fairway_hit ? '✓' : '✗'}
-                        </button>
-                      )}
-                    </td>
-                    <td style={styles.td}>
-                      <button
-                        style={styles.toggleCell}
-                        onClick={() => updateDraftHole(i, 'gir', h.gir ? 0 : 1)}
-                      >
-                        {h.gir ? '✓' : '✗'}
-                      </button>
-                    </td>
+                    {!scoresOnly && (
+                      <>
+                        <td style={styles.td}>
+                          <input
+                            type="number"
+                            style={styles.editInput}
+                            value={h.putts ?? ''}
+                            onChange={(e) => updateDraftHole(i, 'putts', e.target.value)}
+                          />
+                        </td>
+                        <td style={styles.td}>
+                          {h.fairway_hit === null ? (
+                            '—'
+                          ) : (
+                            <button
+                              style={styles.toggleCell}
+                              onClick={() => updateDraftHole(i, 'fairway_hit', h.fairway_hit ? 0 : 1)}
+                            >
+                              {h.fairway_hit ? '✓' : '✗'}
+                            </button>
+                          )}
+                        </td>
+                        <td style={styles.td}>
+                          <button
+                            style={styles.toggleCell}
+                            onClick={() => updateDraftHole(i, 'gir', h.gir ? 0 : 1)}
+                          >
+                            {h.gir ? '✓' : '✗'}
+                          </button>
+                        </td>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
                     <td style={{ ...styles.td, ...scoreStyle(h.strokes, h.par) }}>{h.strokes ?? '—'}</td>
-                    <td style={styles.td}>{h.putts ?? '—'}</td>
-                    <td style={styles.td}>{h.fairway_hit === null ? '—' : h.fairway_hit ? '✓' : '✗'}</td>
-                    <td style={styles.td}>{h.gir === null ? '—' : h.gir ? '✓' : '✗'}</td>
+                    {!scoresOnly && (
+                      <>
+                        <td style={styles.td}>{h.putts ?? '—'}</td>
+                        <td style={styles.td}>{h.fairway_hit === null ? '—' : h.fairway_hit ? '✓' : '✗'}</td>
+                        <td style={styles.td}>{h.gir === null ? '—' : h.gir ? '✓' : '✗'}</td>
+                      </>
+                    )}
                   </>
                 )}
               </tr>
@@ -225,7 +240,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
             <tr>
               <td style={styles.totalLabel} colSpan={4}>Total</td>
               <td style={styles.totalValue}>{totalStrokes || '—'}</td>
-              <td colSpan={3} style={styles.totalToPar}>
+              <td colSpan={scoresOnly ? 1 : 3} style={styles.totalToPar}>
                 {played.length > 0 ? formatToPar(totalStrokes - totalPar) : ''}
               </td>
             </tr>
@@ -233,7 +248,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
         </table>
       </div>
 
-      {played.length > 0 && !editing && (
+      {played.length > 0 && !editing && !scoresOnly && (
         <div style={styles.summaryRow}>
           <SummaryStat label="Putts" value={puttsCounted.length > 0 ? totalPutts : '—'} />
           <SummaryStat label="Fairways" value={fairwayPct != null ? `${fairwayPct}%` : '—'} />
@@ -268,7 +283,7 @@ function scoreStyle(strokes, par) {
   if (strokes === 1) return { color: '#8a6d00', fontWeight: 'bold' }
   if (rel <= -2) return { color: '#6a1b9a', fontWeight: 'bold' }
   if (rel === -1) return { color: '#c62828', fontWeight: 'bold' }
-  if (rel === 0) return { color: '#004b87', fontWeight: 'bold' }
+  if (rel === 0) return { color: colors.primary, fontWeight: 'bold' }
   return { color: '#111' }
 }
 
@@ -278,43 +293,17 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 600,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
+  page: shared.page,
   topRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' },
   topActions: { display: 'flex', gap: '0.5rem' },
-  editBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: `1px solid ${colors.primary}`,
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: colors.primary,
-    fontWeight: 600,
-    height: 'fit-content',
-  },
-  deleteBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: '1px solid #c62828',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#c62828',
-    fontWeight: 600,
-    height: 'fit-content',
-  },
+  editBtn: shared.small,
+  deleteBtn: shared.smallDanger,
   editNote: { fontSize: '0.85rem', color: '#8a6d00', background: '#fff8e1', padding: '0.6rem 0.9rem', borderRadius: '0.4rem' },
-  subtitle: { color: colors.textMuted, marginTop: '-0.5rem' },
+  subtitle: shared.lead,
   tableWrap: { overflowX: 'auto', marginTop: '1rem' },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' },
-  th: { textAlign: 'center', padding: '0.5rem 0.4rem', borderBottom: '2px solid #ddd', whiteSpace: 'nowrap' },
-  td: { textAlign: 'center', padding: '0.45rem 0.4rem', borderBottom: '1px solid #eee' },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' },
+  th: { textAlign: 'center', padding: '0.5rem 0.15rem', borderBottom: '2px solid #ddd', whiteSpace: 'nowrap' },
+  td: { textAlign: 'center', padding: '0.45rem 0.15rem', borderBottom: '1px solid #eee' },
   editInput: { width: '3rem', padding: '0.3rem', fontSize: '0.95rem', textAlign: 'center' },
   toggleCell: {
     width: '2rem',
@@ -336,26 +325,9 @@ const styles = {
     marginTop: '1.25rem',
   },
   summaryStat: { textAlign: 'center' },
-  summaryValue: { fontSize: '1.3rem', fontWeight: 'bold', color: colors.primary },
-  summaryLabel: { fontSize: '0.75rem', color: colors.textMuted, marginTop: '0.1rem' },
-  button: {
-    padding: '0.9rem 1.5rem',
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1rem',
-  },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  summaryValue: { ...shared.statValue, fontSize: '1.4rem' },
+  summaryLabel: shared.statLabel,
+  button: { ...shared.primary, width: 'auto', margin: 0 },
+  linkBtn: shared.back,
+  error: shared.error,
 }

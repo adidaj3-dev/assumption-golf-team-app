@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/t/(.*)", "destination": "/index.html" },
+    { "source": "/athletics/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    { "source": "/t/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/athletics/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+  ]
+}

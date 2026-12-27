@@ -1,122 +1,203 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient.js'
+import { api as authedFetch } from '../api.js'
+import { FORMAT_LABELS, formatDay, send, todayIso, useSeason } from '../scheduleApi.js'
+import { Choice, TEAM_FILTERS, ui } from '../components/scheduleUi.jsx'
+import ScheduleTournament, { TournamentCard } from '../components/ScheduleTournament.jsx'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE
+const TABS = [{ value: 'year', label: 'Tournaments' }, { value: 'events', label: 'Team events' }]
 
-async function authedFetch(path, options = {}) {
-  const { data: sessionData } = await supabase.auth.getSession()
-  const token = sessionData.session?.access_token
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...options.headers,
-    },
-  })
-  if (!res.ok) throw new Error(await res.text())
-  return res.json()
-}
-
-export default function Tournaments({ player }) {
-  const [view, setView] = useState('list') // 'list', 'create', 'detail'
+// Every real tournament of the school year with its result, plus the team
+// events the coach sets up. onPlayEvent opens score entry for a team event.
+export default function Tournaments({ player, seasonId, initialEventId, onPlayEvent }) {
+  const isCoach = player.role === 'coach'
+  const { seasons, season, error: seasonError } = useSeason(seasonId)
+  const [tab, setTab] = useState('year')
+  const [team, setTeam] = useState(isCoach ? 'all' : player.team || 'all')
+  const [tournaments, setTournaments] = useState(null)
   const [events, setEvents] = useState(null)
-  const [formats, setFormats] = useState(null)
   const [courses, setCourses] = useState(null)
-  const [selectedEventId, setSelectedEventId] = useState(null)
+  const [formats, setFormats] = useState(null)
+  const [open, setOpen] = useState(initialEventId ? { event: initialEventId } : null) // null, { event }, { tournament } or { create: true }
   const [error, setError] = useState(null)
 
-  const canManage = player.role === 'coach' || player.role === 'captain'
+  useEffect(() => { load() }, [])
 
-  useEffect(() => {
-    loadEvents()
-  }, [])
-
-  function loadEvents() {
+  function load() {
+    authedFetch('/schedule/tournaments').then(setTournaments).catch((err) => setError(err.message))
     authedFetch('/events').then(setEvents).catch((err) => setError(err.message))
   }
 
+  function back() {
+    setOpen(null)
+    load()
+  }
+
   function openCreate() {
-    setError(null)
-    setView('create')
+    setOpen({ create: true })
     if (!formats) authedFetch('/event-formats').then(setFormats).catch((err) => setError(err.message))
     if (!courses) authedFetch('/courses').then(setCourses).catch((err) => setError(err.message))
   }
 
-  function openEvent(id) {
-    setSelectedEventId(id)
-    setView('detail')
-  }
-
-  if (view === 'create') {
+  if (open?.create) {
     return (
-      <CreateEvent
-        formats={formats}
-        courses={courses}
-        onCancel={() => setView('list')}
-        onCreated={(ev) => { loadEvents(); openEvent(ev.id) }}
+      <CreateEvent formats={formats} courses={courses} onCancel={back} onCreated={(ev) => { setTab('events'); setOpen({ event: ev.id }) }} />
+    )
+  }
+  if (open?.event) return <EventDetail eventId={open.event} player={player} onPlay={onPlayEvent} onBack={back} />
+  if (open?.tournament) {
+    const t = open.tournament
+    return (
+      <ScheduleTournament
+        tournamentId={t.id} season={seasons.find((s) => s.id === t.season_id)} isCoach={isCoach} onBack={back}
       />
     )
   }
 
-  if (view === 'detail') {
-    return (
-      <EventDetail
-        eventId={selectedEventId}
-        canManage={canManage}
-        onBack={() => { loadEvents(); setView('list') }}
-      />
-    )
-  }
-
-  // view === 'list'
-  if (error) return <div style={styles.page}><p style={styles.error}>{error}</p></div>
-  if (!events) return <div style={styles.page}><p>Loading…</p></div>
+  const problem = error || seasonError
+  if (problem) return <div style={ui.page}><p style={ui.error}>{problem}</p></div>
+  if (!seasons || !tournaments || !events) return <div style={ui.page}><p style={ui.muted}>Loading…</p></div>
 
   return (
-    <div style={styles.page}>
-      <h2>Tournaments</h2>
-
-      {canManage && (
-        <button style={styles.linkBtn} onClick={openCreate}>+ Create an event</button>
-      )}
-
-      {events.length === 0 ? (
-        <p style={styles.muted}>No events yet.</p>
+    <div style={ui.page}>
+      <h2 style={ui.heading}>Tournaments</h2>
+      <Choice label="Show" options={TABS} value={tab} onChange={setTab} />
+      {tab === 'year' ? (
+        <YearResults
+          seasons={seasons.filter((s) => s.academic_year === season?.academic_year)}
+          tournaments={tournaments.filter((t) => team === 'all' || t.team === team)}
+          events={events}
+          team={team}
+          onTeam={setTeam}
+          onTournament={(t) => setOpen({ tournament: t })}
+          onEvent={(ev) => setOpen({ event: ev.id })}
+        />
       ) : (
-        events.map((ev) => (
-          <button key={ev.id} style={styles.eventCard} onClick={() => openEvent(ev.id)}>
-            <div style={styles.eventName}>{ev.name}</div>
-            <div style={styles.eventMeta}>
-              {FORMAT_LABEL(ev.format_type)} · {ev.num_holes} holes
-              {ev.courses && ` · ${ev.courses.name}`}
-              {ev.event_date && ` · ${ev.event_date}`}
-            </div>
-          </button>
-        ))
+        <TeamEvents events={events} isCoach={isCoach} onCreate={openCreate} onEvent={(ev) => setOpen({ event: ev.id })} />
       )}
     </div>
   )
 }
 
-function FORMAT_LABEL(value) {
-  const map = {
-    stroke_individual: 'Stroke Play — Individual',
-    stroke_team: 'Stroke Play — Team',
-    best_ball: 'Best Ball',
-    scramble_2: '2-Man Scramble',
-    scramble_4: '4-Man Scramble',
-    alt_shot: 'Alternate Shot',
-    shamble: 'Shamble',
-    chapman: 'Chapman (Pinehurst)',
-    skins: 'Skins',
-    stableford: 'Stableford',
-    greyhound_cup: 'Greyhound Cup',
-    wolf: 'Wolf',
-    match_play: 'Match Play',
+function YearResults({ seasons, tournaments, events, team, onTeam, onTournament, onEvent }) {
+  if (seasons.length === 0) return <p style={ui.muted}>No seasons are set up yet. The coach can add one from the calendar.</p>
+
+  const finished = events.filter((e) => e.status === 'completed' && e.event_date)
+  const inSeason = (e, s) => e.event_date >= s.start_date && e.event_date <= s.end_date
+
+  const groups = seasons.map((s) => ({
+    name: s.name,
+    items: [
+      ...tournaments.filter((t) => t.season_id === s.id).map((t) => ({ date: t.start_date, tournament: t })),
+      ...finished.filter((e) => inSeason(e, s)).map((e) => ({ date: e.event_date, event: e })),
+    ],
+  }))
+  // A team event played between seasons still belongs in the year's results.
+  const firstYear = seasons[0].academic_year.slice(0, 4)
+  const between = finished.filter((e) =>
+    !seasons.some((s) => inSeason(e, s)) && e.event_date >= `${firstYear}-07-01` && e.event_date < `${Number(firstYear) + 1}-07-01`)
+  if (between.length) groups.push({ name: 'Between seasons', items: between.map((e) => ({ date: e.event_date, event: e })) })
+
+  return (
+    <>
+      <Choice label="Team" options={TEAM_FILTERS} value={team} onChange={onTeam} />
+      {groups.map((g) => (
+        <section key={g.name}>
+          <h3 style={ui.sectionTitle}>{g.name}</h3>
+          {g.items.length === 0 && <p style={ui.muted}>No tournaments on the schedule yet.</p>}
+          {g.items.sort((a, b) => a.date.localeCompare(b.date)).map(({ tournament, event }) => (tournament
+            ? <TournamentCard key={tournament.id} tournament={tournament} showTeam={team === 'all'} onOpen={onTournament} />
+            : <EventCard key={event.id} event={event} label="Team event" onOpen={onEvent} />))}
+        </section>
+      ))}
+    </>
+  )
+}
+
+function TeamEvents({ events, isCoach, onCreate, onEvent }) {
+  const today = todayIso()
+  const isPast = (e) => e.status === 'completed' || (e.event_date && e.event_date < today)
+  const byDate = (a, b) => (a.event_date || '').localeCompare(b.event_date || '')
+  const upcoming = events.filter((e) => !isPast(e)).sort(byDate)
+  const past = events.filter(isPast).sort((a, b) => byDate(b, a))
+
+  return (
+    <>
+      {isCoach && <button style={{ ...ui.primaryBtn, width: '100%' }} onClick={onCreate}>Create a team event</button>}
+      {events.length === 0 && (
+        <p style={ui.muted}>{isCoach ? 'Events you create show up here and on the calendar for every player.' : 'No team events yet.'}</p>
+      )}
+      {upcoming.length > 0 && <h3 style={ui.sectionTitle}>Coming up</h3>}
+      {upcoming.map((e) => <EventCard key={e.id} event={e} onOpen={onEvent} />)}
+      {past.length > 0 && <h3 style={ui.sectionTitle}>Played</h3>}
+      {past.map((e) => <EventCard key={e.id} event={e} onOpen={onEvent} />)}
+    </>
+  )
+}
+
+function EventCard({ event: e, label, onOpen }) {
+  return (
+    <button style={{ ...ui.card, borderLeftColor: colors.gold }} onClick={() => onOpen(e)}>
+      <div style={ui.cardName}>{e.name}</div>
+      <div style={ui.cardMeta}>{eventMeta(e, label)}</div>
+      {e.result_summary && <div style={{ ...ui.finish, whiteSpace: 'normal', marginTop: '0.3rem' }}>{e.result_summary}</div>}
+    </button>
+  )
+}
+
+function eventMeta(e, label) {
+  return [label, e.event_date && formatDay(e.event_date), FORMAT_LABELS[e.format_type], `${e.num_holes} holes`, e.courses?.name]
+    .filter(Boolean).join(' · ')
+}
+
+// Coach-only: post the winner, fix the wording, or reopen the event.
+function EventResult({ event, onChange }) {
+  const [text, setText] = useState(event.result_summary || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const posted = event.status === 'completed'
+
+  async function run(request) {
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await request()
+      setText(updated.result_summary || '')
+      onChange(updated)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
   }
-  return map[value] || value
+
+  return (
+    <div style={styles.familyCard}>
+      <label style={{ ...styles.teamName, display: 'block' }} htmlFor="event-result">Final result</label>
+      <p style={styles.familyText}>
+        {posted
+          ? 'Posted in the tournament results. You can change the wording.'
+          : 'Leave this blank to use the leaderboard winner, or type your own. Posting ends score entry.'}
+      </p>
+      <input
+        id="event-result" style={ui.input} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder="e.g. Team 2 wins at -6"
+      />
+      <button
+        style={{ ...ui.primaryBtn, width: '100%', marginTop: '0.6rem' }} disabled={busy}
+        onClick={() => run(() => send('POST', `/events/${event.id}/finish`, { result_summary: text }))}
+      >
+        {posted ? 'Update result' : 'Post final result'}
+      </button>
+      {posted && (
+        <button style={ui.linkBtn} disabled={busy} onClick={() => run(() => send('POST', `/events/${event.id}/reopen`))}>
+          Reopen for scores
+        </button>
+      )}
+      {error && <p style={styles.error} role="alert">{error}</p>}
+    </div>
+  )
 }
 
 function WolfDecisionPanel({ eventId, teams }) {
@@ -131,12 +212,12 @@ function WolfDecisionPanel({ eventId, teams }) {
     try {
       await authedFetch(`/events/${eventId}/wolf-decision`, {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           event_team_id: team.id,
           hole_number: Number(holeNumber),
           wolf_player_id: wolfPlayerId,
           partner_player_id: partnerPlayerId || null,
-        }),
+        },
       })
       setSavedHoles((prev) => ({ ...prev, [team.id]: holeNumber }))
     } catch (err) {
@@ -199,6 +280,69 @@ function WolfDecisionPanel({ eventId, teams }) {
   )
 }
 
+function FamilyLink({ eventId, slug, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [error, setError] = useState(null)
+  const url = slug ? `${window.location.origin}/t/${slug}` : null
+
+  async function setLink(method) {
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const res = await authedFetch(`/events/${eventId}/public-link`, { method })
+      onChange(res.public_slug)
+    } catch {
+      setError("Couldn't update the family link. Please try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('Link copied ✓')
+    } catch {
+      setMessage('Press and hold the link above to copy it.')
+    }
+  }
+
+  return (
+    <div style={styles.familyCard}>
+      <div style={styles.teamName}>Family link</div>
+      {url ? (
+        <>
+          <p style={styles.familyText}>Anyone with this link can watch the live leaderboard. No login needed.</p>
+          <input
+            style={styles.familyUrl}
+            value={url}
+            readOnly
+            aria-label="Family leaderboard link"
+            onFocus={(e) => e.target.select()}
+          />
+          <button style={styles.familyBtn} onClick={copy}>Copy link</button>
+          <button style={styles.familyOffBtn} onClick={() => setLink('DELETE')} disabled={busy}>
+            Turn off link
+          </button>
+        </>
+      ) : (
+        <>
+          <p style={styles.familyText}>
+            Create a public link so families can follow along. It shows player names and scores to anyone who has it.
+          </p>
+          <button style={styles.familyBtn} onClick={() => setLink('POST')} disabled={busy}>
+            {busy ? 'Creating…' : 'Create family link'}
+          </button>
+        </>
+      )}
+      {message && <p style={styles.savedNote}>{message}</p>}
+      {error && <p style={styles.error}>{error}</p>}
+    </div>
+  )
+}
+
 function CreateEvent({ formats, courses, onCancel, onCreated }) {
   const [name, setName] = useState('')
   const [eventDate, setEventDate] = useState('')
@@ -215,13 +359,13 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
     try {
       const ev = await authedFetch('/events', {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           name,
-          event_date: eventDate || null,
+          event_date: eventDate,
           course_id: courseId || null,
           format_type: formatType,
           num_holes: Number(numHoles),
-        }),
+        },
       })
       onCreated(ev)
     } catch (err) {
@@ -234,14 +378,15 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
   return (
     <div style={styles.page}>
       <button style={styles.linkBtn} onClick={onCancel}>← Back</button>
-      <h2>Create Event</h2>
+      <h2>Create a team event</h2>
+      <p style={styles.muted}>Players see it as soon as you create it. You pick the teams next.</p>
 
       <form onSubmit={handleSubmit}>
         <label style={styles.label}>Event name</label>
         <input style={styles.input} value={name} onChange={(e) => setName(e.target.value)} required />
 
-        <label style={styles.label}>Date (optional)</label>
-        <input type="date" style={styles.input} value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+        <label style={styles.label}>Date</label>
+        <input type="date" style={styles.input} value={eventDate} onChange={(e) => setEventDate(e.target.value)} required />
 
         <label style={styles.label}>Course (optional)</label>
         <select style={styles.input} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
@@ -273,7 +418,9 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
   )
 }
 
-function EventDetail({ eventId, canManage, onBack }) {
+function EventDetail({ eventId, player, onPlay, onBack }) {
+  const isCoach = player.role === 'coach'
+  const canCallWolf = isCoach || player.role === 'captain' // wolf calls
   const [event, setEvent] = useState(null)
   const [roster, setRoster] = useState(null)
   const [selectedPlayerIds, setSelectedPlayerIds] = useState([])
@@ -292,7 +439,7 @@ function EventDetail({ eventId, canManage, onBack }) {
 
   useEffect(() => {
     load()
-    authedFetch('/team/players').then(setRoster).catch((err) => setError(err.message))
+    if (isCoach) authedFetch('/team/players').then(setRoster).catch((err) => setError(err.message))
   }, [eventId])
 
   useEffect(() => {
@@ -322,7 +469,7 @@ function EventDetail({ eventId, canManage, onBack }) {
     try {
       await authedFetch(`/events/${eventId}/generate-teams`, {
         method: 'POST',
-        body: JSON.stringify({ player_ids: selectedPlayerIds, group_size: Number(groupSize) }),
+        body: { player_ids: selectedPlayerIds, group_size: Number(groupSize) },
       })
       load()
     } catch (err) {
@@ -344,9 +491,9 @@ function EventDetail({ eventId, canManage, onBack }) {
     try {
       await authedFetch(`/events/${eventId}/teams`, {
         method: 'PUT',
-        body: JSON.stringify({
+        body: {
           teams: newTeams.map((t) => ({ team_name: t.team_name, player_ids: t.members.map((m) => m.player_id) })),
-        }),
+        },
       })
       load()
     } catch (err) {
@@ -354,8 +501,26 @@ function EventDetail({ eventId, canManage, onBack }) {
     }
   }
 
-  if (error) return <div style={styles.page}><p style={styles.error}>{error}</p></div>
-  if (!event) return <div style={styles.page}><p>Loading…</p></div>
+  async function deleteEvent() {
+    if (!window.confirm(`Delete ${event.name}? Players will no longer see it.`)) return
+    try {
+      await send('DELETE', `/events/${eventId}`)
+      onBack()
+    } catch (err) {
+      window.alert(err.message)
+    }
+  }
+
+  if (error || !event) {
+    return (
+      <div style={styles.page}>
+        <button style={styles.linkBtn} onClick={onBack}>← Back to Tournaments</button>
+        <p style={error ? styles.error : undefined}>{error || 'Loading…'}</p>
+      </div>
+    )
+  }
+
+  const isOver = event.status === 'completed'
 
   const isPlayable = PLAYABLE_FORMATS.includes(event.format_type)
 
@@ -364,18 +529,28 @@ function EventDetail({ eventId, canManage, onBack }) {
       <button style={styles.linkBtn} onClick={onBack}>← Back to Tournaments</button>
       <h2>{event.name}</h2>
       <p style={styles.muted}>
-        {FORMAT_LABEL(event.format_type)} · {event.num_holes} holes
-        {event.courses && ` · ${event.courses.name}`}
-        {event.event_date && ` · ${event.event_date}`}
+        {eventMeta(event)}
       </p>
 
-      {isPlayable && (
-        <p style={styles.hint}>Players enter their scores from the Play tab → Tournament → {event.name}.</p>
+      {event.result_summary && <p style={styles.finalResult}>{event.result_summary}</p>}
+
+      {isPlayable && !isOver && onPlay && (
+        <button style={{ ...ui.primaryBtn, width: '100%', margin: '0.5rem 0 1rem' }} onClick={() => onPlay(event)}>
+          Enter scores
+        </button>
+      )}
+
+      {isPlayable && isCoach && (
+        <FamilyLink
+          eventId={eventId}
+          slug={event.public_slug}
+          onChange={(public_slug) => setEvent((prev) => ({ ...prev, public_slug }))}
+        />
       )}
 
       {isPlayable && (
         <>
-          <h3 style={styles.sectionTitle}>Live Leaderboard</h3>
+          <h3 style={styles.sectionTitle}>{isOver ? 'Final leaderboard' : 'Live leaderboard'}</h3>
           {!leaderboard ? (
             <p>Loading…</p>
           ) : HEAD_TO_HEAD_FORMATS.includes(event.format_type) ? (
@@ -506,11 +681,11 @@ function EventDetail({ eventId, canManage, onBack }) {
         </>
       )}
 
-      {event.format_type === 'wolf' && canManage && (
+      {event.format_type === 'wolf' && canCallWolf && !isOver && (
         <WolfDecisionPanel eventId={eventId} teams={event.teams} />
       )}
 
-      {canManage && (
+      {isCoach && !isOver && (
         <>
           <h3 style={styles.sectionTitle}>Who's playing?</h3>
           {!roster ? (
@@ -551,7 +726,7 @@ function EventDetail({ eventId, canManage, onBack }) {
               {t.members.map((m) => (
                 <div key={m.player_id} style={styles.memberRow}>
                   <span>{m.full_name}</span>
-                  {canManage && event.teams.length > 1 && (
+                  {isCoach && !isOver && event.teams.length > 1 && (
                     <select
                       style={styles.moveSelect}
                       value={t.id}
@@ -568,6 +743,13 @@ function EventDetail({ eventId, canManage, onBack }) {
           ))}
         </>
       )}
+
+      {isCoach && (
+        <>
+          <EventResult event={event} onChange={(updated) => { setEvent((prev) => ({ ...prev, ...updated })); loadLeaderboard() }} />
+          <button style={ui.dangerBtn} onClick={deleteEvent}>Delete event</button>
+        </>
+      )}
     </div>
   )
 }
@@ -578,17 +760,9 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 560,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  sectionTitle: { marginTop: '1.75rem', marginBottom: '0.5rem' },
-  hint: { fontSize: '0.85rem', color: colors.textMuted, marginTop: '0.5rem' },
+  page: shared.page,
+  sectionTitle: shared.sectionTitle,
+  finalResult: { fontSize: '1.15rem', fontWeight: 700, color: colors.primary },
   leaderboardRow: {
     display: 'grid',
     gridTemplateColumns: '1.5rem 1fr auto auto',
@@ -643,6 +817,38 @@ const styles = {
     padding: '1rem',
     marginTop: '0.75rem',
   },
+  familyCard: {
+    background: colors.grayLight,
+    borderRadius: '0.6rem',
+    padding: '1rem',
+    marginTop: '1rem',
+  },
+  familyText: { fontSize: '0.85rem', color: colors.textMuted, margin: '0 0 0.75rem' },
+  familyUrl: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '0.6rem',
+    fontSize: '1rem',
+    border: `1px solid ${colors.gray}`,
+    borderRadius: '0.4rem',
+    marginBottom: '0.6rem',
+  },
+  familyBtn: {
+    padding: '0.7rem 1.1rem',
+    background: colors.primary,
+    color: 'white',
+    border: 'none',
+    borderRadius: '0.5rem',
+    fontSize: '1rem',
+  },
+  familyOffBtn: {
+    marginLeft: '1rem',
+    background: 'none',
+    border: 'none',
+    color: colors.textMuted,
+    textDecoration: 'underline',
+    fontSize: '0.9rem',
+  },
   savedNote: { color: colors.primary, fontSize: '0.85rem', fontWeight: 600, marginTop: '0.5rem' },
   teamMemberRow: {
     display: 'flex',
@@ -651,40 +857,12 @@ const styles = {
     color: colors.textMuted,
     padding: '0.25rem 0 0 2.1rem',
   },
-  muted: { color: colors.textMuted },
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
-  input: { width: '100%', padding: '0.75rem', fontSize: '1.05rem', marginTop: '0.25rem', boxSizing: 'border-box' },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-  },
-  eventCard: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: colors.grayLight,
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.6rem',
-    cursor: 'pointer',
-  },
-  eventName: { fontWeight: 'bold', color: colors.primary },
-  eventMeta: { fontSize: '0.85rem', color: colors.textMuted, marginTop: '0.2rem' },
+  muted: shared.muted,
+  label: shared.label,
+  input: shared.input,
+  button: shared.primary,
   rosterGrid: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' },
-  rosterChip: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #ccc',
-    borderRadius: '1rem',
-    background: 'white',
-  },
+  rosterChip: { ...shared.small, minHeight: 44 },
   rosterChipActive: {
     background: colors.primary,
     color: 'white',
@@ -705,16 +883,6 @@ const styles = {
     borderBottom: '1px solid #e0e0e0',
   },
   moveSelect: { fontSize: '0.8rem', padding: '0.2rem' },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  linkBtn: shared.back,
+  error: shared.error,
 }

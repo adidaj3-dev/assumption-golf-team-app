@@ -1,9 +1,10 @@
+import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
 import TeamRoster from './TeamRoster.jsx'
 import CombinesDashboard from './CombinesDashboard.jsx'
-import { GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -131,7 +132,7 @@ export default function Stats({ player }) {
             <StatCard label="Tournament Avg" value={formatToPar(stats.tournament_avg_to_par)} />
             <StatCard label="GIR %" value={stats.gir_pct != null ? `${stats.gir_pct}%` : '—'} />
             <StatCard label="Fairways %" value={stats.fairway_pct != null ? `${stats.fairway_pct}%` : '—'} />
-            <StatCard label="Putts / Round (avg)" value={stats.putts_per_round} />
+            <StatCard label="Putts / Round (avg)" value={stats.putts_per_round ?? '—'} />
           </div>
 
           {stats.last_round && (
@@ -203,39 +204,22 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 480,
-    margin: '1.5rem auto',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    ...subtleBackdrop(GREYHOUNDS_SIGN_URL),
-  },
-  subtitle: { color: '#666', marginTop: '-0.5rem' },
+  page: shared.page,
+  subtitle: shared.lead,
   grid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem' },
-  sectionTitle: { marginTop: '2rem', marginBottom: '0.5rem' },
+  sectionTitle: shared.sectionTitle,
   lastRoundRow: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' },
-  card: { background: '#eef1f5', borderRadius: '0.75rem', padding: '1.25rem', textAlign: 'center' },
-  cardHighlight: { background: '#004b87' },
-  cardValue: { fontSize: '1.8rem', fontWeight: 'bold', color: '#004b87' },
-  cardLabel: { fontSize: '0.85rem', color: '#666', marginTop: '0.25rem' },
-  muted: { color: '#888', fontSize: '0.9rem' },
+  card: shared.stat,
+  cardHighlight: { background: colors.primary },
+  cardValue: shared.statValue,
+  cardLabel: shared.statLabel,
+  muted: shared.muted,
   navGrid: { display: 'flex', flexDirection: 'column', gap: '0.6rem' },
-  navBtn: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: '#004b87',
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    cursor: 'pointer',
-  },
-  navBtnTitle: { fontWeight: 600, color: 'white' },
-  navBtnSub: { fontSize: '0.8rem', color: '#cfe0ef', marginTop: '0.15rem' },
+  navBtn: shared.link,
+  navBtnTitle: shared.rowTitle,
+  navBtnSub: shared.rowSub,
   roundRow: {
-    background: '#eef1f5',
+    background: colors.grayLight,
     borderRadius: '0.6rem',
     padding: '0.25rem',
     marginBottom: '0.6rem',
@@ -251,12 +235,12 @@ const styles = {
     padding: '0.75rem',
     cursor: 'pointer',
   },
-  roundCourse: { fontWeight: 600 },
-  roundDate: { fontSize: '0.8rem', color: '#666', marginTop: '0.15rem' },
-  roundScore: { fontSize: '1.3rem', fontWeight: 'bold', color: '#004b87' },
+  roundCourse: shared.rowTitle,
+  roundDate: shared.rowSub,
+  roundScore: shared.score,
   badge: {
     fontSize: '0.7rem',
-    background: '#004b87',
+    background: colors.primary,
     color: 'white',
     borderRadius: '1rem',
     padding: '0.1rem 0.5rem',
@@ -277,19 +261,9 @@ const styles = {
     border: 'none',
     borderTop: '1px solid #dde3e9',
     background: 'none',
-    color: '#004b87',
+    color: colors.primary,
     cursor: 'pointer',
   },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: '#004b87',
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: '#b00020' },
+  linkBtn: shared.back,
+  error: shared.error,
 }

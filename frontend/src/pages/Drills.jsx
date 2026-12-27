@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -48,7 +49,7 @@ const LEVELS = [
 const LEVEL_LABEL = { ...Object.fromEntries(LEVELS), all: 'All levels' }
 
 const EMPTY_DRILL = {
-  title: '', category: 'putting', level: 'intermediate', goal: '', setup: '', equipment: '',
+  title: '', category: 'putting', level: 'intermediate', problem: '', goal: '', setup: '', equipment: '',
   instructions: '', scoring: '', targets: '', coach_notes: '', duration_minutes: '', video_url: '',
   metric_label: '', higher_is_better: true, is_test: false, published: true,
 }
@@ -57,7 +58,11 @@ const EMPTY_DRILL = {
 function embedUrl(url) {
   if (!url) return null
   const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`
+  if (yt) {
+    // Links like ...&t=325s open at the right drill in a longer video.
+    const start = url.match(/[?&](?:t|start)=(\d+)s?(?:&|$)/)
+    return `https://www.youtube.com/embed/${yt[1]}${start ? `?start=${start[1]}` : ''}`
+  }
   const vm = url.match(/vimeo\.com\/(\d+)/)
   if (vm) return `https://player.vimeo.com/video/${vm[1]}`
   return null
@@ -162,7 +167,7 @@ export default function Drills({ player }) {
     setError(null)
     try {
       const r = await api('/drills/load-starter-library', { method: 'POST' })
-      setNotice(r.added > 0 ? `Added ${r.added} starter drills.` : 'The starter library is already loaded.')
+      setNotice(r.added > 0 ? `Added ${r.added} drills.` : 'The drill library is already loaded.')
       loadList()
     } catch (err) {
       setError(err.message)
@@ -194,7 +199,10 @@ export default function Drills({ player }) {
             </select>
           </Field>
         </div>
-        <Field label="Goal — what is this drill for?"><textarea style={styles.textarea} rows={2} value={form.goal} onChange={set('goal')} /></Field>
+        <Field label="Problem it fixes — so players only use it when it's their problem">
+          <textarea style={styles.textarea} rows={2} value={form.problem} onChange={set('problem')} placeholder="e.g. Iron shots hit fat: the club reaches the turf before the ball" />
+        </Field>
+        <Field label="What it should accomplish"><textarea style={styles.textarea} rows={2} value={form.goal} onChange={set('goal')} /></Field>
         <Field label="Setup"><textarea style={styles.textarea} rows={2} value={form.setup} onChange={set('setup')} /></Field>
         <Field label="Equipment"><input style={styles.input} value={form.equipment} onChange={set('equipment')} /></Field>
         <Field label="Instructions — one step per line">
@@ -286,7 +294,7 @@ export default function Drills({ player }) {
 
       <input
         style={styles.input}
-        placeholder="Search drills"
+        placeholder="Search a problem, like hook or 3-putt"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -315,7 +323,7 @@ export default function Drills({ player }) {
           <p>No drills match.</p>
           {isCoach && !category && !level && !search && !testsOnly && (
             <button style={styles.button} onClick={loadStarter} disabled={busy}>
-              {busy ? 'Loading…' : 'Load the starter drill library'}
+              {busy ? 'Loading…' : 'Load the drill library'}
             </button>
           )}
         </div>
@@ -334,13 +342,15 @@ export default function Drills({ player }) {
             {!d.published && <span style={{ ...styles.pill, ...styles.pillHidden }}>Hidden</span>}
             {d.duration_minutes && <span style={styles.rowSub}>{d.duration_minutes} min</span>}
           </div>
-          {d.goal && <div style={styles.drillGoal}>{d.goal}</div>}
+          {d.problem
+            ? <div style={styles.drillGoal}><strong style={styles.fixesLabel}>Fixes:</strong> {d.problem}</div>
+            : d.goal && <div style={styles.drillGoal}>{d.goal}</div>}
         </button>
       ))}
 
       {isCoach && drills && drills.length > 0 && !category && !level && !search && !testsOnly && (
         <button style={styles.linkBtn} onClick={loadStarter} disabled={busy}>
-          Add any missing starter drills
+          Add any missing library drills
         </button>
       )}
     </div>
@@ -402,6 +412,14 @@ function DrillDetail({ drill, isCoach, player, onEdit, onDelete, onAssign, onRel
         </div>
       )}
 
+      {drill.problem && (
+        <div style={styles.problemBox}>
+          <div style={styles.sectionLabel}>Use this drill if</div>
+          <div>{drill.problem}</div>
+          <div style={{ ...styles.rowSub, marginTop: '0.4rem' }}>Not your problem? Pick a different drill, or ask Coach first.</div>
+        </div>
+      )}
+
       {drill.video_url && (
         <div style={{ marginTop: '1rem' }}>
           {embed ? (
@@ -426,7 +444,7 @@ function DrillDetail({ drill, isCoach, player, onEdit, onDelete, onAssign, onRel
         </div>
       )}
 
-      <Section label="Goal">{drill.goal}</Section>
+      <Section label="What it should accomplish">{drill.goal}</Section>
       <Section label="Setup">{drill.setup}</Section>
       <Section label="Equipment">{drill.equipment}</Section>
       <div style={styles.section}>
@@ -631,38 +649,18 @@ function Chip({ active, onClick, children }) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 480,
-    margin: '0 auto 1.5rem',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
+  page: { ...shared.page, marginTop: '0.75rem' },
   headerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' },
-  linkBtn: {
-    display: 'block', marginBottom: '1rem', background: 'none', border: 'none', color: colors.primary,
-    textDecoration: 'underline', fontSize: '0.95rem', cursor: 'pointer', padding: 0,
-  },
-  input: { width: '100%', padding: '0.7rem', fontSize: '1rem', marginTop: '0.25rem', boxSizing: 'border-box', borderRadius: '0.4rem', border: `1px solid ${colors.gray}` },
-  textarea: { width: '100%', padding: '0.7rem', fontSize: '1rem', marginTop: '0.25rem', boxSizing: 'border-box', borderRadius: '0.4rem', border: `1px solid ${colors.gray}`, fontFamily: 'inherit' },
+  linkBtn: shared.back,
+  input: shared.input,
+  textarea: { ...shared.input, fontFamily: 'inherit' },
   field: { display: 'block', marginTop: '0.9rem' },
   fieldLabel: { fontSize: '0.85rem', fontWeight: 600, color: colors.textMuted },
   twoCol: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' },
   check: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.7rem', fontSize: '0.95rem' },
-  button: {
-    width: '100%', marginTop: '1rem', padding: '0.9rem', fontSize: '1.05rem', fontWeight: 600,
-    background: colors.primary, color: 'white', border: 'none', borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  smallBtn: {
-    padding: '0.45rem 0.8rem', fontSize: '0.9rem', background: 'white', color: colors.primary,
-    border: `1px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
-  },
-  smallBtnPrimary: {
-    padding: '0.45rem 0.8rem', fontSize: '0.9rem', background: colors.primary, color: 'white',
-    border: `1px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
-  },
+  button: shared.primary,
+  smallBtn: shared.small,
+  smallBtnPrimary: shared.smallPrimary,
   chips: { display: 'flex', gap: '0.4rem', overflowX: 'auto', padding: '0.7rem 0', WebkitOverflowScrolling: 'touch' },
   chip: {
     flex: '0 0 auto', padding: '0.4rem 0.8rem', fontSize: '0.85rem', borderRadius: '1rem', cursor: 'pointer',
@@ -670,15 +668,14 @@ const styles = {
   },
   chipActive: { background: colors.primary, color: 'white', borderColor: colors.primary },
   filterRow: { display: 'flex', alignItems: 'center', gap: '1rem' },
-  drillCard: {
-    display: 'block', width: '100%', textAlign: 'left', background: colors.grayLight, border: 'none',
-    borderRadius: '0.6rem', padding: '0.9rem 1rem', marginTop: '0.6rem', cursor: 'pointer', color: colors.black,
-  },
+  drillCard: { ...shared.row, margin: '0.6rem 0 0' },
   drillTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' },
-  drillTitle: { fontWeight: 700, color: colors.primary },
+  drillTitle: shared.rowTitle,
   videoDot: { color: colors.primary, fontSize: '0.8rem' },
   drillMeta: { display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', marginTop: '0.4rem' },
-  drillGoal: { fontSize: '0.85rem', color: colors.textMuted, marginTop: '0.4rem' },
+  fixesLabel: { color: colors.primary },
+  problemBox: { marginTop: '1rem', background: '#fff8e1', border: `1px solid ${colors.gold}`, borderRadius: '0.6rem', padding: '0.8rem 1rem' },
+  drillGoal: shared.rowSub,
   pill: { fontSize: '0.7rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '0.8rem', background: 'white', color: colors.primary, border: `1px solid ${colors.gray}` },
   pillTest: { background: colors.primary, color: 'white', borderColor: colors.primary },
   pillHidden: { background: '#fdecea', color: colors.error, borderColor: colors.error },
@@ -691,7 +688,7 @@ const styles = {
   videoWrap: { position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: '0.6rem', background: '#000' },
   iframe: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 },
   videoLink: { display: 'inline-block', marginTop: '0.5rem', color: colors.primary, fontWeight: 600 },
-  coachNotes: { marginTop: '1rem', background: colors.grayLight, borderLeft: `4px solid ${colors.primary}`, borderRadius: '0.4rem', padding: '0.8rem 1rem' },
+  coachNotes: { ...shared.row, margin: '1rem 0 0' },
   section: { marginTop: '1.1rem' },
   sectionLabel: { fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: colors.primary, marginBottom: '0.3rem' },
   steps: { margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' },
@@ -699,6 +696,6 @@ const styles = {
   resultRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderBottom: `1px solid ${colors.grayLight}` },
   meRow: { background: colors.grayLight, margin: '0 -0.4rem', padding: '0.5rem 0.4rem', borderRadius: '0.3rem' },
   xBtn: { background: 'none', border: 'none', color: colors.textMuted, cursor: 'pointer', fontSize: '1rem' },
-  error: { color: colors.error },
-  success: { color: '#1b6e2f', fontWeight: 600 },
+  error: shared.error,
+  success: shared.success,
 }

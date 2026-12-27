@@ -29,17 +29,35 @@ want to see where they stand. This app puts all of it in one place.
 - Live dashboard of every active round and practice session as players finish holes
 - Team-wide stats and standings across rounds and combines
 - Qualifier rounds with assigned groups, cross-signed scorecards, and qualifying standings
-- Lineup builder for tournament travel squads
+- Tournament lineups that fill from qualifier scores, with a movable cut line and coach override
 - Course setup and round corrections
 
 **Practice combines:** 13 built-in tests across driver, irons, wedges, short game, and
 putting, each with scoring rules and benchmark ranges (e.g. Division I and tour level).
 
+**Drill library:** 74 advanced drills in 10 sections. Each one names the specific problem it fixes,
+what it should accomplish, and links to a video of that drill.
+
 **Team events:** 12 formats for intrasquad competition, including stroke play, best ball,
 scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
-"Greyhound Cup." Teams can be auto-generated.
+"Greyhound Cup." Teams can be auto-generated. The coach sets each one up for a day; it then
+shows on every player's calendar, where they open it to enter scores.
 
-**For families:** one public, no-login leaderboard link per tournament.
+**Seasons:** Fall and Spring each have their own dates and one month calendar for the men's and
+women's tournaments, team events, practices, practice rounds, weight training, travel, off days and
+meetings. Players see it read-only under Schedule. The coach sets it up under Edit Calendar, one
+event at a time or as a weekly repeat; captains can add and edit events there, but not tournaments
+or season dates. The coach posts tournament results, which everyone sees for the whole year.
+
+**For families:** one public, no-login live leaderboard link per team event. Open the event in
+the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.
+
+**Player profiles:** headshot, bio and every stat in one place, plus private notes between the
+player and the coach and swing videos uploaded from the range. Only that player and the coach can
+see the notes and videos.
+
+**For the athletic department:** one no-login, view-only link to every player's profile, rounds
+and standings. The coach creates, replaces or turns it off from Player Profiles.
 
 ## Built with
 
@@ -47,7 +65,7 @@ scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
 |---|---|
 | Frontend | React 18, Vite, installable PWA |
 | Backend | Python, FastAPI |
-| Database & auth | Supabase (Postgres, row-level security so players can only edit their own scores) |
+| Database & auth | Supabase (Postgres, row-level security so players can only read their own scores; all score changes go through the backend) |
 | Dev environment | GitHub Codespaces (works from any computer with a browser) |
 
 ## Roadmap
@@ -62,6 +80,7 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
 `.devcontainer`, so **Code → Codespaces → Create codespace** installs everything automatically.
 
 1. **Database:** in your Supabase project's SQL Editor, run `backend/schema.sql`.
+   (Already have a database? Run the newest file in `backend/migrations/` instead.)
    Enable email sign-in, and give each player a row in `players` (set your own `role` to `coach`).
 2. **Backend:**
    ```bash
@@ -77,6 +96,12 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
    npm install
    # create frontend/.env.local with VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_BASE
    npm run dev                      # http://localhost:5173
+   ```
+4. **Backend tests** (optional; no Supabase project needed):
+   ```bash
+   cd backend
+   pip install -r requirements-dev.txt
+   python -m pytest
    ```
 
 Never commit `.env` files. The service key bypasses row-level security.

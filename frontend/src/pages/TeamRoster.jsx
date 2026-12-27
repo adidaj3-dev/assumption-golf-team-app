@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -162,28 +163,8 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 480,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  playerCard: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: colors.grayLight,
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.6rem',
-    cursor: 'pointer',
-    fontWeight: 600,
-    color: colors.primary,
-  },
+  page: shared.page,
+  playerCard: { ...shared.link, fontWeight: 700 },
   roundRowWrap: {
     background: colors.grayLight,
     borderRadius: '0.6rem',
@@ -200,9 +181,9 @@ const styles = {
     padding: '1rem',
     cursor: 'pointer',
   },
-  roundCourse: { fontWeight: 600 },
-  roundDate: { fontSize: '0.8rem', color: '#666', marginTop: '0.15rem' },
-  roundScore: { fontSize: '1.3rem', fontWeight: 'bold', color: colors.primary },
+  roundCourse: shared.rowTitle,
+  roundDate: shared.rowSub,
+  roundScore: shared.score,
   badgeAlt: {
     fontSize: '0.7rem',
     background: colors.gold,
@@ -221,18 +202,8 @@ const styles = {
     color: colors.primary,
     cursor: 'pointer',
   },
-  sectionTitle: { marginTop: '1.5rem', marginBottom: '0.5rem' },
-  muted: { color: '#888', fontSize: '0.9rem' },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  sectionTitle: shared.sectionTitle,
+  muted: shared.muted,
+  linkBtn: shared.back,
+  error: shared.error,
 }

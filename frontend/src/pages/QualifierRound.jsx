@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
-import { colors, GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
+import { colors } from '../theme.js'
 import CoursePicker from '../components/CoursePicker.jsx'
+import { Question, ScoringScreen, StrokePicker } from '../components/Scoring.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -45,7 +47,7 @@ function formatToPar(n) {
   return n > 0 ? `+${n}` : `${n}`
 }
 
-export default function QualifierRound({ onBack, isCoach = false }) {
+export default function QualifierRound({ onBack, setBusy: setMenusHidden, isCoach = false }) {
   const [state, setState] = useState(null)
   const [courses, setCourses] = useState([])
   const [courseId, setCourseId] = useState('')
@@ -55,6 +57,12 @@ export default function QualifierRound({ onBack, isCoach = false }) {
   const [ownVal, setOwnVal] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+
+  // Hide the app's menus while a hole is being scored.
+  useEffect(() => {
+    setMenusHidden?.(step === 'play')
+    return () => setMenusHidden?.(false)
+  }, [step, setMenusHidden])
 
   function routeFor(s) {
     if (!s.active || !s.mine || !s.marking) return { step: 'start' }
@@ -239,40 +247,26 @@ export default function QualifierRound({ onBack, isCoach = false }) {
   if (step === 'play') {
     const hole = state.holes[holeIndex]
     return (
-      <div style={styles.page}>
-        <div style={styles.topRow}>
-          {holeIndex > 0 && (
-            <button style={styles.smallBtn} onClick={() => { setError(null); setHoleIndex(holeIndex - 1) }}>← Back</button>
-          )}
-          <button style={styles.smallBtn} onClick={onBack}>Save &amp; Exit</button>
-          {firstIncompleteHole(state) === -1 && (
-            <button style={styles.smallBtn} onClick={() => setStep('sign')}>Review &amp; Sign</button>
-          )}
-        </div>
-
-        <div style={styles.courseLine}>{state.course_name}</div>
-        <div style={styles.holeHeader}>
-          <h2 style={{ margin: 0 }}>Hole {hole.hole_number} <span style={styles.of}>of {state.holes.length}</span></h2>
-          <div style={styles.parBadge}>PAR {hole.par}</div>
-        </div>
-
-        <label style={styles.label}>{target.full_name}'s score</label>
-        <p style={styles.hint}>Their official score — you're keeping it.</p>
-        <StrokeGrid value={officialVal} onChange={setOfficialVal} par={hole.par} />
-
-        <label style={styles.label}>Your score</label>
-        <p style={styles.hint}>Your own copy — {marker.full_name} is keeping the official one.</p>
-        <StrokeGrid value={ownVal} onChange={setOwnVal} par={hole.par} />
-
-        {error && <p style={styles.error}>{error}</p>}
-        <button
-          style={styles.button}
-          onClick={saveHole}
-          disabled={busy || officialVal == null || ownVal == null}
-        >
-          {busy ? 'Saving…' : holeIndex + 1 < state.holes.length ? 'Next Hole' : 'Finish & Review'}
-        </button>
-      </div>
+      <ScoringScreen
+        player="Qualifier"
+        course={state.course_name}
+        hole={hole}
+        holeCount={state.holes.length}
+        onExit={onBack}
+        exitExtra={firstIncompleteHole(state) === -1 && <button onClick={() => setStep('sign')}>Review &amp; sign</button>}
+        onBack={holeIndex > 0 ? () => { setError(null); setHoleIndex(holeIndex - 1) } : null}
+        error={error}
+        onNext={saveHole}
+        nextDisabled={busy || officialVal == null || ownVal == null}
+        nextLabel={busy ? 'Saving…' : holeIndex + 1 < state.holes.length ? 'Next hole' : 'Finish & review'}
+      >
+        <Question label={target.full_name} hint="You keep this official score">
+          <StrokePicker options={STROKE_OPTIONS} par={hole.par} value={officialVal} onChange={setOfficialVal} />
+        </Question>
+        <Question label="You" hint={`Your own copy. ${marker.full_name} keeps the official one`}>
+          <StrokePicker options={STROKE_OPTIONS} par={hole.par} value={ownVal} onChange={setOwnVal} />
+        </Question>
+      </ScoringScreen>
     )
   }
 
@@ -355,27 +349,6 @@ export default function QualifierRound({ onBack, isCoach = false }) {
   )
 }
 
-function StrokeGrid({ value, onChange, par }) {
-  return (
-    <div style={styles.grid}>
-      {STROKE_OPTIONS.map((n) => {
-        const selected = value === n
-        return (
-          <button
-            key={n}
-            type="button"
-            style={{ ...styles.gridBtn, ...(selected ? styles.gridBtnSelected : {}) }}
-            onClick={() => onChange(n)}
-            aria-label={`${n} strokes on a par ${par}`}
-          >
-            {n}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 function CardTable({ title, subtitle, leftLabel, rightLabel, card, leftKey, rightKey, signedLine, onFix, locked }) {
   const par = card.holes.reduce((sum, h) => sum + h.par, 0)
   const leftTotal = card.holes.every((h) => h[leftKey] != null) ? card.holes.reduce((s, h) => s + h[leftKey], 0) : null
@@ -430,65 +403,22 @@ function CardTable({ title, subtitle, leftLabel, rightLabel, card, leftKey, righ
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 500,
-    margin: '1.5rem auto',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    ...subtleBackdrop(GREYHOUNDS_SIGN_URL),
-  },
-  linkBtn: {
-    display: 'block', marginBottom: '1rem', background: 'none', border: 'none',
-    color: colors.primary, textDecoration: 'underline', fontSize: '0.95rem', cursor: 'pointer', padding: 0,
-  },
-  error: { color: colors.error },
-  success: { color: '#1b6e2f', fontWeight: 600 },
-  hint: { color: colors.textMuted, fontSize: '0.9rem', margin: '0.25rem 0 0.5rem' },
-  infoBox: {
-    background: colors.grayLight, borderRadius: '0.6rem', padding: '0.9rem 1rem',
-    display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: '1rem 0',
-  },
-  label: { display: 'block', marginTop: '1.1rem', fontWeight: 600 },
-  select: { width: '100%', padding: '0.75rem', fontSize: '1.05rem', marginTop: '0.25rem' },
-  button: {
-    width: '100%', marginTop: '1.25rem', padding: '1rem', fontSize: '1.1rem', fontWeight: 600,
-    background: colors.primary, color: 'white', border: 'none', borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  secondaryBtn: {
-    width: '100%', marginTop: '0.75rem', padding: '0.85rem', fontSize: '1rem', fontWeight: 600,
-    background: 'white', color: colors.primary, border: `2px solid ${colors.primary}`, borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  topRow: { display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' },
-  smallBtn: {
-    padding: '0.5rem 0.8rem', fontSize: '0.9rem', background: 'white', color: colors.primary,
-    border: `1px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
-  },
-  courseLine: { color: colors.textMuted, fontSize: '0.9rem' },
-  holeHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' },
-  of: { fontSize: '0.9rem', color: colors.textMuted, fontWeight: 400 },
-  parBadge: {
-    background: colors.primary, color: 'white', borderRadius: '0.5rem', padding: '0.35rem 0.7rem',
-    fontWeight: 700, fontSize: '0.9rem',
-  },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' },
-  gridBtn: {
-    padding: '0.9rem 0', fontSize: '1.15rem', fontWeight: 600, background: 'white', color: colors.black,
-    border: `2px solid ${colors.gray}`, borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  gridBtnSelected: { background: colors.primary, color: 'white', borderColor: colors.primary },
-  cardBox: { border: `1px solid ${colors.gray}`, borderRadius: '0.6rem', padding: '0.9rem', margin: '1rem 0', background: 'white' },
-  cardTitle: { fontWeight: 700, fontSize: '1.05rem', color: colors.primary },
-  cardSub: { color: colors.textMuted, fontSize: '0.85rem', marginBottom: '0.5rem' },
+  page: shared.page,
+  linkBtn: shared.back,
+  error: shared.error,
+  success: shared.success,
+  hint: shared.muted,
+  infoBox: { ...shared.row, display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: '1rem 0' },
+  button: shared.primary,
+  secondaryBtn: shared.secondary,
+  cardBox: { ...shared.row, margin: '1rem 0' },
+  cardTitle: shared.rowTitle,
+  cardSub: shared.rowSub,
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' },
   th: { textAlign: 'left', padding: '0.3rem 0.25rem', borderBottom: `1px solid ${colors.gray}`, fontSize: '0.75rem', color: colors.textMuted },
   td: { padding: '0.3rem 0.25rem', borderBottom: `1px solid ${colors.grayLight}` },
   tdTotal: { padding: '0.45rem 0.25rem', fontWeight: 700 },
   badRow: { background: '#fdecea', color: colors.error, fontWeight: 600 },
-  fixBtn: {
-    padding: '0.2rem 0.6rem', fontSize: '0.8rem', background: 'white', color: colors.primary,
-    border: `1px solid ${colors.primary}`, borderRadius: '0.4rem', cursor: 'pointer',
-  },
+  fixBtn: shared.small,
   signedLine: { marginTop: '0.6rem', fontSize: '0.85rem', color: colors.textMuted },
 }

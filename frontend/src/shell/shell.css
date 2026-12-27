@@ -1,0 +1,228 @@
+/* The frame around every signed-in page: photo backdrop, season switcher,
+   sidebar (wide screens), slide-out menu and bottom bar (phones). */
+
+.shell {
+  --navy: #00325c;
+  --blue: #004b87;
+  --gap: 0.75rem;
+  --bar: calc(3.9rem + env(safe-area-inset-bottom));
+  --side: 0rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.season-fall { --season: #f0b545; }
+.season-spring { --season: #9ad97f; }
+.season-winter { --season: #a5dcf7; }
+
+.shell button, .content button { font-family: inherit; }
+.shell button:focus-visible { outline: 3px solid var(--season); outline-offset: 2px; }
+
+/* Backdrop: the photo stays clear, with only enough shade for text on top. */
+.backdrop { position: fixed; inset: 0; z-index: -1; display: flex; background: #00325c; }
+.backdrop > div { flex: 1; background-size: cover; background-repeat: no-repeat; }
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 32, 62, 0.5) 0, transparent 24%, transparent 32%, rgba(0, 32, 62, 0.6) 52%, rgba(0, 32, 62, 0.85) 76%);
+}
+.backdrop-page::after { background: rgba(0, 38, 72, 0.3); }
+.backdrop-scoring::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.45) 0, rgba(0, 32, 62, 0.85) 45%); }
+
+/* Page area */
+.content { padding: 0 var(--gap) calc(var(--bar) + 1rem); }
+.content p { line-height: 1.45; }
+.content h2 { font-size: 1.65rem; margin-bottom: 0.75rem; }
+.content h3 { font-size: 1.15rem; }
+.shell-busy .content { padding-bottom: 0; }
+
+.panel {
+  max-width: 480px;
+  margin: 1.5rem auto;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: #fff;
+  line-height: 1.5;
+}
+.panel h2 { margin-bottom: 0.5rem; }
+.panel p { margin: 0 0 0.75rem; }
+.panel-note { color: #5a6672; }
+
+.btn {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.5rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #004b87;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.btn-quiet { background: #eef1f5; color: #004b87; }
+
+/* Season switcher */
+.seasons { display: flex; flex: 1; padding: 0.2rem; border-radius: 999px; background: rgba(0, 32, 62, 0.72); }
+.seasons button {
+  flex: 1;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.seasons button[aria-pressed='true'] { background: var(--season); color: #00203e; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: calc(0.6rem + env(safe-area-inset-top)) var(--gap) 0.6rem;
+}
+.brand { padding: 0; border: 0; background: none; line-height: 0; }
+.brand img, .side-brand img { width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #fff; }
+
+/* Home */
+.home {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  max-width: 34rem;
+  min-height: calc(100dvh - var(--bar) - 5.5rem);
+}
+.home-head { color: #fff; }
+.home-head h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2.5rem, 11vw, 4rem);
+  font-stretch: 78%;
+  font-weight: 800;
+  line-height: 1;
+}
+.home-head p { margin: 0.35rem 0 0.25rem; font-size: 1.05rem; }
+
+.bands { display: flex; flex-direction: column; gap: 0.6rem; }
+.band, .resume {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.75rem 1.1rem 0.75rem 0.75rem;
+  border: 0;
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--navy);
+  text-align: left;
+}
+.band-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  border-radius: 0.7rem;
+  background: var(--blue);
+  color: #fff;
+}
+.band-live .band-icon { background: var(--season); color: #00203e; }
+.band-text { flex: 1; min-width: 0; }
+.band strong, .resume strong { display: block; font-size: 1.2rem; font-stretch: 90%; font-weight: 750; }
+.band small, .resume small { display: block; margin-top: 0.1rem; color: #4a5866; font-size: 0.9rem; }
+.resume { justify-content: space-between; min-height: 4rem; padding-left: 1.1rem; background: var(--season); }
+.resume small { color: #00203e; }
+
+.winter-plan { margin: 0; }
+.winter-plan ul { margin: 0; padding-left: 1.1rem; }
+.winter-plan li { margin-top: 0.5rem; }
+
+/* Bottom bar (phones) */
+.bottombar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  display: flex;
+  height: var(--bar);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--navy);
+}
+.bottombar button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border: 0;
+  background: none;
+  color: #c9d8e6;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.bottombar button[aria-current] { color: var(--season); }
+
+/* Side menu: slides over on phones, always there on wide screens */
+.side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  width: min(19rem, 86vw);
+  padding: calc(1rem + env(safe-area-inset-top)) 0.9rem calc(1rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--navy);
+  color: #fff;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform 0.2s ease, visibility 0.2s;
+}
+.side-open { transform: none; visibility: visible; }
+.side .seasons { display: none; }
+.scrim { position: fixed; inset: 0; z-index: 10; background: rgba(0, 20, 40, 0.55); }
+.side-brand { display: flex; align-items: center; gap: 0.75rem; }
+.side-brand strong { flex: 1; font-size: 1.15rem; font-stretch: 88%; font-weight: 750; }
+.side-close { padding: 0.6rem; border: 0; background: none; color: #fff; line-height: 0; }
+.side h3 { margin: 1rem 0.75rem 0.25rem; color: #a9c1d6; font-size: 0.85rem; font-stretch: 100%; font-weight: 600; }
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: none;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 550;
+  text-align: left;
+}
+.side nav { margin-top: 0.75rem; }
+.side-link:hover { background: rgba(255, 255, 255, 0.08); }
+.side-link[aria-current] { background: var(--blue); color: var(--season); }
+.side-user { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: auto; padding: 1.25rem 0.75rem 0; font-size: 0.95rem; }
+.side-user button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid #6f93b3; border-radius: 0.65rem; background: none; color: #fff; }
+
+@media (min-width: 900px) {
+  .shell { --side: 17rem; --bar: 0rem; --gap: 2rem; }
+  .shell-busy { --side: 0rem; }
+  .shell .backdrop { left: var(--side); }
+    .topbar, .bottombar, .side-close, .scrim { display: none; }
+  .side { width: var(--side); transform: none; visibility: visible; }
+  .side .seasons { display: flex; flex: none; margin-top: 1rem; }
+  .side .seasons button { font-size: 0.9rem; }
+  .shell .content { margin-left: var(--side); padding-top: 1px; padding-bottom: 2rem; }
+  .shell .home { min-height: calc(100dvh - 2rem - 1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side { transition: none; }
+}

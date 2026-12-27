@@ -1,17 +1,9 @@
+import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient.js'
-import Login from './Login.jsx'
-import CourseSetup from './CourseSetup.jsx'
-import QualifierGroups from './QualifierGroups.jsx'
-import QualifierRound from './QualifierRound.jsx'
 import CoursePicker from '../components/CoursePicker.jsx'
-import Lineup from './Lineup.jsx'
+import { Question, ScoringScreen, StrokePicker, TilePicker, YES_NO } from '../components/Scoring.jsx'
 import RoundSummary from './RoundSummary.jsx'
-import Stats from './Stats.jsx'
-import CoachDashboard from './CoachDashboard.jsx'
-import Practice from './Practice.jsx'
-import Standings from './Standings.jsx'
-import Tournaments from './Tournaments.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -21,26 +13,7 @@ function strokeOptions(par) {
   return range(2, 9) // par 5
 }
 
-// Classifies a stroke count relative to par, used to color-code the
-// strokes buttons (blue par, red birdie/eagle, gold ace, purple albatross).
-function scoreTier(strokes, par) {
-  if (strokes === 1) return 'ace'
-  const relative = strokes - par
-  if (relative === -3) return 'albatross'
-  if (relative === -2) return 'eagle'
-  if (relative === -1) return 'birdie'
-  if (relative === 0) return 'par'
-  return 'over' // bogey or worse
-}
-
-const TIER_COLORS = {
-  par: '#004b87',
-  birdie: '#c62828',
-  eagle: '#c62828',
-  albatross: '#6a1b9a',
-  ace: '#d4af37',
-  over: '#111111',
-}
+const PUTT_OPTIONS = [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 5 ? '5+' : `${n}` }))
 
 const TEAM_BALL_FORMATS = ['scramble_2', 'scramble_4', 'alt_shot', 'chapman']
 const ALL_PLAYABLE_FORMATS = [
@@ -74,14 +47,16 @@ function range(start, end) {
   return out
 }
 
-export default function ScoreEntry() {
-  const [session, setSession] = useState(null)
-  const [player, setPlayer] = useState(null)
+// Starting and scoring a round. `start` says how it was opened:
+//   'individual'  your own practice round
+//   'for-player'  a coach entering someone else's round
+//   'event'       a round in a team event (eventId preselects one)
+//   'resume'      an unfinished round (roundId)
+// onExit leaves the screen; setBusy(true) hides the app's menus mid-round.
+export default function ScoreEntry({ session, player, start, eventId, roundId, onExit, setBusy }) {
   const [courses, setCourses] = useState([])
   const [selectedCourseId, setSelectedCourseId] = useState('')
-  const [showCourseSetup, setShowCourseSetup] = useState(false)
-  const [tab, setTab] = useState('play') // 'play', 'stats', 'practice', 'standings', 'team' (coach only), 'combines' (coach only)
-  const [roundType, setRoundType] = useState(null) // 'team' | 'individual' | 'qualifier' — chosen on the Play screen before picking a course
+  const [roundType, setRoundType] = useState({ individual: 'individual', event: 'tournament' }[start] || null) // null = a coach still has to pick
   const [tournamentEvents, setTournamentEvents] = useState(null)
   const [selectedEventId, setSelectedEventId] = useState('')
   const [selectedEventTeamId, setSelectedEventTeamId] = useState('')
@@ -95,14 +70,8 @@ export default function ScoreEntry() {
   const [error, setError] = useState(null)
   const [summary, setSummary] = useState(null) // holds turn/final summary data when shown
   const [summaryIsTurn, setSummaryIsTurn] = useState(false)
-  const [resumableRound, setResumableRound] = useState(null) // an incomplete round found on load, offered for resume
-  const [resumeDismissed, setResumeDismissed] = useState(false)
   const [forPlayer, setForPlayer] = useState(null) // coach-only: entering a round on behalf of this player
-  const [pickingForPlayer, setPickingForPlayer] = useState(false)
   const [teamRoster, setTeamRoster] = useState(null)
-  const [qualifierInProgress, setQualifierInProgress] = useState(false) // true when this player has an unsigned qualifier card to pick back up
-  const [showQualifierGroups, setShowQualifierGroups] = useState(false) // coach-only: the group setup screen
-  const [showLineup, setShowLineup] = useState(false) // coach-only: the lineup setup/scoring screen
   const [quickEntry, setQuickEntry] = useState(false) // coach-for-player only: skip hole-by-hole, enter one set of totals
   const [quickForm, setQuickForm] = useState({
     courseName: '', coursePar: '', strokes: '', putts: '',
@@ -111,42 +80,41 @@ export default function ScoreEntry() {
   const [quickSaving, setQuickSaving] = useState(false)
   const [quickSaved, setQuickSaved] = useState(false)
 
+  // Each hole and summary starts at the top, so the player and hole are in view.
+  useEffect(() => { window.scrollTo(0, 0) }, [holeIndex, summary])
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => listener.subscription.unsubscribe()
+    const fail = (err) => setError(err.message)
+    apiCall('/courses').then(setCourses).catch(fail)
+    if (start === 'for-player') apiCall('/team/players').then(setTeamRoster).catch(fail)
+    if (start === 'resume') {
+      apiCall(`/players/${player.id}/rounds`)
+        .then((rounds) => {
+          const unfinished = rounds.find((r) => r.id === roundId && !r.completed)
+          if (!unfinished) throw new Error('This round is already finished.')
+          return resumeRound(unfinished)
+        })
+        .catch(fail)
+    }
+    if (start === 'event') {
+      apiCall('/events')
+        .then((events) => {
+          setTournamentEvents(events)
+          const wanted = events.find((e) => e.id === eventId)
+          if (wanted) selectEvent(wanted)
+        })
+        .catch(fail)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Once logged in, look up this user's row in `players` to get their role
-  // (coach vs player) and load the list of courses for the picker.
+  // Qualifiers record the score only; putts, fairways and greens are for practice.
+  const scoreOnly = roundType === 'qualifier'
+  const scoring = !!(round || summary)
   useEffect(() => {
-    if (!session) {
-      setPlayer(null)
-      return
-    }
-    supabase
-      .from('players')
-      .select('*')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data, error: playerError }) => {
-        if (playerError) {
-          // "Cannot coerce..." means this login has no matching row in the
-          // players table at all — almost always a second/duplicate account,
-          // not a real bug. Sign Out (in the header) lets them switch accounts
-          // instead of being stuck on a loading screen with no way out.
-          setError(
-            "This login doesn't have a player profile set up. If you have another account you normally use, use Sign Out above and sign in with that one instead."
-          )
-          return
-        }
-        setPlayer(data)
-      })
-
-    apiCall('/courses')
-      .then(setCourses)
-      .catch((err) => setError(err.message))
-  }, [session])
+    setBusy?.(scoring)
+    return () => setBusy?.(false)
+  }, [scoring, setBusy])
 
   // A course picked from the national database is now saved in our own list;
   // add it here so it shows up in "Your courses" without reloading the app.
@@ -157,29 +125,29 @@ export default function ScoreEntry() {
     }
   }
 
-  // Once we know who's logged in, check whether they have a round they
-  // started and never finished (closed the app instead of hitting End
-  // Round) — offer to pick it back up instead of silently losing track.
-  useEffect(() => {
-    if (!player) return
-    apiCall(`/players/${player.id}/rounds`)
-      .then((rounds) => {
-        // Qualifier cards (marked_by set) are resumed through the Qualifier
-        // screen itself, not this hole-by-hole resume.
-        const mine = rounds.find((r) => !r.completed && !r.marked_by)
-        if (mine) setResumableRound(mine)
-      })
-      .catch(() => {})
-    if (player.role !== 'coach') {
-      apiCall('/qualifier/my-cards')
-        .then((s) => setQualifierInProgress(!!(s.active && (s.mine || s.marking))))
-        .catch(() => {})
+  // Team-ball formats are scored per team, so find this player's team first.
+  async function selectEvent(ev) {
+    setSelectedEventId(ev.id)
+    setSelectedEventTeamId('')
+    setActiveTeamName('')
+    setTeamAssignmentError(null)
+    if (ev.course_id) setSelectedCourseId(ev.course_id)
+    if (!TEAM_BALL_FORMATS.includes(ev.format_type)) return
+    try {
+      const detail = await apiCall(`/events/${ev.id}`)
+      const myTeam = detail.teams.find((t) => t.members.some((m) => m.player_id === player.id))
+      if (myTeam) {
+        setSelectedEventTeamId(myTeam.id)
+        setActiveTeamName(myTeam.team_name)
+      } else {
+        setTeamAssignmentError("You're not assigned to a team for this event yet. Ask your coach.")
+      }
+    } catch (err) {
+      setError(err.message)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player])
+  }
 
-  async function resumeRound() {
-    if (!resumableRound) return
+  async function resumeRound(resumableRound) {
     setError(null)
     try {
       const course = await apiCall(`/courses/${resumableRound.course_id}`)
@@ -215,7 +183,6 @@ export default function ScoreEntry() {
         }
       }
       setRound(resumableRound)
-      setResumableRound(null)
     } catch (err) {
       setError(err.message)
     }
@@ -279,11 +246,11 @@ export default function ScoreEntry() {
           course_name: quickForm.courseName,
           course_par: Number(quickForm.coursePar),
           strokes: Number(quickForm.strokes),
-          putts: quickForm.putts === '' ? null : Number(quickForm.putts),
-          fairways_hit: quickForm.fairwaysHit === '' ? null : Number(quickForm.fairwaysHit),
-          fairways_total: quickForm.fairwaysTotal === '' ? null : Number(quickForm.fairwaysTotal),
-          gir_hit: quickForm.girHit === '' ? null : Number(quickForm.girHit),
-          gir_total: quickForm.girTotal === '' ? null : Number(quickForm.girTotal),
+          putts: scoreOnly || quickForm.putts === '' ? null : Number(quickForm.putts),
+          fairways_hit: scoreOnly || quickForm.fairwaysHit === '' ? null : Number(quickForm.fairwaysHit),
+          fairways_total: scoreOnly || quickForm.fairwaysTotal === '' ? null : Number(quickForm.fairwaysTotal),
+          gir_hit: scoreOnly || quickForm.girHit === '' ? null : Number(quickForm.girHit),
+          gir_total: scoreOnly || quickForm.girTotal === '' ? null : Number(quickForm.girTotal),
           is_qualifying: quickForm.isQualifying,
         }),
       })
@@ -310,7 +277,7 @@ export default function ScoreEntry() {
     try {
       const payload = { hole_id: hole.id }
       if (!isBeingMarkedByOther) payload.strokes = form.strokes
-      if (!isMarkingSomeoneElse) {
+      if (!isMarkingSomeoneElse && !scoreOnly) {
         payload.putts = form.putts
         payload.fairway_hit = hole.par === 3 ? null : form.fairway_hit
         payload.gir = form.gir
@@ -325,8 +292,7 @@ export default function ScoreEntry() {
           // Not mine to complete — the marker's entry is what finishes the
           // official round. Just save my stats and head back.
           window.alert("Your stats are saved for this round — your marker will finish out the official score.")
-          setRound(null)
-          setForPlayer(null)
+          onExit()
         } else {
           await apiCall(`/rounds/${round.id}/complete`, { method: 'POST' })
           const finalSummary = await apiCall(`/rounds/${round.id}/summary`)
@@ -378,70 +344,19 @@ export default function ScoreEntry() {
     // so "saving" here is really just leaving cleanly — the round stays
     // incomplete and resumable, exactly like closing the app by accident,
     // except deliberate and without losing your place in the UI.
-    setRound(null)
-    setForPlayer(null)
+    onExit()
   }
 
   function dismissSummary() {
     if (summaryIsTurn) {
       setSummary(null)
     } else {
-      // Round fully done — reset back to the start screen
-      setSummary(null)
-      setRound(null)
-      setForPlayer(null)
+      onExit()
     }
-  }
-
-  if (!session) {
-    return <Login />
-  }
-
-  if (!player) {
-    return (
-      <div style={styles.page}>
-        {error ? (
-          <>
-            <p style={styles.error}>{error}</p>
-            <button style={styles.button} onClick={() => supabase.auth.signOut()}>
-              Sign Out
-            </button>
-          </>
-        ) : (
-          <p>Loading…</p>
-        )}
-      </div>
-    )
   }
 
   if (summary) {
     return <RoundSummary summary={summary} isTurn={summaryIsTurn} onContinue={dismissSummary} />
-  }
-
-  if (showQualifierGroups) {
-    return <QualifierGroups onBack={() => setShowQualifierGroups(false)} />
-  }
-
-  if (showLineup) {
-    return <Lineup onBack={() => setShowLineup(false)} />
-  }
-
-  if (showCourseSetup) {
-    return (
-      <div>
-        <CourseSetup
-          onCreated={(course) => {
-            setCourses([...courses, { id: course.id, name: course.name }])
-            setShowCourseSetup(false)
-          }}
-        />
-        <div style={styles.page}>
-          <button style={styles.linkBtn} onClick={() => setShowCourseSetup(false)}>
-            ← Back
-          </button>
-        </div>
-      </div>
-    )
   }
 
   // Mid-round: no nav tabs, just the hole entry screen, so nothing interrupts
@@ -457,170 +372,78 @@ export default function ScoreEntry() {
         <div style={styles.page}>
           <p>Something went wrong loading this hole.</p>
           {error && <p style={styles.error}>{error}</p>}
-          <button style={styles.linkBtn} onClick={() => setRound(null)}>← Back to start</button>
+          <button style={styles.linkBtn} onClick={onExit}>← Back to start</button>
         </div>
       )
     }
 
     return (
-      <div style={styles.page}>
-        <div style={styles.topRow}>
-          {holeIndex > 0 && (
-            <button style={styles.smallBtn} onClick={goToPreviousHole}>← Back</button>
-          )}
-          <button style={styles.smallBtn} onClick={saveAndExit}>Save &amp; Exit</button>
-          {!isBeingMarkedByOther && (
-            <button style={styles.smallBtnDanger} onClick={endRoundEarly}>End Round</button>
-          )}
-        </div>
-
-        <div style={styles.playerCourseHeader}>
-          <div style={styles.playerNameHeader}>{activeTeamName || (forPlayer ? forPlayer.full_name : player.full_name)}</div>
-          <div style={styles.courseNameHeader}>{courseName}</div>
-        </div>
-
-        {isBeingMarkedByOther && (
-          <p style={styles.subtitleText}>Logging your own stats — a groupmate is keeping your official score.</p>
-        )}
-
-        <div style={styles.holeHeader}>
-          <div>
-            <h2 style={styles.holeNumber}>Hole {hole.hole_number}</h2>
-            <div style={styles.holeMeta}>
-              HDCP {hole.handicap}{hole.yardage ? ` · ${hole.yardage} yds` : ''}
-            </div>
-          </div>
-          <div style={styles.parBadge}>
-            <div style={styles.parBadgeNumber}>{hole.par}</div>
-            <div style={styles.parBadgeLabel}>PAR</div>
-          </div>
-        </div>
-
+      <ScoringScreen
+        player={activeTeamName || (forPlayer ? forPlayer.full_name : player.full_name)}
+        course={courseName}
+        hole={hole}
+        holeCount={holes.length}
+        note={isBeingMarkedByOther && 'Logging your own stats. A groupmate is keeping your official score.'}
+        onExit={saveAndExit}
+        exitExtra={!isBeingMarkedByOther && <button onClick={endRoundEarly}>End round</button>}
+        onBack={holeIndex > 0 ? goToPreviousHole : null}
+        error={error}
+        onNext={submitHole}
+        nextDisabled={!canSubmit}
+        nextLabel={holeIndex + 1 < holes.length ? 'Next hole' : isBeingMarkedByOther ? 'Save stats' : 'Finish round'}
+      >
         {!isBeingMarkedByOther && (
-          <>
-            <label style={styles.label}>Strokes</label>
-            <ButtonGroup
+          <Question label="Strokes">
+            <StrokePicker
               options={strokeOptions(hole.par)}
+              par={hole.par}
               value={form.strokes}
               onChange={(v) => setForm({ ...form, strokes: v })}
-              tierFn={(v) => scoreTier(v, hole.par)}
             />
-          </>
+          </Question>
         )}
 
-        {!isMarkingSomeoneElse && (
+        {!isMarkingSomeoneElse && !scoreOnly && (
           <>
-            <label style={styles.label}>Putts</label>
-            <ButtonGroup
-              options={[
-                { value: 0, label: '0' },
-                { value: 1, label: '1' },
-                { value: 2, label: '2' },
-                { value: 3, label: '3' },
-                { value: 4, label: '4' },
-                { value: 5, label: '4+' },
-              ]}
-              value={form.putts}
-              onChange={(v) => setForm({ ...form, putts: v })}
-            />
-
+            <Question label="Putts">
+              <TilePicker options={PUTT_OPTIONS} value={form.putts} onChange={(v) => setForm({ ...form, putts: v })} />
+            </Question>
             {hole.par !== 3 && (
-              <ToggleRow
-                label="Fairway hit"
-                value={form.fairway_hit}
-                onChange={(v) => setForm({ ...form, fairway_hit: v })}
-              />
+              <Question label="Fairway hit" inline>
+                <TilePicker options={YES_NO} value={form.fairway_hit} onChange={(v) => setForm({ ...form, fairway_hit: v })} />
+              </Question>
             )}
-
-            <ToggleRow label="Green in regulation" value={form.gir} onChange={(v) => setForm({ ...form, gir: v })} />
+            <Question label="Green in regulation" inline>
+              <TilePicker options={YES_NO} value={form.gir} onChange={(v) => setForm({ ...form, gir: v })} />
+            </Question>
           </>
         )}
+      </ScoringScreen>
+    )
+  }
 
-        {error && <p style={styles.error}>{error}</p>}
-
-        <button style={styles.button} onClick={submitHole} disabled={!canSubmit}>
-          {holeIndex + 1 < holes.length ? 'Next Hole' : isBeingMarkedByOther ? 'Save Stats' : 'Finish Round'}
-        </button>
+  if (start === 'resume') {
+    return (
+      <div style={styles.page}>
+        {error ? <p style={styles.error}>{error}</p> : <p>Opening your round…</p>}
+        <button style={styles.linkBtn} onClick={onExit}>← Back</button>
       </div>
     )
   }
 
-  // Not mid-round: show the nav tabs
+  // Not mid-round: choose what to play
   return (
     <div>
-      <div style={styles.tabBar}>
-        <button
-          style={{ ...styles.tabBtn, ...(tab === 'play' ? styles.tabBtnActive : {}) }}
-          onClick={() => { setTab('play'); setRoundType(null); setSelectedEventId(''); setSelectedEventTeamId(''); setActiveTeamName(''); setTeamAssignmentError(null); setQuickEntry(false); setQuickSaved(false) }}
-        >
-          Play
-        </button>
-        {player.role === 'coach' && (
-          <button
-            style={{ ...styles.tabBtn, ...(tab === 'stats' ? styles.tabBtnActive : {}) }}
-            onClick={() => setTab('stats')}
-          >
-            Stats
-          </button>
-        )}
-        <button
-          style={{ ...styles.tabBtn, ...(tab === 'practice' ? styles.tabBtnActive : {}) }}
-          onClick={() => setTab('practice')}
-        >
-          Practice
-        </button>
-        {player.role !== 'coach' && (
-          <button
-            style={{ ...styles.tabBtn, ...(tab === 'stats' ? styles.tabBtnActive : {}) }}
-            onClick={() => setTab('stats')}
-          >
-            Stats
-          </button>
-        )}
-        <button
-          style={{ ...styles.tabBtn, ...(tab === 'standings' ? styles.tabBtnActive : {}) }}
-          onClick={() => setTab('standings')}
-        >
-          Standings
-        </button>
-        <button
-          style={{ ...styles.tabBtn, ...(tab === 'tournaments' ? styles.tabBtnActive : {}) }}
-          onClick={() => setTab('tournaments')}
-        >
-          Tournaments
-        </button>
-        {player.role === 'coach' && (
-          <button
-            style={{ ...styles.tabBtn, ...(tab === 'team' ? styles.tabBtnActive : {}) }}
-            onClick={() => setTab('team')}
-          >
-            Team
-          </button>
-        )}
-      </div>
-
-      {tab === 'stats' && <Stats player={player} />}
-      {tab === 'practice' && <Practice player={player} />}
-      {tab === 'standings' && <Standings player={player} />}
-      {tab === 'tournaments' && <Tournaments player={player} />}
-      {tab === 'team' && player.role === 'coach' && <CoachDashboard />}
-      {tab === 'play' && !roundType && pickingForPlayer && (
+      {!roundType && !forPlayer && (
         <div style={styles.page}>
-          <button style={styles.linkBtn} onClick={() => setPickingForPlayer(false)}>← Cancel</button>
-          <h2>Enter a Round For…</h2>
-          <p style={styles.subtitleText}>Pick who this round is actually for.</p>
+          <h2>Enter a Round for a Player</h2>
+          <p style={styles.subtitleText}>Pick who this round is for.</p>
+          {error && <p style={styles.error}>{error}</p>}
           {!teamRoster ? (
-            <p>Loading roster…</p>
+            !error && <p>Loading roster…</p>
           ) : (
             teamRoster.map((p) => (
-              <button
-                key={p.id}
-                style={styles.roundTypeBtn}
-                onClick={() => {
-                  setForPlayer(p)
-                  setPickingForPlayer(false)
-                }}
-              >
+              <button key={p.id} style={styles.roundTypeBtn} onClick={() => setForPlayer(p)}>
                 <div style={styles.roundTypeName}>{p.full_name}</div>
               </button>
             ))
@@ -628,142 +451,51 @@ export default function ScoreEntry() {
         </div>
       )}
 
-      {tab === 'play' && !roundType && !pickingForPlayer && (
+      {!roundType && forPlayer && (
         <div style={styles.page}>
-          {resumableRound && !resumeDismissed && (
-            <div style={styles.resumeBanner}>
-              <div style={styles.resumeBannerText}>
-                <strong>Unfinished round</strong> at {resumableRound.course_name} — {resumableRound.holes_played} hole{resumableRound.holes_played === 1 ? '' : 's'} entered.
-              </div>
-              <div style={styles.resumeBannerButtons}>
-                <button style={styles.button} onClick={resumeRound}>Resume Round</button>
-                <button style={styles.linkBtn} onClick={() => setResumeDismissed(true)}>Not now</button>
-              </div>
-            </div>
-          )}
-
-          <h2>Play</h2>
-
-          {forPlayer && (
-            <div style={styles.loggingForBar}>
-              <span>Entering for: <strong>{forPlayer.full_name}</strong></span>
-              <button style={styles.changeBtn} onClick={() => setForPlayer(null)}>Change</button>
-            </div>
-          )}
-
-          <p style={styles.subtitleText}>What kind of round is this?</p>
-
+          <div style={styles.loggingForBar}>
+            <span>Entering for: <strong>{forPlayer.full_name}</strong></span>
+            <button style={styles.changeBtn} onClick={() => setForPlayer(null)}>Change</button>
+          </div>
+          <h2>What kind of round is this?</h2>
           <button style={styles.roundTypeBtn} onClick={() => setRoundType('individual')}>
-            <div style={styles.roundTypeName}>Individual Round</div>
-            <div style={styles.roundTypeDesc}>Practice on your own — stats only, not scored toward standings</div>
+            <div style={styles.roundTypeName}>Individual Practice</div>
+            <div style={styles.roundTypeDesc}>Any round that isn't a qualifier or a tournament</div>
           </button>
-          <button
-            style={styles.roundTypeBtn}
-            onClick={() => setRoundType('qualifier')}
-          >
+          <button style={styles.roundTypeBtn} onClick={() => setRoundType('qualifier')}>
             <div style={styles.roundTypeName}>Qualifier</div>
-            <div style={styles.roundTypeDesc}>
-              {qualifierInProgress && !forPlayer
-                ? 'Card in progress — tap to pick it back up'
-                : 'Playing for a tournament spot — keep a groupmate\'s card, sign when it matches'}
-            </div>
+            <div style={styles.roundTypeDesc}>Counts toward a spot in the lineup</div>
           </button>
-          <button
-            style={styles.roundTypeBtn}
-            onClick={() => {
-              setRoundType('tournament')
-              apiCall('/events').then(setTournamentEvents).catch((err) => setError(err.message))
-            }}
-          >
-            <div style={styles.roundTypeName}>Tournament</div>
-            <div style={styles.roundTypeDesc}>Play a round tied to a tournament event</div>
-          </button>
-
-          {(player.role === 'coach' || player.role === 'captain') && (
-            <button style={styles.linkBtn} onClick={() => setShowCourseSetup(true)}>
-              + Add a new course
-            </button>
-          )}
-
-          {player.role === 'coach' && (
-            <button style={styles.linkBtn} onClick={() => setShowQualifierGroups(true)}>
-              ⛳ Manage Qualifier Groups
-            </button>
-          )}
-
-          {player.role === 'coach' && (
-            <button style={styles.linkBtn} onClick={() => setShowLineup(true)}>
-              📋 Manage Lineup
-            </button>
-          )}
-
-          {player.role === 'coach' && !forPlayer && (
-            <button
-              style={styles.linkBtn}
-              onClick={() => {
-                setPickingForPlayer(true)
-                if (!teamRoster) apiCall('/team/players').then(setTeamRoster).catch((err) => setError(err.message))
-              }}
-            >
-              📋 Enter a round for a player
-            </button>
-          )}
         </div>
       )}
 
-      {tab === 'play' && roundType === 'tournament' && (
+      {roundType === 'tournament' && (
         <div style={styles.page}>
           <button
             style={styles.linkBtn}
-            onClick={() => {
-              setRoundType(null)
-              setSelectedEventId('')
-              setSelectedEventTeamId('')
-              setActiveTeamName('')
-              setTeamAssignmentError(null)
-            }}
+            onClick={onExit}
           >
             ← Back
           </button>
-          <h2>Tournament</h2>
+          <h2>Team Events</h2>
+          <p style={styles.subtitleText}>Pick the event you're playing in.</p>
 
           {!tournamentEvents ? (
-            <p>Loading events…</p>
+            !error && <p>Loading events…</p>
           ) : (
             (() => {
               const playable = tournamentEvents.filter((e) =>
                 ALL_PLAYABLE_FORMATS.includes(e.format_type)
               )
               if (playable.length === 0) {
-                return <p>No tournament events set up for play yet — other formats are coming in a later update.</p>
+                return <p>No team events are set up right now.</p>
               }
               return playable.map((ev) => (
                 <button
                   key={ev.id}
-                  style={styles.roundTypeBtn}
-                  onClick={async () => {
-                    setSelectedEventId(ev.id)
-                    setSelectedEventTeamId('')
-                    setTeamAssignmentError(null)
-                    if (ev.course_id) setSelectedCourseId(ev.course_id)
-
-                    if (TEAM_BALL_FORMATS.includes(ev.format_type)) {
-                      try {
-                        const detail = await apiCall(`/events/${ev.id}`)
-                        const myTeam = detail.teams.find((t) =>
-                          t.members.some((m) => m.player_id === player.id)
-                        )
-                        if (myTeam) {
-                          setSelectedEventTeamId(myTeam.id)
-                          setActiveTeamName(myTeam.team_name)
-                        } else {
-                          setTeamAssignmentError("You're not assigned to a team for this event yet — ask your coach or captain.")
-                        }
-                      } catch (err) {
-                        setError(err.message)
-                      }
-                    }
-                  }}
+                  aria-pressed={selectedEventId === ev.id}
+                  style={{ ...styles.roundTypeBtn, ...(selectedEventId === ev.id ? styles.roundTypeBtnPicked : {}) }}
+                  onClick={() => selectEvent(ev)}
                 >
                   <div style={styles.roundTypeName}>{ev.name}</div>
                   <div style={styles.roundTypeDesc}>
@@ -799,18 +531,12 @@ export default function ScoreEntry() {
         </div>
       )}
 
-      {tab === 'play' && roundType === 'qualifier' && !forPlayer && (
-        <QualifierRound
-          isCoach={player.role === 'coach'}
-          onBack={() => { setRoundType(null); setQualifierInProgress(false); apiCall('/qualifier/my-cards').then((s) => setQualifierInProgress(player.role !== 'coach' && !!(s.active && (s.mine || s.marking)))).catch(() => {}) }}
-        />
-      )}
-
-      {tab === 'play' && roundType && roundType !== 'tournament' && !(roundType === 'qualifier' && !forPlayer) && (
+      {roundType && roundType !== 'tournament' && (
         <div style={styles.page}>
           <button
             style={styles.linkBtn}
             onClick={() => {
+              if (!forPlayer) return onExit()
               setRoundType(null)
               setQuickEntry(false); setQuickSaved(false)
             }}
@@ -818,13 +544,11 @@ export default function ScoreEntry() {
             ← Back
           </button>
           <h2>
-            {roundType === 'individual' ? 'Individual Round' : 'Qualifier'}
+            {roundType === 'individual' ? 'Individual Practice' : 'Qualifier'}
           </h2>
           {forPlayer && (
             <p style={styles.subtitleText}>
-              {roundType === 'qualifier' && player.role !== 'coach'
-                ? <>Marking <strong>{forPlayer.full_name}</strong>'s scorecard</>
-                : <>Entering for <strong>{forPlayer.full_name}</strong></>}
+              Entering for <strong>{forPlayer.full_name}</strong>
             </p>
           )}
 
@@ -871,54 +595,58 @@ export default function ScoreEntry() {
                 value={quickForm.strokes}
                 onChange={(e) => setQuickForm({ ...quickForm, strokes: e.target.value })}
               />
-              <label style={styles.label}>Total putts</label>
-              <input
-                style={styles.input}
-                type="number"
-                inputMode="numeric"
-                value={quickForm.putts}
-                onChange={(e) => setQuickForm({ ...quickForm, putts: e.target.value })}
-              />
-              <label style={styles.label}>Fairways hit (made / total)</label>
-              <div style={styles.pairRow}>
-                <input
-                  style={styles.pairInput}
-                  type="number"
-                  inputMode="numeric"
-                  value={quickForm.fairwaysHit}
-                  onChange={(e) => setQuickForm({ ...quickForm, fairwaysHit: e.target.value })}
-                  placeholder="made"
-                />
-                <span>/</span>
-                <input
-                  style={styles.pairInput}
-                  type="number"
-                  inputMode="numeric"
-                  value={quickForm.fairwaysTotal}
-                  onChange={(e) => setQuickForm({ ...quickForm, fairwaysTotal: e.target.value })}
-                  placeholder="total"
-                />
-              </div>
-              <label style={styles.label}>Greens hit (made / total)</label>
-              <div style={styles.pairRow}>
-                <input
-                  style={styles.pairInput}
-                  type="number"
-                  inputMode="numeric"
-                  value={quickForm.girHit}
-                  onChange={(e) => setQuickForm({ ...quickForm, girHit: e.target.value })}
-                  placeholder="made"
-                />
-                <span>/</span>
-                <input
-                  style={styles.pairInput}
-                  type="number"
-                  inputMode="numeric"
-                  value={quickForm.girTotal}
-                  onChange={(e) => setQuickForm({ ...quickForm, girTotal: e.target.value })}
-                  placeholder="total"
-                />
-              </div>
+              {!scoreOnly && (
+                <>
+                  <label style={styles.label}>Total putts</label>
+                  <input
+                    style={styles.input}
+                    type="number"
+                    inputMode="numeric"
+                    value={quickForm.putts}
+                    onChange={(e) => setQuickForm({ ...quickForm, putts: e.target.value })}
+                  />
+                  <label style={styles.label}>Fairways hit (made / total)</label>
+                  <div style={styles.pairRow}>
+                    <input
+                      style={styles.pairInput}
+                      type="number"
+                      inputMode="numeric"
+                      value={quickForm.fairwaysHit}
+                      onChange={(e) => setQuickForm({ ...quickForm, fairwaysHit: e.target.value })}
+                      placeholder="made"
+                    />
+                    <span>/</span>
+                    <input
+                      style={styles.pairInput}
+                      type="number"
+                      inputMode="numeric"
+                      value={quickForm.fairwaysTotal}
+                      onChange={(e) => setQuickForm({ ...quickForm, fairwaysTotal: e.target.value })}
+                      placeholder="total"
+                    />
+                  </div>
+                  <label style={styles.label}>Greens hit (made / total)</label>
+                  <div style={styles.pairRow}>
+                    <input
+                      style={styles.pairInput}
+                      type="number"
+                      inputMode="numeric"
+                      value={quickForm.girHit}
+                      onChange={(e) => setQuickForm({ ...quickForm, girHit: e.target.value })}
+                      placeholder="made"
+                    />
+                    <span>/</span>
+                    <input
+                      style={styles.pairInput}
+                      type="number"
+                      inputMode="numeric"
+                      value={quickForm.girTotal}
+                      onChange={(e) => setQuickForm({ ...quickForm, girTotal: e.target.value })}
+                      placeholder="total"
+                    />
+                  </div>
+                </>
+              )}
               <ToggleRow
                 label="Count toward qualifying average"
                 value={quickForm.isQualifying}
@@ -957,56 +685,6 @@ export default function ScoreEntry() {
   )
 }
 
-const TIER_ICONS = {
-  ace: '★ ',
-  albatross: '◆ ',
-}
-
-const GLOW_TIERS = new Set(['ace', 'albatross']) // extra size + glow to stand out further
-
-function ButtonGroup({ options, value, onChange, tierFn }) {
-  return (
-    <div style={styles.buttonGroup}>
-      {options.map((opt) => {
-        const optValue = typeof opt === 'object' ? opt.value : opt
-        const optLabel = typeof opt === 'object' ? opt.label : opt
-        const tier = tierFn ? tierFn(optValue) : null
-        const isSelected = value === optValue
-        const tierColor = tier ? TIER_COLORS[tier] : null
-
-        // Unselected tiered button: solid color, white text.
-        // Selected tiered button: flips to white background, colored text —
-        // makes the chosen value obvious at a glance.
-        const tierColorStyle = tier
-          ? {
-              background: isSelected ? 'white' : tierColor,
-              color: isSelected ? tierColor : 'white',
-              borderColor: tierColor,
-              borderWidth: '2px',
-            }
-          : {}
-
-        return (
-          <button
-            key={optValue}
-            type="button"
-            style={{
-              ...styles.groupBtn,
-              ...(tier ? styles.groupBtnEmph : {}),
-              ...(tier && GLOW_TIERS.has(tier) ? styles.groupBtnGlow : {}),
-              ...tierColorStyle,
-              ...(isSelected && !tier ? styles.groupBtnActive : {}),
-            }}
-            onClick={() => onChange(optValue)}
-          >
-            {TIER_ICONS[tier] || ''}{optLabel}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 function ToggleRow({ label, value, onChange }) {
   return (
     <div style={styles.toggleRow}>
@@ -1030,201 +708,35 @@ function ToggleRow({ label, value, onChange }) {
 }
 
 const styles = {
-  playerCourseHeader: { marginBottom: '0.75rem' },
-  playerNameHeader: { fontWeight: 'bold', color: '#111', fontSize: '1.1rem' },
-  courseNameHeader: { color: '#004b87', fontSize: '0.9rem', marginTop: '0.1rem' },
-  holeHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.5rem',
-  },
-  holeNumber: { margin: 0 },
-  holeMeta: { color: '#5a6672', fontSize: '0.9rem', marginTop: '0.15rem' },
-  parBadge: {
-    background: '#004b87',
-    color: 'white',
-    borderRadius: '0.6rem',
-    padding: '0.5rem 1.1rem',
-    textAlign: 'center',
-    minWidth: '3.5rem',
-  },
-  parBadgeNumber: { fontSize: '1.8rem', fontWeight: 'bold', lineHeight: 1 },
-  parBadgeLabel: { fontSize: '0.65rem', letterSpacing: '0.08em', marginTop: '0.1rem' },
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 420,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
-  input: { width: '100%', padding: '0.75rem', fontSize: '1.25rem', marginTop: '0.25rem' },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: '#004b87',
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-  },
-  buttonGroup: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-    marginTop: '0.5rem',
-  },
-  groupBtn: {
-    minWidth: '3rem',
-    padding: '0.75rem',
-    fontSize: '1.1rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.5rem',
-    background: 'white',
-  },
-  groupBtnEmph: {
-    minWidth: '4rem',
-    padding: '1rem',
-    fontSize: '1.4rem',
-    fontWeight: 'bold',
-  },
-  groupBtnActive: {
-    background: '#004b87',
-    color: 'white',
-    borderColor: '#004b87',
-  },
-  // Extra size + glow for ace/albatross on top of the standard tier coloring
-  // computed inline in ButtonGroup.
-  groupBtnGlow: {
-    minWidth: '4.5rem',
-    padding: '1.1rem',
-    fontSize: '1.6rem',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-  },
+  page: shared.page,
+  label: shared.label,
+  input: shared.input,
+  button: shared.primary,
   toggleRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' },
-  toggleBtn: { padding: '0.5rem 1rem', marginLeft: '0.5rem', border: '1px solid #ccc', borderRadius: '0.4rem' },
-  toggleActive: { background: '#004b87', color: 'white', borderColor: '#004b87' },
-  topRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-    justifyContent: 'space-between',
-    marginBottom: '1rem',
-  },
-  smallBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#333',
-  },
-  smallBtnDanger: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #b00020',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#b00020',
-    marginLeft: 'auto',
-  },
-  subtitleText: { color: '#666', marginTop: '-0.5rem', marginBottom: '1.5rem' },
-  roundTypeBtn: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: '#004b87',
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1.1rem',
-    marginBottom: '0.75rem',
-    cursor: 'pointer',
-  },
-  roundTypeName: { fontWeight: 'bold', color: 'white', fontSize: '1.05rem' },
-  roundTypeDesc: { fontSize: '0.85rem', color: '#cfe0ef', marginTop: '0.2rem' },
-  resumeBanner: {
-    background: '#fff8e1',
-    border: '2px solid #d4af37',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '1.5rem',
-  },
-  resumeBannerText: { fontSize: '0.9rem', color: '#333' },
-  resumeBannerButtons: { display: 'flex', gap: '1rem', alignItems: 'center', marginTop: '0.75rem' },
+  toggleBtn: { ...shared.small, minWidth: '4rem', minHeight: 46, marginLeft: '0.5rem' },
+  toggleActive: { background: colors.primary, color: 'white', borderColor: colors.primary },
+  subtitleText: shared.lead,
+  roundTypeBtn: shared.link,
+  roundTypeBtnPicked: { boxShadow: '0 0 0 3px #d4af37' },
+  roundTypeName: shared.rowTitle,
+  roundTypeDesc: shared.rowSub,
   loggingForBar: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    background: '#eef1f5',
+    background: colors.grayLight,
     borderRadius: '0.5rem',
     padding: '0.6rem 0.9rem',
     marginBottom: '1rem',
     fontSize: '0.85rem',
   },
-  changeBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#004b87',
-    textDecoration: 'underline',
-    fontSize: '0.85rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  linkBtn: {
-    display: 'block',
-    width: '100%',
-    padding: '0.75rem',
-    marginBottom: '1rem',
-    background: 'none',
-    border: '1px dashed #004b87',
-    color: '#004b87',
-    borderRadius: '0.4rem',
-    fontSize: '0.95rem',
-  },
-  error: { color: '#b00020', marginTop: '0.75rem' },
+  changeBtn: shared.textButton,
+  linkBtn: shared.back,
+  error: shared.error,
   successText: { color: '#2e7d32', marginTop: '0.75rem', fontWeight: 600 },
-  entryModeRow: { display: 'flex', gap: '0.5rem', marginTop: '1rem' },
-  entryModeBtn: {
-    flex: 1,
-    padding: '0.6rem',
-    fontSize: '0.9rem',
-    border: '1px solid #004b87',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#004b87',
-  },
-  entryModeBtnActive: { background: '#004b87', color: 'white' },
+  entryModeRow: { ...shared.segments, marginTop: '1rem' },
+  entryModeBtn: shared.segment,
+  entryModeBtnActive: shared.segmentOn,
   pairRow: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' },
-  pairInput: { flex: 1, padding: '0.6rem', fontSize: '1rem', boxSizing: 'border-box' },
-  tabBar: {
-    display: 'flex',
-    flexWrap: 'nowrap',
-    overflowX: 'auto',
-    maxWidth: 480,
-    margin: '0 auto',
-    background: 'white',
-    borderBottom: '1px solid #ddd',
-    boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
-  },
-  tabBtn: {
-    flex: '1 0 auto',
-    minWidth: 0,
-    padding: '0.85rem 0.3rem',
-    background: 'none',
-    border: 'none',
-    borderBottom: '3px solid transparent',
-    fontSize: '0.78rem',
-    letterSpacing: '0.01em',
-    color: '#666',
-    whiteSpace: 'nowrap',
-  },
-  tabBtnActive: {
-    borderBottom: '3px solid #004b87',
-    color: '#004b87',
-    fontWeight: 600,
-  },
+  pairInput: { ...shared.input, flex: 1, minWidth: 0, marginTop: 0 },
 }

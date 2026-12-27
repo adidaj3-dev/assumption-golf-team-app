@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
 import Drills from './Drills.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -285,30 +286,12 @@ function Combines({ player }) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 480,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  sectionTitle: { marginTop: '1.5rem', marginBottom: '0.5rem' },
-  objective: { color: colors.textMuted },
-  combineCard: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: colors.grayLight,
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.6rem',
-    cursor: 'pointer',
-  },
-  combineName: { fontWeight: 600, color: colors.primary },
-  combineObjective: { fontSize: '0.85rem', color: colors.textMuted, marginTop: '0.2rem' },
+  page: shared.page,
+  sectionTitle: shared.sectionTitle,
+  objective: shared.lead,
+  combineCard: shared.link,
+  combineName: shared.rowTitle,
+  combineObjective: shared.rowSub,
   selfCard: { border: `2px solid ${colors.primary}` },
   loggingForBar: {
     display: 'flex',
@@ -320,15 +303,7 @@ const styles = {
     marginBottom: '1rem',
     fontSize: '0.85rem',
   },
-  changeBtn: {
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.85rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
+  changeBtn: shared.textButton,
   scoringRow: {
     display: 'flex',
     justifyContent: 'space-between',
@@ -341,41 +316,15 @@ const styles = {
     justifyContent: 'space-between',
     padding: '0.4rem 0',
   },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-  },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
+  button: shared.primary,
+  linkBtn: shared.back,
   topRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '1rem',
   },
-  smallBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#333',
-  },
+  smallBtn: shared.small,
   runningTotal: {
     fontWeight: 'bold',
     fontSize: '1.2rem',
@@ -386,28 +335,16 @@ const styles = {
   ladderSubRow: { display: 'flex', gap: '1.5rem', flexWrap: 'wrap' },
   subLabel: { fontSize: '0.8rem', color: colors.textMuted, marginBottom: '0.3rem' },
   resultButtons: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
-  resultBtn: {
-    padding: '0.6rem 0.9rem',
-    fontSize: '0.95rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.5rem',
-    background: 'white',
-  },
+  resultBtn: { ...shared.small, minHeight: 46 },
   resultBtnActive: {
     background: colors.primary,
     color: 'white',
     borderColor: colors.primary,
   },
-  scoreBox: {
-    textAlign: 'center',
-    background: colors.grayLight,
-    borderRadius: '0.75rem',
-    padding: '1.5rem',
-    marginTop: '1rem',
-  },
-  scoreValue: { fontSize: '2.2rem', fontWeight: 'bold', color: colors.primary },
-  scoreLabel: { color: colors.textMuted },
-  error: { color: colors.error, marginTop: '0.75rem' },
+  scoreBox: shared.stat,
+  scoreValue: { ...shared.statValue, fontSize: '2.4rem' },
+  scoreLabel: shared.statLabel,
+  error: shared.error,
 }
 
 
@@ -436,26 +373,7 @@ export default function Practice({ player }) {
 }
 
 const toggleStyles = {
-  bar: {
-    display: 'flex',
-    maxWidth: 480,
-    margin: '1.5rem auto 0.75rem',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    padding: '0.35rem',
-    gap: '0.35rem',
-  },
-  btn: {
-    flex: 1,
-    padding: '0.7rem',
-    fontSize: '1rem',
-    fontWeight: 600,
-    border: 'none',
-    borderRadius: '0.55rem',
-    background: 'transparent',
-    color: colors.primary,
-    cursor: 'pointer',
-  },
-  btnActive: { background: colors.primary, color: 'white' },
+  bar: { ...shared.segments, maxWidth: 640, margin: '1.25rem auto 0', background: colors.white },
+  btn: shared.segment,
+  btnActive: shared.segmentOn,
 }

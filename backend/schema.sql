@@ -72,7 +72,11 @@ create table hole_scores (
 alter publication supabase_realtime add table rounds;
 alter publication supabase_realtime add table hole_scores;
 
--- Row Level Security: players manage their own rounds/scores, coaches see everything
+-- Row Level Security: players read their own rounds/scores, coaches read
+-- everything, and only the backend (service role) writes them.
+alter table courses enable row level security;
+alter table holes enable row level security;
+alter table tournaments enable row level security;
 alter table rounds enable row level security;
 alter table hole_scores enable row level security;
 alter table players enable row level security;
@@ -104,14 +108,18 @@ create policy "coaches read all players" on players
 create policy "users can create own player row" on players
     for insert with check (auth.uid() = id and role = 'player');
 
-create policy "players manage own rounds" on rounds
-    for all using (auth.uid() = player_id);
+-- Read-only on purpose. Who may write a score (the marker rule on qualifier
+-- cards, signing, coach corrections) is enforced in backend/main.py, so a
+-- write policy here would let a player skip those rules by calling Supabase
+-- directly with their own login.
+create policy "players read own rounds" on rounds
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all rounds" on rounds
     for select using (is_coach());
 
-create policy "players manage own hole_scores" on hole_scores
-    for all using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
+create policy "players read own hole_scores" on hole_scores
+    for select using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
 
 create policy "coaches read all hole_scores" on hole_scores
     for select using (is_coach());
@@ -133,8 +141,9 @@ create table combine_sessions (
 
 alter table combine_sessions enable row level security;
 
-create policy "players manage own combine_sessions" on combine_sessions
-    for all using (auth.uid() = player_id);
+-- Read-only for the same reason as rounds: the backend works out the points.
+create policy "players read own combine_sessions" on combine_sessions
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all combine_sessions" on combine_sessions
     for select using (is_coach());
@@ -206,6 +215,11 @@ create policy "anyone signed in reads event_team_members" on event_team_members
 -- every other round type already uses.
 alter table rounds add column event_id uuid references events(id);
 
+-- Family link: the public, no-login leaderboard for one event. Null means
+-- the event is private; the backend fills this in when a coach or captain
+-- turns the link on, and clears it when they turn it off.
+alter table events add column if not exists public_slug text unique;
+
 -- Phase 4: team-ball formats (scramble, alt shot) — one shared scorecard
 -- per team, resumable by any teammate.
 alter table rounds add column event_team_id uuid references event_teams(id);
@@ -234,7 +248,11 @@ create policy "anyone signed in reads wolf_hole_decisions" on wolf_hole_decision
 -- from this view) cascades to remove that round's hole_scores too, via
 -- the INSTEAD OF DELETE trigger below — this is the quickest way to clear
 -- out a dormant/mistaken round straight from Supabase.
-create or replace view rounds_admin_view as
+--
+-- security_invoker makes the view follow the row rules of whoever is asking.
+-- Without it the view would show every player's rounds to anyone with the
+-- public key. The Table Editor connects as postgres, so it still sees it all.
+create or replace view rounds_admin_view with (security_invoker = true) as
 select
     p.full_name as player_name,
     case
@@ -333,11 +351,8 @@ alter table rounds add column summary_fairways_total int;
 alter table rounds add column summary_gir_hit int;
 alter table rounds add column summary_gir_total int;
 
--- Lineups: a coach-set 1-10 roster lineup per team, tied to a specific
--- tournament (course name + par typed directly). Slots 1-5 are always the
--- starting lineup; 6-10 are individual entries unless all 10 slots are
--- filled, in which case 6-10 becomes a full second (B) lineup — derived in
--- the backend purely from how many slots are filled, nothing stored here.
+-- Lineups: one per team per tournament. How they get filled is described
+-- further down, where the qualifier columns are added.
 create table lineup_events (
     id uuid primary key default gen_random_uuid(),
     team text not null check (team in ('men', 'women')),
@@ -419,6 +434,7 @@ create table drills (
     title text not null,
     category text not null,
     level text not null,
+    problem text,                            -- the specific fault or weakness the drill is for
     goal text,
     setup text,
     equipment text,
@@ -460,6 +476,206 @@ create table drill_assignments (
     check ((player_id is not null) <> (team is not null))   -- exactly one target
 );
 
+-- Only the backend uses these tables, so browser logins get no access.
+revoke all on drills, drill_results, drill_assignments from anon, authenticated;
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
+
+-- Seasons and the real schedule. Every tournament and calendar event belongs to one
+-- season. Fun team events (the events table) are matched to a season by date.
+create table if not exists seasons (
+    id uuid primary key default gen_random_uuid(),
+    academic_year text not null,             -- e.g. '2026-27'
+    kind text not null check (kind in ('fall', 'winter', 'spring')),
+    name text not null,                      -- e.g. 'Fall 2026'
+    start_date date not null,
+    end_date date not null,
+    created_at timestamptz default now(),
+    unique (academic_year, kind),
+    check (end_date >= start_date)
+);
+
+-- Real tournaments the men or women travel to. When both teams play the same
+-- one, each team has its own row, because dates and results differ.
+create table if not exists schedule_tournaments (
+    id uuid primary key default gen_random_uuid(),
+    season_id uuid not null references seasons(id),
+    team text not null check (team in ('men', 'women')),
+    name text not null,
+    host text,
+    course_name text,
+    course_par int,
+    location text,
+    start_date date not null,
+    end_date date not null,
+    status text not null default 'scheduled' check (status in ('scheduled', 'cancelled')),
+    notes text,
+    finish_position int check (finish_position > 0),   -- null = no result posted yet
+    finish_tied boolean not null default false,
+    field_size int check (field_size > 0),
+    team_to_par int,
+    team_strokes int,
+    result_notes text,
+    recap_url text,
+    results_url text,
+    created_by uuid references players(id) on delete set null,
+    created_at timestamptz default now(),
+    unique (team, name, start_date),
+    check (end_date >= start_date)
+);
+create index if not exists schedule_tournaments_season_idx on schedule_tournaments (season_id, start_date);
+
+-- Everything on the calendar besides tournaments and team events.
+create table if not exists calendar_events (
+    id uuid primary key default gen_random_uuid(),
+    season_id uuid not null references seasons(id),
+    kind text not null default 'practice'
+        check (kind in ('practice', 'practice_round', 'weights', 'travel', 'off_day', 'meeting', 'other')),
+    team text not null default 'all' check (team in ('men', 'women', 'all')),
+    title text not null,
+    start_date date not null,
+    end_date date not null,
+    start_time time,
+    end_time time,
+    location text,
+    notes text,
+    series_id uuid,                          -- shared by events created together as a weekly repeat
+    created_by uuid references players(id) on delete set null,
+    created_at timestamptz default now(),
+    check (end_date >= start_date)
+);
+create index if not exists calendar_events_season_idx on calendar_events (season_id, start_date);
+
+-- No policies on purpose: the app reads and writes these through the backend.
+alter table seasons enable row level security;
+alter table schedule_tournaments enable row level security;
+alter table calendar_events enable row level security;
+revoke all on seasons, schedule_tournaments, calendar_events from anon, authenticated;
+grant all on seasons, schedule_tournaments, calendar_events to service_role;
+
+-- The posted result of a finished team event, e.g. "Team 2 wins at -6".
+alter table events add column if not exists result_summary text;
+
+-- Ties a lineup to the real tournament it was set for.
+alter table lineup_events add column if not exists schedule_tournament_id uuid
+    references schedule_tournaments(id) on delete set null;
+
+-- Lineups filled from qualifier scores. The qualifier columns say which
+-- rounds count; cut_line is how many players travel (slots 1-5 start, the rest
+-- are individuals). While coach_set is false the backend works the lineup out
+-- from the scores and lineup_entries stays empty.
+alter table lineup_events
+    add column qualifier_start date,
+    add column qualifier_end date,
+    add column qualifier_rounds int not null default 1 check (qualifier_rounds between 1 and 10),
+    add column cut_line int not null default 5 check (cut_line between 5 and 8),
+    add column coach_set boolean not null default false;
+
+-- Checked at the end of each statement, so players can swap slots.
+alter table lineup_entries drop constraint lineup_entries_lineup_event_id_slot_key;
+alter table lineup_entries add constraint lineup_entries_lineup_event_id_slot_key
+    unique (lineup_event_id, slot) deferrable initially immediate;
+
+-- Saves a whole lineup in one step, so a failure can't leave it half changed.
+-- Players who stay keep their row, because tournament rounds point at it.
+create or replace function save_lineup(p_lineup uuid, p_players uuid[])
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+    perform 1 from lineup_events where id = p_lineup for update;
+    delete from lineup_entries where lineup_event_id = p_lineup and player_id <> all (p_players);
+    update lineup_entries e set slot = o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where e.lineup_event_id = p_lineup and e.player_id = o.player_id;
+    insert into lineup_entries (lineup_event_id, player_id, slot)
+        select p_lineup, o.player_id, o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where not exists (
+            select 1 from lineup_entries e where e.lineup_event_id = p_lineup and e.player_id = o.player_id
+        );
+    update lineup_events set coach_set = true where id = p_lineup;
+end;
+$$;
+revoke execute on function save_lineup(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function save_lineup(uuid, uuid[]) to service_role;
+
+-- Second lock behind the row rules: take away table permissions the browser
+-- never needs, so one mistaken policy can't reopen writes. The backend
+-- (service role) and the Table Editor (postgres) are not affected.
+revoke all on courses, holes, tournaments, rounds_admin_view from anon, authenticated;
+revoke insert, update, delete, truncate on rounds, hole_scores, combine_sessions from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Player profiles, private notes, swing videos, athletic department link
+-- ---------------------------------------------------------------------------
+
+-- Info and headshot shown on a player's profile.
+create table if not exists player_profiles (
+    player_id uuid primary key references players(id) on delete cascade,
+    headshot_url text,
+    class_year text,
+    hometown text,
+    high_school text,
+    height text,
+    bio_url text
+);
+
+-- Swing videos. The files live in the private "swing-videos" storage bucket.
+create table if not exists player_videos (
+    id uuid primary key,
+    player_id uuid not null references players(id) on delete cascade,
+    uploaded_by uuid not null references players(id) on delete cascade,
+    storage_path text not null unique,
+    description text,
+    size_bytes bigint not null,
+    status text not null default 'uploading' check (status in ('uploading', 'ready')),
+    created_at timestamptz not null default now()
+);
+create index if not exists player_videos_player_idx on player_videos (player_id, created_at desc);
+
+-- Notes back and forth between one player and the coach.
+create table if not exists player_notes (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references players(id) on delete cascade,
+    author_id uuid not null references players(id) on delete cascade,
+    video_id uuid references player_videos(id) on delete set null,
+    body text not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists player_notes_player_idx on player_notes (player_id, created_at desc);
+
+-- When each person last opened a player's notes and videos ("2 new").
+create table if not exists player_inbox_reads (
+    player_id uuid not null references players(id) on delete cascade,
+    reader_id uuid not null references players(id) on delete cascade,
+    read_at timestamptz not null,
+    primary key (player_id, reader_id)
+);
+
+-- The one no-login, read-only athletic department link. No row = turned off.
+create table if not exists athletics_link (
+    id boolean primary key default true check (id),
+    token text not null unique
+);
+
+-- Only the backend touches these: row rules on with no policies, and no
+-- table permissions for browser logins as a second lock.
+alter table player_profiles enable row level security;
+alter table player_videos enable row level security;
+alter table player_notes enable row level security;
+alter table player_inbox_reads enable row level security;
+alter table athletics_link enable row level security;
+revoke all on player_profiles, player_videos, player_notes, player_inbox_reads, athletics_link
+    from anon, authenticated;
+
+-- Private bucket, videos only, 50 MB each (the Free plan's maximum). There
+-- are no storage policies, so files open only through links the backend makes.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('swing-videos', 'swing-videos', false, 52428800, array['video/*'])
+on conflict (id) do update
+    set public = excluded.public,
+        file_size_limit = excluded.file_size_limit,
+        allowed_mime_types = excluded.allowed_mime_types;

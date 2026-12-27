@@ -1,6 +1,8 @@
+import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -263,10 +265,10 @@ export default function CoachDashboard() {
                 <>
                   <div style={styles.statsRow}>
                     <Stat label="Rounds" value={p.rounds_played} />
-                    <Stat label="Scoring Avg" value={formatToPar(p.scoring_avg_to_par)} />
-                    <Stat label="GIR %" value={p.gir_pct != null ? `${p.gir_pct}%` : '—'} />
-                    <Stat label="Fairways %" value={p.fairway_pct != null ? `${p.fairway_pct}%` : '—'} />
-                    <Stat label="Putts/Rd" value={p.putts_per_round} />
+                    <Stat label="Average" value={formatToPar(p.scoring_avg_to_par)} />
+                    <Stat label="Greens" value={p.gir_pct != null ? `${p.gir_pct}%` : '—'} />
+                    <Stat label="Fairways" value={p.fairway_pct != null ? `${p.fairway_pct}%` : '—'} />
+                    <Stat label="Putts" value={p.putts_per_round ?? '—'} />
                   </div>
                   {p.last_round && (
                     <div style={styles.lastRound}>
@@ -299,47 +301,12 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 600,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
+  page: shared.page,
   headerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' },
-  liveBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: '1px solid #c62828',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#c62828',
-    fontWeight: 600,
-  },
-  secondaryBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: '1px solid #004b87',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#004b87',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  deleteBtn: {
-    padding: '0.4rem 0.9rem',
-    fontSize: '0.85rem',
-    border: '1px solid #c62828',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#c62828',
-    fontWeight: 600,
-    cursor: 'pointer',
-    flexShrink: 0,
-  },
-  subtitle: { color: '#666', marginTop: '0.3rem', marginBottom: '1.5rem' },
+  liveBtn: shared.smallDanger,
+  secondaryBtn: shared.small,
+  deleteBtn: shared.smallDanger,
+  subtitle: shared.lead,
   cutLine: {
     display: 'flex',
     alignItems: 'center',
@@ -350,17 +317,7 @@ const styles = {
     fontWeight: 'bold',
     letterSpacing: '0.08em',
   },
-  playerCard: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: '#eef1f5',
-    border: 'none',
-    borderRadius: '0.75rem',
-    padding: '1.25rem',
-    marginBottom: '1rem',
-    cursor: 'pointer',
-  },
+  playerCard: shared.row,
   playerCardBelowCut: {
     opacity: 0.7,
   },
@@ -379,43 +336,21 @@ const styles = {
     flexShrink: 0,
   },
   rankBadgeTop: {
-    background: '#004b87',
+    background: colors.primary,
   },
-  playerName: { fontSize: '1.15rem', fontWeight: 'bold', color: '#004b87' },
-  noRounds: { color: '#888', fontSize: '0.9rem', margin: 0 },
-  statsRow: { display: 'flex', flexWrap: 'wrap', gap: '1.25rem' },
+  playerName: shared.rowTitle,
+  noRounds: shared.muted,
+  statsRow: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.25rem' },
   stat: { textAlign: 'center' },
-  statValue: { fontSize: '1.2rem', fontWeight: 'bold', color: '#004b87' },
-  statLabel: { fontSize: '0.75rem', color: '#666' },
+  statValue: { ...shared.statValue, fontSize: '1.2rem' },
+  statLabel: shared.statLabel,
   lastRound: { marginTop: '0.75rem', fontSize: '0.85rem', color: '#444', borderTop: '1px solid #ddd', paddingTop: '0.5rem' },
-  roundRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    textAlign: 'left',
-    background: '#eef1f5',
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.6rem',
-    cursor: 'pointer',
-  },
-  roundCourse: { fontWeight: 600 },
-  roundDate: { fontSize: '0.8rem', color: '#666', marginTop: '0.15rem' },
-  roundScore: { fontSize: '1.3rem', fontWeight: 'bold', color: '#004b87' },
-  sectionTitle: { marginTop: '1.5rem', marginBottom: '0.5rem' },
-  muted: { color: '#888', fontSize: '0.9rem' },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: '#004b87',
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: '#b00020' },
+  roundRow: { ...shared.row, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' },
+  roundCourse: shared.rowTitle,
+  roundDate: shared.rowSub,
+  roundScore: shared.score,
+  sectionTitle: shared.sectionTitle,
+  muted: shared.muted,
+  linkBtn: shared.back,
+  error: shared.error,
 }
