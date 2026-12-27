@@ -120,6 +120,24 @@ select pg_temp.expect('order is as sent, and a player who stays keeps their row'
 select pg_temp.expect('lineup is marked as set by the coach', (select coach_set::text from lineup_events), 'true');
 delete from rounds where lineup_entry_id = :'ann_entry';
 
+-- A tournament round can only be saved once per player, and other rounds
+-- (which have no tournament) are not held to that.
+insert into seasons (id, academic_year, kind, name, start_date, end_date)
+    values ('00000000-0000-0000-0000-0000000000b1', '2000-01', 'fall', 'Test', '2000-09-01', '2000-10-31');
+insert into schedule_tournaments (id, season_id, team, name, start_date, end_date)
+    values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b1', 'men', 'Test', '2000-09-05', '2000-09-06');
+insert into rounds (player_id, schedule_tournament_id, tournament_round, round_type)
+    values (:'ann', '00000000-0000-0000-0000-0000000000b2', 1, 'tournament');
+do $$ begin
+    insert into rounds (player_id, schedule_tournament_id, tournament_round, round_type)
+        select player_id, schedule_tournament_id, 1, 'tournament' from rounds where schedule_tournament_id is not null;
+    raise exception 'FAILED: the same tournament round was saved twice';
+exception when unique_violation then null;
+end $$;
+delete from schedule_tournaments where id = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.expect('deleting a tournament takes its scores with it',
+    (select count(*)::text from rounds where schedule_tournament_id is not null), '0');
+
 -- Table Editor (postgres): the admin view shows names and can delete a round
 select pg_temp.expect('table editor sees rounds with names', pg_temp.try('postgres', null,
     'select 1 from rounds_admin_view where player_name = ''Ann'''), '2');

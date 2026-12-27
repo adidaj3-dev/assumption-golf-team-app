@@ -5,6 +5,7 @@ import {
   finishText, formatDateRange, formatToPar, hasResult, send, TEAM_LABELS, todayIso,
 } from '../scheduleApi.js'
 import { ResultForm, TournamentForm } from './ScheduleForms.jsx'
+import TournamentScores from './TournamentScores.jsx'
 import { ui } from './scheduleUi.jsx'
 
 // A real tournament in a list: on the calendar, the schedule, or the results.
@@ -28,7 +29,7 @@ export function TournamentCard({ tournament: t, onOpen, showTeam = true }) {
 
 export default function ScheduleTournament({ tournamentId, season, isCoach, onBack }) {
   const [t, setT] = useState(null)
-  const [mode, setMode] = useState('view') // 'view', 'edit', 'result'
+  const [mode, setMode] = useState('view') // 'view', 'edit', 'result', 'scores'
   const [error, setError] = useState(null)
 
   function load() {
@@ -37,7 +38,7 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
   useEffect(() => { load() }, [tournamentId])
 
   async function remove() {
-    if (!window.confirm(`Delete ${t.name} from the ${TEAM_LABELS[t.team].toLowerCase()}'s schedule? Its result goes with it.`)) return
+    if (!window.confirm(`Delete ${t.name} from the ${TEAM_LABELS[t.team].toLowerCase()}'s schedule? Its result and every player's scores in it go too, and their averages change.`)) return
     try {
       await send('DELETE', `/schedule/tournaments/${t.id}`)
       onBack()
@@ -52,6 +53,8 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
   const done = () => { setMode('view'); load() }
   if (mode === 'edit') return <TournamentForm season={season} tournament={t} onSaved={done} onCancel={() => setMode('view')} />
   if (mode === 'result') return <ResultForm tournament={t} onSaved={done} onCancel={() => setMode('view')} />
+
+  if (mode === 'scores') return <TournamentScores tournament={t} onSaved={done} onCancel={() => setMode('view')} />
 
   const started = t.start_date <= todayIso()
   const facts = [
@@ -80,26 +83,27 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
         <p style={ui.muted}>No result posted yet.</p>
       )}
 
-      {(t.recap_url || t.results_url) && (
-        <div style={styles.links}>
-          {t.recap_url && <a style={styles.link} href={t.recap_url} target="_blank" rel="noreferrer">Read the recap</a>}
-          {t.results_url && <a style={styles.link} href={t.results_url} target="_blank" rel="noreferrer">Full results</a>}
-        </div>
-      )}
+      {t.recap_url && <a style={styles.link} href={t.recap_url} target="_blank" rel="noreferrer">Read the recap</a>}
 
       {t.player_scores.length > 0 && (
         <>
           <h3 style={ui.sectionTitle}>Our players</h3>
           {t.player_scores.map((p) => (
-            <div key={`${p.slot}-${p.player_name}`} style={styles.playerRow}>
+            <div key={p.player_id} style={styles.playerRow}>
               <span style={{ fontWeight: 600 }}>{p.player_name}</span>
-              <span style={styles.rounds}>{p.rounds.length > 1 ? p.rounds.join(' – ') : ''}</span>
+              <span style={styles.rounds}>{p.rounds.length > 1 ? p.rounds.map((r) => r ?? 'DNP').join(' – ') : ''}</span>
               <span style={styles.total}>
                 {p.total == null ? '—' : p.to_par == null ? p.total : `${p.total} (${formatToPar(p.to_par)})`}
               </span>
             </div>
           ))}
         </>
+      )}
+      {isCoach && t.scores_note && <p style={styles.note}><strong>Check the scores.</strong> {t.scores_note}</p>}
+      {isCoach && started && t.status !== 'cancelled' && (
+        <button style={{ ...ui.secondaryBtn, width: '100%', marginTop: '0.75rem' }} onClick={() => setMode('scores')}>
+          {t.player_scores.some((p) => p.total != null) ? 'Review or fix player scores' : 'Add player scores'}
+        </button>
       )}
 
       <dl style={styles.facts}>
@@ -111,6 +115,12 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
         ))}
       </dl>
       {t.notes && <p style={{ whiteSpace: 'pre-wrap' }}>{t.notes}</p>}
+
+      {t.results_url && (
+        <a style={styles.resultsLink} href={t.results_url} target="_blank" rel="noreferrer">
+          {t.results_url.includes('scoreboard.clippd.com') ? 'Full results on Scoreboard' : 'Full results'}
+        </a>
+      )}
 
       {error && <p style={ui.error} role="alert">{error}</p>}
       {isCoach && (
@@ -129,8 +139,12 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
 const styles = {
   result: { padding: '1rem', background: colors.primary, color: colors.white, borderRadius: '0.75rem', margin: '0.75rem 0' },
   finish: { fontSize: '1.5rem', fontWeight: 700 },
-  links: { display: 'flex', gap: '1.25rem', flexWrap: 'wrap' },
-  link: { color: colors.primary, fontWeight: 600, padding: '0.6rem 0' },
+  link: { display: 'inline-block', color: colors.primary, fontWeight: 600, padding: '0.6rem 0' },
+  resultsLink: {
+    display: 'block', margin: '1rem 0', padding: '0.8rem 1rem', textAlign: 'center',
+    border: `1px solid ${colors.primary}`, borderRadius: '0.7rem', color: colors.primary, fontWeight: 650,
+  },
+  note: { margin: '0.75rem 0', padding: '0.75rem 1rem', background: colors.grayLight, borderRadius: '0.7rem' },
   playerRow: {
     display: 'grid',
     gridTemplateColumns: '1fr auto auto',

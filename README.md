@@ -49,6 +49,11 @@ meetings. Players see it read-only under Schedule. The coach sets it up under Ed
 event at a time or as a weekly repeat; captains can add and edit events there, but not tournaments
 or season dates. The coach posts tournament results, which everyone sees for the whole year.
 
+**Tournament scores:** once a tournament is over and the school posts its recap on
+assumptiongreyhounds.com, each player's rounds fill in on their own and count in their stats and
+rankings. The coach can review, fix or type them in from the tournament's page. Scoreboard's terms
+don't allow software to read its site, so the app links to it instead.
+
 **For families:** one public, no-login live leaderboard link per team event. Open the event in
 the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.
 
