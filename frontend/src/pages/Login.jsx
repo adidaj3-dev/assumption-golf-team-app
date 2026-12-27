@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabaseClient.js'
-import { colors, fonts, SEAL_URL, HERO_TEE_URL } from '../theme.js'
+import { colors, fonts, SEAL_URL, PHOTOS } from '../theme.js'
 
 export default function Login() {
   const [mode, setMode] = useState('signin') // 'signin' or 'signup'
@@ -142,9 +142,9 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: '1.5rem 1rem',
-    backgroundImage: `linear-gradient(160deg, rgba(0,75,135,0.88), rgba(0,50,92,0.93)), url(${HERO_TEE_URL})`,
+    backgroundImage: `linear-gradient(160deg, rgba(0,50,92,0.35), rgba(0,50,92,0.5)), url(${PHOTOS.teeShot.url})`,
     backgroundSize: 'cover',
-    backgroundPosition: 'center',
+    backgroundPosition: PHOTOS.teeShot.position,
   },
   page: {
     fontFamily: fonts.body,

@@ -20,21 +20,21 @@
 /* Backdrop: the photo stays clear, with only enough shade for text on top. */
 .backdrop { position: fixed; inset: 0; z-index: -1; display: flex; background: #00325c; }
 .backdrop > div { flex: 1; background-size: cover; background-repeat: no-repeat; }
-.backdrop > div + div { display: none; }
 .backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgba(0, 32, 62, 0.5) 0, transparent 24%, transparent 32%, rgba(0, 32, 62, 0.6) 52%, rgba(0, 32, 62, 0.85) 76%);
 }
-.backdrop-dim::after { background: rgba(0, 38, 72, 0.3); }
+.backdrop-page::after { background: rgba(0, 38, 72, 0.3); }
+.backdrop-scoring::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.45) 0, rgba(0, 32, 62, 0.85) 45%); }
 
 /* Page area */
 .content { padding: 0 var(--gap) calc(var(--bar) + 1rem); }
 .content p { line-height: 1.45; }
 .content h2 { font-size: 1.65rem; margin-bottom: 0.75rem; }
 .content h3 { font-size: 1.15rem; }
-.shell-busy .content { padding-bottom: 1rem; }
+.shell-busy .content { padding-bottom: 0; }
 
 .panel {
   max-width: 480px;
@@ -215,8 +215,7 @@
   .shell { --side: 17rem; --bar: 0rem; --gap: 2rem; }
   .shell-busy { --side: 0rem; }
   .shell .backdrop { left: var(--side); }
-  .backdrop > div + div { display: block; }
-  .topbar, .bottombar, .side-close, .scrim { display: none; }
+    .topbar, .bottombar, .side-close, .scrim { display: none; }
   .side { width: var(--side); transform: none; visibility: visible; }
   .side .seasons { display: flex; flex: none; margin-top: 1rem; }
   .side .seasons button { font-size: 0.9rem; }

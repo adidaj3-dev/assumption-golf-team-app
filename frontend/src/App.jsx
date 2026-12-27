@@ -12,7 +12,7 @@ export default function App() {
 
   return (
     <div style={{ fontFamily: fonts.body, minHeight: '100vh', position: 'relative' }}>
-      {isPublicPage && <Backdrop dim />}
+      {isPublicPage && <Backdrop />}
 
       <div style={{ position: 'relative' }}>
         {isPublicPage && <Header />}

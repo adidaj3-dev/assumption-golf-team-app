@@ -27,17 +27,17 @@ export const LOGO_URL = '/branding/assumption-wordmark.webp'
 export const SEAL_URL = '/branding/assumption-seal.png'
 export const NE10_URL = '/branding/ne10-logo.jpg'
 export const NE10_CHAMPIONSHIP_URL = '/branding/ne10-championship.jpg'
-export const HERO_TEE_URL = '/branding/hero-tee-shot.jpg'
-export const HERO_PUTTING_URL = '/branding/hero-putting-green.jpg'
 
-// The photos behind the signed-in app, by season. The first one fills the
-// screen on a phone; wide screens show both. `position` keeps the player in
-// frame when the photo is cropped. (The two hero files are named the wrong way
-// round: "putting-green" is the tee shot.)
-const TEE_SHOT = { url: HERO_PUTTING_URL, position: '54% 30%' }
-const FAIRWAY = { url: HERO_TEE_URL, position: '88% 60%' }
-export const SEASON_PHOTOS = {
-  fall: [TEE_SHOT, FAIRWAY],
-  spring: [FAIRWAY, TEE_SHOT],
-  winter: [TEE_SHOT, FAIRWAY],
+// The photos behind the app (files in /public/photos). `position` keeps the
+// player in frame when a phone crops the sides off.
+const photo = (name, position) => ({ url: `/photos/${name}.webp`, position })
+export const PHOTOS = {
+  campus: photo('campus', '48% 50%'),
+  yardageBook: photo('yardage-book', '8% 50%'),
+  teeShot: photo('tee-shot', '39% 50%'),
+  readingPutt: photo('reading-putt', '51% 50%'),
+  fullSwing: photo('full-swing', '57% 50%'),
+  followThrough: photo('follow-through', '45% 50%'),
+  carryingBag: photo('carrying-bag', '48% 50%'),
+  teamWin: photo('team-win', '50% 50%'),
 }

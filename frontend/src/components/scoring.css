@@ -1,0 +1,66 @@
+/* Hole-by-hole scoring: large type on the photo, white tiles, season colour
+   for the choice made. */
+.scoring {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 0.25rem 0;
+  color: #fff;
+}
+.scoring p, .scoring dl, .scoring dd { margin: 0; }
+.scoring button { border: 0; font-family: inherit; font-weight: 700; }
+
+.scoring-top { display: flex; justify-content: space-between; }
+.scoring-top button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: rgba(0, 24, 48, 0.6);
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.scoring-player { font-size: 1.5rem; font-stretch: 88%; font-weight: 750; line-height: 1.2; }
+.scoring-course { font-size: 1rem; }
+.scoring h1 { margin: 0.6rem 0 0.5rem; color: #fff; font-size: 4rem; font-stretch: 78%; font-weight: 800; line-height: 0.95; }
+.scoring h1 small { font-size: 1.2rem; font-stretch: 100%; font-weight: 600; }
+.scoring dl { display: flex; gap: 2rem; }
+.scoring dl > div { display: flex; align-items: baseline; gap: 0.4rem; }
+.scoring dd { font-size: 2rem; font-stretch: 85%; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.scoring dt { font-size: 1rem; font-weight: 600; }
+.scoring-note { padding-top: 0.6rem; }
+
+.scoring .scoring-question h2 { margin: 0 0 0.5rem; color: #fff; font-size: 1.15rem; font-stretch: 95%; }
+.scoring .scoring-question h2 small { display: block; margin-top: 0.1rem; font-size: 0.95rem; font-weight: 500; }
+.scoring-inline { display: grid; grid-template-columns: 1fr 9.5rem; align-items: center; gap: 0.75rem; }
+.scoring .scoring-inline h2 { margin: 0; }
+
+.scoring-tiles { display: grid; grid-template-columns: repeat(var(--columns), 1fr); gap: 0.5rem; }
+.scoring-tiles button {
+  min-height: 3.1rem;
+  padding: 0;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: var(--navy);
+  font-size: 1.2rem;
+}
+.scoring-strokes button { min-height: 3.9rem; font-size: 1.6rem; line-height: 1.05; }
+.scoring-strokes small { display: block; font-size: 0.75rem; font-weight: 600; }
+.scoring-tiles button[aria-pressed='true'] { background: var(--season); color: #00203e; box-shadow: 0 0 0 3px #00203e, 0 0 0 5px var(--season); }
+
+.scoring-error { padding: 0.7rem 1rem; border-radius: 0.8rem; background: #fff; color: #b00020; }
+
+.scoring-next {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding: 0.5rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+}
+.scoring-next button { flex: 1; min-height: 3.5rem; border-radius: 0.9rem; background: var(--season); color: #00203e; font-size: 1.15rem; }
+.scoring-next button:disabled { background: #5b7690; color: #fff; opacity: 1; }
+.scoring-next .scoring-prev { flex: 0 0 3.5rem; background: rgba(0, 24, 48, 0.85); color: #fff; line-height: 0; }
