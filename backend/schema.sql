@@ -206,6 +206,11 @@ create policy "anyone signed in reads event_team_members" on event_team_members
 -- every other round type already uses.
 alter table rounds add column event_id uuid references events(id);
 
+-- Family link: the public, no-login leaderboard for one event. Null means
+-- the event is private; the backend fills this in when a coach or captain
+-- turns the link on, and clears it when they turn it off.
+alter table events add column if not exists public_slug text unique;
+
 -- Phase 4: team-ball formats (scramble, alt shot) — one shared scorecard
 -- per team, resumable by any teammate.
 alter table rounds add column event_team_id uuid references event_teams(id);
@@ -463,8 +468,3 @@ create table drill_assignments (
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
-
--- Family link: the public, no-login leaderboard for one event. Null means
--- the event is private; the backend fills this in when a coach or captain
--- turns the link on, and clears it when they turn it off.
-alter table events add column if not exists public_slug text unique;
