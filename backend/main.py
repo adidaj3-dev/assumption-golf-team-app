@@ -4102,6 +4102,7 @@ class DrillIn(BaseModel):
     category: str
     level: str
     instructions: str
+    problem: Optional[str] = None  # the specific fault or weakness the drill is for
     goal: Optional[str] = None
     setup: Optional[str] = None
     equipment: Optional[str] = None
@@ -4150,7 +4151,7 @@ def list_drills(
     player=Depends(get_current_player),
 ):
     query = supabase.table("drills").select(
-        "id, title, category, level, goal, duration_minutes, video_url, metric_label, is_test, published"
+        "id, title, category, level, problem, goal, duration_minutes, video_url, metric_label, is_test, published"
     )
     if player["role"] != "coach":
         query = query.eq("published", True)
@@ -4163,7 +4164,7 @@ def list_drills(
     rows = query.order("title").execute().data
     if q and q.strip():
         needle = q.strip().lower()
-        rows = [r for r in rows if needle in (r["title"] or "").lower() or needle in (r["goal"] or "").lower()]
+        rows = [r for r in rows if any(needle in (r[k] or "").lower() for k in ("title", "problem", "goal"))]
     return rows
 
 
