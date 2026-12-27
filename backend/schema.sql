@@ -463,3 +463,8 @@ create table drill_assignments (
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
+
+-- Family link: the public, no-login leaderboard for one event. Null means
+-- the event is private; the backend fills this in when a coach or captain
+-- turns the link on, and clears it when they turn it off.
+alter table events add column if not exists public_slug text unique;

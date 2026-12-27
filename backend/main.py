@@ -6,6 +6,9 @@ import json
 import logging
 import os
 import random
+import re
+import secrets
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2887,6 +2890,7 @@ def _team_best_per_hole(event_id: str, event_team_id: str) -> dict:
         .select("id, player_id")
         .eq("event_id", event_id)
         .in_("player_id", member_ids)
+        .order("started_at", desc=True)
         .execute()
         .data
     )
@@ -2919,6 +2923,13 @@ def event_leaderboard(event_id: UUID, player=Depends(get_current_player)):
     event = supabase.table("events").select("*").eq("id", str(event_id)).single().execute().data
     if not event:
         raise HTTPException(404, "Event not found")
+    return _compute_event_leaderboard(event)
+
+
+def _compute_event_leaderboard(event: dict) -> dict:
+    """The scoring behind both the signed-in leaderboard above and the
+    public family link below, so the two can never disagree."""
+    event_id = event["id"]
     fmt = event["format_type"]
     if fmt not in PLAYABLE_EVENT_FORMATS:
         raise HTTPException(400, f"Live leaderboard for '{fmt}' isn't built yet")
@@ -3189,8 +3200,6 @@ def event_leaderboard(event_id: UUID, player=Depends(get_current_player)):
             .execute()
             .data
         )
-        decisions_by_hole = {d["hole_number"]: d for d in decisions}
-
         holes = (
             supabase.table("holes")
             .select("id, hole_number")
@@ -3232,8 +3241,8 @@ def event_leaderboard(event_id: UUID, player=Depends(get_current_player)):
                     scores = supabase.table("hole_scores").select("hole_id, strokes").eq("round_id", r[0]["id"]).execute().data
                     rounds_by_member[pid] = {s["hole_id"]: s["strokes"] for s in scores}
 
-            for hole_number, decision in decisions_by_hole.items():
-                hid = hole_id_by_number.get(hole_number)
+            for decision in decisions:
+                hid = hole_id_by_number.get(decision["hole_number"])
                 if not hid or decision["event_team_id"] != t["id"]:
                     continue
                 wolf_id = decision["wolf_player_id"]
@@ -3245,6 +3254,8 @@ def event_leaderboard(event_id: UUID, player=Depends(get_current_player)):
                 if partner_id:
                     wolf_side = [wolf_id, partner_id]
                     other_side = [pid for pid in member_ids if pid not in wolf_side]
+                    if not other_side:
+                        continue  # a 2-player group has nobody left to play against
                     wolf_best = min(strokes[pid] for pid in wolf_side)
                     other_best = min(strokes[pid] for pid in other_side)
                     if wolf_best < other_best:
@@ -3361,6 +3372,99 @@ def event_leaderboard(event_id: UUID, player=Depends(get_current_player)):
 
     team_leaderboard.sort(key=lambda e: (e["team_score_to_par"] is None, e["team_score_to_par"] or 0))
     return {"format_type": fmt, "leaderboard": team_leaderboard}
+
+
+# ---------------------------------------------------------------------------
+# Public family link: a no-login leaderboard for one event. An event is
+# private until a coach or captain turns its link on (events.public_slug);
+# turning it off makes the old link stop working immediately.
+# ---------------------------------------------------------------------------
+
+# Scored hole by hole against the event's own course, so with no course set
+# there is nothing to compare.
+COURSE_REQUIRED_FORMATS = {"match_play", "greyhound_cup", "skins", "wolf"}
+
+# Every family phone polls, and one leaderboard takes many queries. Sharing
+# each result for a few seconds keeps a crowd of viewers from slowing down
+# the players entering scores.
+PUBLIC_LEADERBOARD_CACHE_SECONDS = 5
+_public_leaderboard_cache: dict = {}  # event id -> (expires_at, payload)
+
+
+def _require_event_manager(player: dict):
+    if player["role"] not in ("coach", "captain"):
+        raise HTTPException(403, "Only coaches and captains can manage the family link")
+
+
+def _event_public_slug(event_id: UUID) -> Optional[str]:
+    rows = supabase.table("events").select("public_slug").eq("id", str(event_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(404, "Event not found")
+    return rows[0]["public_slug"]
+
+
+@app.post("/events/{event_id}/public-link")
+def enable_public_link(event_id: UUID, player=Depends(get_current_player)):
+    """Turns the family link on. Safe to call twice: an existing link is kept."""
+    _require_event_manager(player)
+    event = supabase.table("events").select("name").eq("id", str(event_id)).limit(1).execute().data
+    if not event:
+        raise HTTPException(404, "Event not found")
+
+    # Readable name plus a random ending, so links can't be guessed.
+    name_part = re.sub(r"[^a-z0-9]+", "-", event[0]["name"].lower())[:40].strip("-") or "event"
+    supabase.table("events").update(
+        {"public_slug": f"{name_part}-{secrets.token_hex(5)}"}
+    ).eq("id", str(event_id)).is_("public_slug", "null").execute()
+    return {"public_slug": _event_public_slug(event_id)}
+
+
+@app.delete("/events/{event_id}/public-link")
+def disable_public_link(event_id: UUID, player=Depends(get_current_player)):
+    _require_event_manager(player)
+    supabase.table("events").update({"public_slug": None}).eq("id", str(event_id)).execute()
+    return {"public_slug": None}
+
+
+def _public_event_payload(event: dict) -> dict:
+    """Only what a family needs: event name, format, names, scores, holes
+    played. No ids, emails or stats."""
+    fmt = event["format_type"]
+    payload = {"event_name": event["name"], "format_type": fmt, "format_label": FORMAT_LABELS[fmt], "not_ready": None}
+
+    if fmt in COURSE_REQUIRED_FORMATS and not event["course_id"]:
+        payload["not_ready"] = "Scores will appear once the coach picks a course for this event."
+        return payload
+    if fmt in HEAD_TO_HEAD_FORMATS:
+        teams = supabase.table("event_teams").select("id").eq("event_id", event["id"]).execute().data
+        if len(teams) != 2:
+            payload["not_ready"] = "Scores will appear once the coach sets the two sides."
+            return payload
+
+    return {**payload, **_compute_event_leaderboard(event)}
+
+
+@app.get("/public/events/{slug}/leaderboard")
+def public_event_leaderboard(slug: str):
+    """No login: this is what the family link loads."""
+    rows = (
+        supabase.table("events")
+        .select("id, name, format_type, course_id, num_holes")
+        .eq("public_slug", slug)
+        .limit(1)
+        .execute()
+        .data
+    )
+    if not rows:
+        raise HTTPException(404, "This leaderboard link isn't active")
+    event = rows[0]
+
+    cached = _public_leaderboard_cache.get(event["id"])
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+    payload = _public_event_payload(event)
+    _public_leaderboard_cache[event["id"]] = (time.monotonic() + PUBLIC_LEADERBOARD_CACHE_SECONDS, payload)
+    return payload
 
 
 class WolfDecisionIn(BaseModel):

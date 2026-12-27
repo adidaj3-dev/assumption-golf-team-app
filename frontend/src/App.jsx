@@ -25,7 +25,7 @@ export default function App() {
             {/* Players use this, installed to their home screen */}
             <Route path="/" element={<ScoreEntry />} />
 
-            {/* Public, no-login link you send out per tournament, e.g. /t/fall-invite-2026 */}
+            {/* Public, no-login family link, created from an event in the Tournaments tab */}
             <Route path="/t/:slug" element={<Leaderboard />} />
           </Routes>
         </ErrorBoundary>

@@ -199,6 +199,69 @@ function WolfDecisionPanel({ eventId, teams }) {
   )
 }
 
+function FamilyLink({ eventId, slug, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [error, setError] = useState(null)
+  const url = slug ? `${window.location.origin}/t/${slug}` : null
+
+  async function setLink(method) {
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const res = await authedFetch(`/events/${eventId}/public-link`, { method })
+      onChange(res.public_slug)
+    } catch {
+      setError("Couldn't update the family link. Please try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('Link copied ✓')
+    } catch {
+      setMessage('Press and hold the link above to copy it.')
+    }
+  }
+
+  return (
+    <div style={styles.familyCard}>
+      <div style={styles.teamName}>Family link</div>
+      {url ? (
+        <>
+          <p style={styles.familyText}>Anyone with this link can watch the live leaderboard. No login needed.</p>
+          <input
+            style={styles.familyUrl}
+            value={url}
+            readOnly
+            aria-label="Family leaderboard link"
+            onFocus={(e) => e.target.select()}
+          />
+          <button style={styles.familyBtn} onClick={copy}>Copy link</button>
+          <button style={styles.familyOffBtn} onClick={() => setLink('DELETE')} disabled={busy}>
+            Turn off link
+          </button>
+        </>
+      ) : (
+        <>
+          <p style={styles.familyText}>
+            Create a public link so families can follow along. It shows player names and scores to anyone who has it.
+          </p>
+          <button style={styles.familyBtn} onClick={() => setLink('POST')} disabled={busy}>
+            {busy ? 'Creating…' : 'Create family link'}
+          </button>
+        </>
+      )}
+      {message && <p style={styles.savedNote}>{message}</p>}
+      {error && <p style={styles.error}>{error}</p>}
+    </div>
+  )
+}
+
 function CreateEvent({ formats, courses, onCancel, onCreated }) {
   const [name, setName] = useState('')
   const [eventDate, setEventDate] = useState('')
@@ -371,6 +434,14 @@ function EventDetail({ eventId, canManage, onBack }) {
 
       {isPlayable && (
         <p style={styles.hint}>Players enter their scores from the Play tab → Tournament → {event.name}.</p>
+      )}
+
+      {isPlayable && canManage && (
+        <FamilyLink
+          eventId={eventId}
+          slug={event.public_slug}
+          onChange={(public_slug) => setEvent((prev) => ({ ...prev, public_slug }))}
+        />
       )}
 
       {isPlayable && (
@@ -642,6 +713,38 @@ const styles = {
     borderRadius: '0.6rem',
     padding: '1rem',
     marginTop: '0.75rem',
+  },
+  familyCard: {
+    background: colors.grayLight,
+    borderRadius: '0.6rem',
+    padding: '1rem',
+    marginTop: '1rem',
+  },
+  familyText: { fontSize: '0.85rem', color: colors.textMuted, margin: '0 0 0.75rem' },
+  familyUrl: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '0.6rem',
+    fontSize: '1rem',
+    border: `1px solid ${colors.gray}`,
+    borderRadius: '0.4rem',
+    marginBottom: '0.6rem',
+  },
+  familyBtn: {
+    padding: '0.7rem 1.1rem',
+    background: colors.primary,
+    color: 'white',
+    border: 'none',
+    borderRadius: '0.5rem',
+    fontSize: '1rem',
+  },
+  familyOffBtn: {
+    marginLeft: '1rem',
+    background: 'none',
+    border: 'none',
+    color: colors.textMuted,
+    textDecoration: 'underline',
+    fontSize: '0.9rem',
   },
   savedNote: { color: colors.primary, fontSize: '0.85rem', fontWeight: 600, marginTop: '0.5rem' },
   teamMemberRow: {

@@ -39,7 +39,8 @@ putting, each with scoring rules and benchmark ranges (e.g. Division I and tour 
 scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
 "Greyhound Cup." Teams can be auto-generated.
 
-**For families:** one public, no-login leaderboard link per tournament.
+**For families:** one public, no-login live leaderboard link per team event. Open the event in
+the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.
 
 ## Built with
 
