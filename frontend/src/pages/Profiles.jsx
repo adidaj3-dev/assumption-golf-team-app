@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../profilesApi.js'
+import { api } from '../api.js'
 import PlayerProfile from '../components/PlayerProfile.jsx'
 import RosterGrid from '../components/RosterGrid.jsx'
 import { ui } from '../components/profileStyles.js'
