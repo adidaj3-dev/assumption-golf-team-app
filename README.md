@@ -47,6 +47,13 @@ repeat, and posts tournament results that everyone sees for the whole year.
 **For families:** one public, no-login live leaderboard link per team event. Open the event in
 the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.
 
+**Player profiles:** headshot, bio and every stat in one place, plus private notes between the
+player and the coach and swing videos uploaded from the range. Only that player and the coach can
+see the notes and videos.
+
+**For the athletic department:** one no-login, view-only link to every player's profile, rounds
+and standings. The coach creates, replaces or turns it off from Player Profiles.
+
 ## Built with
 
 | Layer | Tech |

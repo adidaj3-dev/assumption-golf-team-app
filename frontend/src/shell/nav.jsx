@@ -2,6 +2,7 @@ import CoachDashboard from '../pages/CoachDashboard.jsx'
 import CourseSetup from '../pages/CourseSetup.jsx'
 import Lineup from '../pages/Lineup.jsx'
 import Practice from '../pages/Practice.jsx'
+import Profiles from '../pages/Profiles.jsx'
 import QualifierGroups from '../pages/QualifierGroups.jsx'
 import QualifierRound from '../pages/QualifierRound.jsx'
 import ScoreEntry from '../pages/ScoreEntry.jsx'
@@ -78,6 +79,10 @@ export const SECTIONS = [
   {
     key: 'stats', label: 'My Stats', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,
     render: (p) => <Stats player={p.player} />,
+  },
+  {
+    key: 'profiles', label: 'Player Profiles', icon: 'people', group: 'Improve', seasons: ALL,
+    render: (p) => <Profiles player={p.player} />,
   },
 
   {

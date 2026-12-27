@@ -2,34 +2,53 @@ import { supabase } from './supabaseClient.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
-// Calls the backend as whoever is signed in.
-export async function api(path, options = {}) {
-  const { data } = await supabase.auth.getSession()
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${data.session?.access_token}`,
-      ...options.headers,
-    },
-  })
-  if (!res.ok) throw new Error(await errorText(res))
+async function request(path, options = {}) {
+  let res
+  try {
+    res = await fetch(`${API_BASE}${path}`, options)
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
   const text = await res.text()
-  return text ? JSON.parse(text) : null
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // not JSON: handled by the status check below
+  }
+  if (!res.ok) {
+    const error = new Error(errorText(data?.detail))
+    error.status = res.status
+    throw error
+  }
+  return data
 }
 
 // The backend sends { detail: "plain sentence" }, or a list of field problems
 // when a form value is missing or malformed.
-async function errorText(res) {
-  const text = await res.text()
-  try {
-    const { detail } = JSON.parse(text)
-    if (typeof detail === 'string') return detail
-    if (Array.isArray(detail)) {
-      return detail.map((d) => `${String(d.loc.at(-1)).replaceAll('_', ' ')}: ${d.msg}`).join('. ')
-    }
-  } catch {
-    // not JSON
+function errorText(detail) {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail.map((d) => `${String(d.loc.at(-1)).replaceAll('_', ' ')}: ${d.msg}`).join('. ')
   }
-  return text || `Something went wrong (${res.status})`
+  return 'Something went wrong. Please try again.'
+}
+
+// Calls the backend as whoever is signed in. `body` is a plain object.
+export async function api(path, { method = 'GET', body } = {}) {
+  const { data } = await supabase.auth.getSession()
+  return request(path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${data.session?.access_token}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+}
+
+// The same read calls through the athletic department link: no sign-in, GET
+// only. Paths match the signed-in ones so both can share components.
+export function athleticsApi(token) {
+  return (path) => request(`/public/athletics/${encodeURIComponent(token)}${path}`)
 }

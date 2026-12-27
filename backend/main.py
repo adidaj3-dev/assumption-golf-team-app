@@ -4355,3 +4355,10 @@ def load_starter_library(player=Depends(get_current_player)):
     if fresh:
         supabase.table("drills").insert(fresh).execute()
     return {"added": len(fresh), "already_there": len(DRILLS) - len(fresh)}
+
+
+# Player profiles, private notes, swing videos and the athletic department
+# link. Included last because profiles.py uses the functions defined above.
+import profiles  # noqa: E402
+
+app.include_router(profiles.router)

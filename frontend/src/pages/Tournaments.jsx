@@ -211,12 +211,12 @@ function WolfDecisionPanel({ eventId, teams }) {
     try {
       await authedFetch(`/events/${eventId}/wolf-decision`, {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           event_team_id: team.id,
           hole_number: Number(holeNumber),
           wolf_player_id: wolfPlayerId,
           partner_player_id: partnerPlayerId || null,
-        }),
+        },
       })
       setSavedHoles((prev) => ({ ...prev, [team.id]: holeNumber }))
     } catch (err) {
@@ -358,13 +358,13 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
     try {
       const ev = await authedFetch('/events', {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           name,
           event_date: eventDate,
           course_id: courseId || null,
           format_type: formatType,
           num_holes: Number(numHoles),
-        }),
+        },
       })
       onCreated(ev)
     } catch (err) {
@@ -468,7 +468,7 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
     try {
       await authedFetch(`/events/${eventId}/generate-teams`, {
         method: 'POST',
-        body: JSON.stringify({ player_ids: selectedPlayerIds, group_size: Number(groupSize) }),
+        body: { player_ids: selectedPlayerIds, group_size: Number(groupSize) },
       })
       load()
     } catch (err) {
@@ -490,9 +490,9 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
     try {
       await authedFetch(`/events/${eventId}/teams`, {
         method: 'PUT',
-        body: JSON.stringify({
+        body: {
           teams: newTeams.map((t) => ({ team_name: t.team_name, player_ids: t.members.map((m) => m.player_id) })),
-        }),
+        },
       })
       load()
     } catch (err) {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api.js'
 
 export const send = (method, path, body) =>
-  api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+  api(path, { method, body })
 
 // Loads the seasons and tracks which one is showing. When the app's season
 // switcher passes a seasonId, only seasons of that kind can be picked here,
