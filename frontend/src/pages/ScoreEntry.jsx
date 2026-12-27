@@ -137,7 +137,7 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
         setSelectedEventTeamId(myTeam.id)
         setActiveTeamName(myTeam.team_name)
       } else {
-        setTeamAssignmentError("You're not assigned to a team for this event yet. Ask your coach or captain.")
+        setTeamAssignmentError("You're not assigned to a team for this event yet. Ask your coach.")
       }
     } catch (err) {
       setError(err.message)
