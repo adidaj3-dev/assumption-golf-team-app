@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 export function formatToPar(n) {
   if (n == null) return '—'
@@ -88,7 +89,7 @@ export function formatDates(start, end) {
 }
 
 const styles = {
-  card: { background: colors.grayLight, borderRadius: '0.6rem', padding: '0.75rem 0.9rem', marginTop: '0.5rem' },
+  card: shared.row,
   cardStarting: { background: '#e0ebf5' },
   cardBelow: { background: '#f7f7f7' },
   row: { display: 'flex', alignItems: 'center', gap: '0.75rem' },
@@ -99,16 +100,16 @@ const styles = {
   badgeIndividual: { background: 'white', color: colors.primary, border: `2px solid ${colors.primary}`, boxSizing: 'border-box' },
   badgeBelow: { background: colors.gray, color: colors.black },
   nameCol: { flex: 1, minWidth: 0 },
-  name: { fontWeight: 600 },
-  category: { fontSize: '0.8rem', color: colors.textMuted, marginTop: '0.1rem' },
-  score: { fontWeight: 'bold', fontSize: '1.1rem', color: colors.primary, textAlign: 'right' },
-  scoreLabel: { fontSize: '0.7rem', fontWeight: 400, color: colors.textMuted },
+  name: shared.rowTitle,
+  category: shared.rowSub,
+  score: { ...shared.score, textAlign: 'right' },
+  scoreLabel: { ...shared.rowSub, fontWeight: 400 },
   cutLine: {
     margin: '0.9rem 0 0.75rem', paddingTop: '0.3rem', borderTop: `2px dashed ${colors.error}`, color: colors.error,
     textAlign: 'center', fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '0.08em',
   },
-  heading: { marginTop: '1.75rem', marginBottom: '0.25rem', color: colors.primary },
-  muted: { color: colors.textMuted, fontSize: '0.9rem', margin: '0.25rem 0 0.5rem' },
+  heading: shared.sectionTitle,
+  muted: { ...shared.muted, margin: '0.25rem 0 0.5rem' },
   resultRow: { display: 'flex', gap: '0.75rem', alignItems: 'baseline', padding: '0.5rem 0', borderBottom: `1px solid ${colors.grayLight}` },
   resultRank: { width: '1.5rem', color: colors.textMuted },
   resultDetail: { display: 'block', fontSize: '0.8rem', color: colors.textMuted },

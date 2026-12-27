@@ -1,6 +1,8 @@
+import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import CoursePicker from '../components/CoursePicker.jsx'
 import RoundSummary from './RoundSummary.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -23,7 +25,7 @@ function scoreTier(strokes, par) {
 }
 
 const TIER_COLORS = {
-  par: '#004b87',
+  par: colors.primary,
   birdie: '#c62828',
   eagle: '#c62828',
   albatross: '#6a1b9a',
@@ -810,8 +812,8 @@ function ToggleRow({ label, value, onChange }) {
 
 const styles = {
   playerCourseHeader: { marginBottom: '0.75rem' },
-  playerNameHeader: { fontWeight: 'bold', color: '#111', fontSize: '1.1rem' },
-  courseNameHeader: { color: '#004b87', fontSize: '0.9rem', marginTop: '0.1rem' },
+  playerNameHeader: shared.rowTitle,
+  courseNameHeader: shared.rowSub,
   holeHeader: {
     display: 'flex',
     justifyContent: 'space-between',
@@ -821,7 +823,7 @@ const styles = {
   holeNumber: { margin: 0 },
   holeMeta: { color: '#5a6672', fontSize: '0.9rem', marginTop: '0.15rem' },
   parBadge: {
-    background: '#004b87',
+    background: colors.primary,
     color: 'white',
     borderRadius: '0.6rem',
     padding: '0.5rem 1.1rem',
@@ -830,41 +832,17 @@ const styles = {
   },
   parBadgeNumber: { fontSize: '1.8rem', fontWeight: 'bold', lineHeight: 1 },
   parBadgeLabel: { fontSize: '0.65rem', letterSpacing: '0.08em', marginTop: '0.1rem' },
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 420,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
-  input: { width: '100%', padding: '0.75rem', fontSize: '1.25rem', marginTop: '0.25rem' },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: '#004b87',
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-  },
+  page: shared.page,
+  label: shared.label,
+  input: shared.input,
+  button: shared.primary,
   buttonGroup: {
     display: 'flex',
     flexWrap: 'wrap',
     gap: '0.5rem',
     marginTop: '0.5rem',
   },
-  groupBtn: {
-    minWidth: '3rem',
-    padding: '0.75rem',
-    fontSize: '1.1rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.5rem',
-    background: 'white',
-  },
+  groupBtn: { ...shared.small, minWidth: '2.9rem', padding: 0, minHeight: 50, fontSize: '1.15rem' },
   groupBtnEmph: {
     minWidth: '4rem',
     padding: '1rem',
@@ -872,9 +850,9 @@ const styles = {
     fontWeight: 'bold',
   },
   groupBtnActive: {
-    background: '#004b87',
+    background: colors.primary,
     color: 'white',
-    borderColor: '#004b87',
+    borderColor: colors.primary,
   },
   // Extra size + glow for ace/albatross on top of the standard tier coloring
   // computed inline in ButtonGroup.
@@ -885,8 +863,8 @@ const styles = {
     boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
   },
   toggleRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' },
-  toggleBtn: { padding: '0.5rem 1rem', marginLeft: '0.5rem', border: '1px solid #ccc', borderRadius: '0.4rem' },
-  toggleActive: { background: '#004b87', color: 'white', borderColor: '#004b87' },
+  toggleBtn: { ...shared.small, minWidth: '4rem', minHeight: 46, marginLeft: '0.5rem' },
+  toggleActive: { background: colors.primary, color: 'white', borderColor: colors.primary },
   topRow: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -894,81 +872,30 @@ const styles = {
     justifyContent: 'space-between',
     marginBottom: '1rem',
   },
-  smallBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #ccc',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#333',
-  },
-  smallBtnDanger: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #b00020',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#b00020',
-    marginLeft: 'auto',
-  },
-  subtitleText: { color: '#666', marginTop: '-0.5rem', marginBottom: '1.5rem' },
-  roundTypeBtn: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: '#004b87',
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1.1rem',
-    marginBottom: '0.75rem',
-    cursor: 'pointer',
-  },
+  smallBtn: shared.small,
+  smallBtnDanger: shared.smallDanger,
+  subtitleText: shared.lead,
+  roundTypeBtn: shared.link,
   roundTypeBtnPicked: { boxShadow: '0 0 0 3px #d4af37' },
-  roundTypeName: { fontWeight: 'bold', color: 'white', fontSize: '1.05rem' },
-  roundTypeDesc: { fontSize: '0.85rem', color: '#cfe0ef', marginTop: '0.2rem' },
+  roundTypeName: shared.rowTitle,
+  roundTypeDesc: shared.rowSub,
   loggingForBar: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    background: '#eef1f5',
+    background: colors.grayLight,
     borderRadius: '0.5rem',
     padding: '0.6rem 0.9rem',
     marginBottom: '1rem',
     fontSize: '0.85rem',
   },
-  changeBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#004b87',
-    textDecoration: 'underline',
-    fontSize: '0.85rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  linkBtn: {
-    display: 'block',
-    width: '100%',
-    padding: '0.75rem',
-    marginBottom: '1rem',
-    background: 'none',
-    border: '1px dashed #004b87',
-    color: '#004b87',
-    borderRadius: '0.4rem',
-    fontSize: '0.95rem',
-  },
-  error: { color: '#b00020', marginTop: '0.75rem' },
+  changeBtn: shared.textButton,
+  linkBtn: shared.back,
+  error: shared.error,
   successText: { color: '#2e7d32', marginTop: '0.75rem', fontWeight: 600 },
-  entryModeRow: { display: 'flex', gap: '0.5rem', marginTop: '1rem' },
-  entryModeBtn: {
-    flex: 1,
-    padding: '0.6rem',
-    fontSize: '0.9rem',
-    border: '1px solid #004b87',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#004b87',
-  },
-  entryModeBtnActive: { background: '#004b87', color: 'white' },
+  entryModeRow: { ...shared.segments, marginTop: '1rem' },
+  entryModeBtn: shared.segment,
+  entryModeBtnActive: shared.segmentOn,
   pairRow: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' },
-  pairInput: { flex: 1, padding: '0.6rem', fontSize: '1rem', boxSizing: 'border-box' },
+  pairInput: { ...shared.input, flex: 1, minWidth: 0, marginTop: 0 },
 }

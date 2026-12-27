@@ -4,6 +4,7 @@ import { Headshot } from './RosterGrid.jsx'
 import PlayerNotes from './PlayerNotes.jsx'
 import PlayerVideos from './PlayerVideos.jsx'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 import { shortDate, toPar, ui } from './profileStyles.js'
 
 const ROUND_LABELS = { team: 'Team', individual: 'Individual', qualifier: 'Qualifier', tournament: 'Tournament' }
@@ -36,7 +37,7 @@ export default function PlayerProfile({ api, playerId, isCoach = false, onBack, 
     ['stats', 'Stats'],
     ['rounds', 'Rounds'],
     ['combines', 'Combines'],
-    ...(profile?.can_see_private ? [['notes', 'Notes'], ['videos', 'Swing videos']] : []),
+    ...(profile?.can_see_private ? [['notes', 'Notes'], ['videos', 'Videos']] : []),
   ]
   const details = profile && [profile.class_year, profile.height, profile.hometown, profile.high_school].filter(Boolean)
 
@@ -267,8 +268,8 @@ const styles = {
   links: { display: 'flex', alignItems: 'center', gap: '1rem' },
   link: { color: colors.primary, fontSize: '0.85rem', fontWeight: 600 },
   statGrid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.6rem' },
-  stat: { background: colors.grayLight, borderRadius: '0.8rem', padding: '0.8rem 0.3rem', textAlign: 'center' },
-  statValue: { fontSize: '1.45rem', fontWeight: 700, color: colors.primary },
-  statLabel: { fontSize: '0.75rem', color: colors.textMuted, marginTop: '0.15rem' },
+  stat: shared.stat,
+  statValue: { ...shared.statValue, fontSize: '1.5rem' },
+  statLabel: shared.statLabel,
   field: { display: 'block', fontSize: '0.8rem', color: colors.textMuted, marginBottom: '0.7rem' },
 }

@@ -42,7 +42,6 @@ export default class ErrorBoundary extends Component {
 
 const styles = {
   page: {
-    fontFamily: 'system-ui, sans-serif',
     padding: '1.5rem',
     maxWidth: 480,
     margin: '1.5rem auto',

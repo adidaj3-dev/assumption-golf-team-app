@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -282,7 +283,7 @@ function scoreStyle(strokes, par) {
   if (strokes === 1) return { color: '#8a6d00', fontWeight: 'bold' }
   if (rel <= -2) return { color: '#6a1b9a', fontWeight: 'bold' }
   if (rel === -1) return { color: '#c62828', fontWeight: 'bold' }
-  if (rel === 0) return { color: '#004b87', fontWeight: 'bold' }
+  if (rel === 0) return { color: colors.primary, fontWeight: 'bold' }
   return { color: '#111' }
 }
 
@@ -292,43 +293,17 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 600,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
+  page: shared.page,
   topRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' },
   topActions: { display: 'flex', gap: '0.5rem' },
-  editBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: `1px solid ${colors.primary}`,
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: colors.primary,
-    fontWeight: 600,
-    height: 'fit-content',
-  },
-  deleteBtn: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.85rem',
-    border: '1px solid #c62828',
-    borderRadius: '0.4rem',
-    background: 'white',
-    color: '#c62828',
-    fontWeight: 600,
-    height: 'fit-content',
-  },
+  editBtn: shared.small,
+  deleteBtn: shared.smallDanger,
   editNote: { fontSize: '0.85rem', color: '#8a6d00', background: '#fff8e1', padding: '0.6rem 0.9rem', borderRadius: '0.4rem' },
-  subtitle: { color: colors.textMuted, marginTop: '-0.5rem' },
+  subtitle: shared.lead,
   tableWrap: { overflowX: 'auto', marginTop: '1rem' },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' },
-  th: { textAlign: 'center', padding: '0.5rem 0.4rem', borderBottom: '2px solid #ddd', whiteSpace: 'nowrap' },
-  td: { textAlign: 'center', padding: '0.45rem 0.4rem', borderBottom: '1px solid #eee' },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' },
+  th: { textAlign: 'center', padding: '0.5rem 0.15rem', borderBottom: '2px solid #ddd', whiteSpace: 'nowrap' },
+  td: { textAlign: 'center', padding: '0.45rem 0.15rem', borderBottom: '1px solid #eee' },
   editInput: { width: '3rem', padding: '0.3rem', fontSize: '0.95rem', textAlign: 'center' },
   toggleCell: {
     width: '2rem',
@@ -350,26 +325,9 @@ const styles = {
     marginTop: '1.25rem',
   },
   summaryStat: { textAlign: 'center' },
-  summaryValue: { fontSize: '1.3rem', fontWeight: 'bold', color: colors.primary },
-  summaryLabel: { fontSize: '0.75rem', color: colors.textMuted, marginTop: '0.1rem' },
-  button: {
-    padding: '0.9rem 1.5rem',
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1rem',
-  },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  summaryValue: { ...shared.statValue, fontSize: '1.4rem' },
+  summaryLabel: shared.statLabel,
+  button: { ...shared.primary, width: 'auto', margin: 0 },
+  linkBtn: shared.back,
+  error: shared.error,
 }

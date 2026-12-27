@@ -30,8 +30,15 @@ button:disabled {
   cursor: not-allowed;
 }
 
-input, select {
+input, select, textarea {
   font-family: inherit;
+  color: #111;
+}
+
+input:not([type='checkbox']), select, textarea {
+  border: 1px solid #b6bfc5;
+  border-radius: 0.6rem;
+  background: #fff;
 }
 
 @keyframes pulse {

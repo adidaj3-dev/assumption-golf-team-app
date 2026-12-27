@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
-import { colors, GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
+import { colors } from '../theme.js'
 import CoursePicker from '../components/CoursePicker.jsx'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -430,41 +431,18 @@ function CardTable({ title, subtitle, leftLabel, rightLabel, card, leftKey, righ
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 500,
-    margin: '1.5rem auto',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    ...subtleBackdrop(GREYHOUNDS_SIGN_URL),
-  },
-  linkBtn: {
-    display: 'block', marginBottom: '1rem', background: 'none', border: 'none',
-    color: colors.primary, textDecoration: 'underline', fontSize: '0.95rem', cursor: 'pointer', padding: 0,
-  },
-  error: { color: colors.error },
-  success: { color: '#1b6e2f', fontWeight: 600 },
-  hint: { color: colors.textMuted, fontSize: '0.9rem', margin: '0.25rem 0 0.5rem' },
-  infoBox: {
-    background: colors.grayLight, borderRadius: '0.6rem', padding: '0.9rem 1rem',
-    display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: '1rem 0',
-  },
-  label: { display: 'block', marginTop: '1.1rem', fontWeight: 600 },
-  select: { width: '100%', padding: '0.75rem', fontSize: '1.05rem', marginTop: '0.25rem' },
-  button: {
-    width: '100%', marginTop: '1.25rem', padding: '1rem', fontSize: '1.1rem', fontWeight: 600,
-    background: colors.primary, color: 'white', border: 'none', borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  secondaryBtn: {
-    width: '100%', marginTop: '0.75rem', padding: '0.85rem', fontSize: '1rem', fontWeight: 600,
-    background: 'white', color: colors.primary, border: `2px solid ${colors.primary}`, borderRadius: '0.6rem', cursor: 'pointer',
-  },
+  page: shared.page,
+  linkBtn: shared.back,
+  error: shared.error,
+  success: shared.success,
+  hint: shared.muted,
+  infoBox: { ...shared.row, display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: '1rem 0' },
+  label: shared.label,
+  select: shared.input,
+  button: shared.primary,
+  secondaryBtn: shared.secondary,
   topRow: { display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' },
-  smallBtn: {
-    padding: '0.5rem 0.8rem', fontSize: '0.9rem', background: 'white', color: colors.primary,
-    border: `1px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
-  },
+  smallBtn: shared.small,
   courseLine: { color: colors.textMuted, fontSize: '0.9rem' },
   holeHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' },
   of: { fontSize: '0.9rem', color: colors.textMuted, fontWeight: 400 },
@@ -473,22 +451,16 @@ const styles = {
     fontWeight: 700, fontSize: '0.9rem',
   },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' },
-  gridBtn: {
-    padding: '0.9rem 0', fontSize: '1.15rem', fontWeight: 600, background: 'white', color: colors.black,
-    border: `2px solid ${colors.gray}`, borderRadius: '0.6rem', cursor: 'pointer',
-  },
-  gridBtnSelected: { background: colors.primary, color: 'white', borderColor: colors.primary },
-  cardBox: { border: `1px solid ${colors.gray}`, borderRadius: '0.6rem', padding: '0.9rem', margin: '1rem 0', background: 'white' },
-  cardTitle: { fontWeight: 700, fontSize: '1.05rem', color: colors.primary },
-  cardSub: { color: colors.textMuted, fontSize: '0.85rem', marginBottom: '0.5rem' },
+  gridBtn: { ...shared.small, minHeight: 54, padding: 0, fontSize: '1.2rem' },
+  gridBtnSelected: shared.segmentOn,
+  cardBox: { ...shared.row, margin: '1rem 0' },
+  cardTitle: shared.rowTitle,
+  cardSub: shared.rowSub,
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' },
   th: { textAlign: 'left', padding: '0.3rem 0.25rem', borderBottom: `1px solid ${colors.gray}`, fontSize: '0.75rem', color: colors.textMuted },
   td: { padding: '0.3rem 0.25rem', borderBottom: `1px solid ${colors.grayLight}` },
   tdTotal: { padding: '0.45rem 0.25rem', fontWeight: 700 },
   badRow: { background: '#fdecea', color: colors.error, fontWeight: 600 },
-  fixBtn: {
-    padding: '0.2rem 0.6rem', fontSize: '0.8rem', background: 'white', color: colors.primary,
-    border: `1px solid ${colors.primary}`, borderRadius: '0.4rem', cursor: 'pointer',
-  },
+  fixBtn: shared.small,
   signedLine: { marginTop: '0.6rem', fontSize: '0.85rem', color: colors.textMuted },
 }

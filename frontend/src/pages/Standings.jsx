@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Lineup from './Lineup.jsx'
 import { LineupBoard, QualifierResults } from '../components/LineupBoard.jsx'
-import { colors, GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
+import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -10,7 +11,7 @@ const SECTIONS = [
   {
     key: 'individual',
     title: 'Individual Standings',
-    subtitle: 'Season scoring average across EVERY completed round, any type — the all-in combined average.',
+    subtitle: 'Season scoring average across every completed round, any type — the all-in combined average.',
     endpoint: '/round-leaderboard',
     roundType: 'individual',
     hasTiers: false,
@@ -95,12 +96,12 @@ export default function Standings({ player }) {
         <h3 style={styles.sectionTitle}>Lineup</h3>
         <p style={styles.objective}>The coach's current starting lineup and individuals, by tournament.</p>
         <div style={styles.teamButtons}>
-          <button style={styles.teamBtn} onClick={() => openLineup('men')}>Men's Lineup</button>
-          <button style={styles.teamBtn} onClick={() => openLineup('women')}>Women's Lineup</button>
+          <button style={styles.teamBtn} onClick={() => openLineup('men')}>Men</button>
+          <button style={styles.teamBtn} onClick={() => openLineup('women')}>Women</button>
         </div>
         {player?.role === 'coach' && (
           <button style={styles.linkBtn} onClick={() => setShowManageLineup(true)}>
-            📋 Manage Lineup
+            Manage Lineup
           </button>
         )}
 
@@ -109,8 +110,8 @@ export default function Standings({ player }) {
             <h3 style={styles.sectionTitle}>{s.title}</h3>
             <p style={styles.objective}>{s.subtitle}</p>
             <div style={styles.teamButtons}>
-              <button style={styles.teamBtn} onClick={() => openTeam(s, 'men')}>Men's Team</button>
-              <button style={styles.teamBtn} onClick={() => openTeam(s, 'women')}>Women's Team</button>
+              <button style={styles.teamBtn} onClick={() => openTeam(s, 'men')}>Men</button>
+              <button style={styles.teamBtn} onClick={() => openTeam(s, 'women')}>Women</button>
             </div>
           </div>
         ))}
@@ -225,28 +226,12 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 500,
-    margin: '1.5rem auto',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    ...subtleBackdrop(GREYHOUNDS_SIGN_URL),
-  },
-  sectionTitle: { marginTop: '1.75rem', marginBottom: '0.25rem', color: colors.primary },
-  objective: { color: colors.textMuted, marginTop: 0 },
-  teamButtons: { display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.75rem' },
-  teamBtn: {
-    padding: '1.1rem',
-    fontSize: '1.05rem',
-    fontWeight: 600,
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.6rem',
-  },
-  muted: { color: '#888' },
+  page: shared.page,
+  sectionTitle: shared.sectionTitle,
+  objective: shared.lead,
+  teamButtons: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' },
+  teamBtn: { ...shared.link, marginBottom: 0, minHeight: 56, fontWeight: 700 },
+  muted: shared.muted,
   cutLine: {
     margin: '0.75rem 0',
     textAlign: 'center',
@@ -277,19 +262,9 @@ const styles = {
     fontWeight: 'bold',
   },
   nameCol: { flex: 1 },
-  name: { fontWeight: 600 },
-  tierLabel: { fontSize: '0.75rem', color: colors.textMuted, marginTop: '0.1rem' },
-  avgCol: { fontWeight: 'bold', fontSize: '1.1rem', color: colors.primary },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  name: shared.rowTitle,
+  tierLabel: shared.rowSub,
+  avgCol: shared.score,
+  linkBtn: shared.back,
+  error: shared.error,
 }

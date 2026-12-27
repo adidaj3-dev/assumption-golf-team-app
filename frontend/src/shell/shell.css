@@ -29,10 +29,11 @@
 }
 .backdrop-dim::after { background: rgba(0, 38, 72, 0.3); }
 
-/* Page area. Each page draws its own white card; the frame sets its font and corners. */
+/* Page area */
 .content { padding: 0 var(--gap) calc(var(--bar) + 1rem); }
-.content > div { font-family: 'Archivo Variable', system-ui, sans-serif !important; }
-.content > div:not(.home) { border-radius: 1rem !important; }
+.content p { line-height: 1.45; }
+.content h2 { font-size: 1.65rem; margin-bottom: 0.75rem; }
+.content h3 { font-size: 1.15rem; }
 .shell-busy .content { padding-bottom: 1rem; }
 
 .panel {

@@ -4,6 +4,7 @@ import { FORMAT_LABELS, formatDay, send, todayIso, useSeason } from '../schedule
 import { Choice, TEAM_FILTERS, ui } from '../components/scheduleUi.jsx'
 import ScheduleTournament, { TournamentCard } from '../components/ScheduleTournament.jsx'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const TABS = [{ value: 'year', label: 'Tournaments' }, { value: 'events', label: 'Team events' }]
 
@@ -759,16 +760,8 @@ function formatToPar(n) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 560,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  sectionTitle: { marginTop: '1.75rem', marginBottom: '0.5rem' },
+  page: shared.page,
+  sectionTitle: shared.sectionTitle,
   finalResult: { fontSize: '1.15rem', fontWeight: 700, color: colors.primary },
   leaderboardRow: {
     display: 'grid',
@@ -864,27 +857,12 @@ const styles = {
     color: colors.textMuted,
     padding: '0.25rem 0 0 2.1rem',
   },
-  muted: { color: colors.textMuted },
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
-  input: { width: '100%', padding: '0.75rem', fontSize: '1.05rem', marginTop: '0.25rem', boxSizing: 'border-box' },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: colors.primary,
-    color: 'white',
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-  },
+  muted: shared.muted,
+  label: shared.label,
+  input: shared.input,
+  button: shared.primary,
   rosterGrid: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' },
-  rosterChip: {
-    padding: '0.5rem 0.9rem',
-    fontSize: '0.9rem',
-    border: '1px solid #ccc',
-    borderRadius: '1rem',
-    background: 'white',
-  },
+  rosterChip: { ...shared.small, minHeight: 44 },
   rosterChipActive: {
     background: colors.primary,
     color: 'white',
@@ -905,16 +883,6 @@ const styles = {
     borderBottom: '1px solid #e0e0e0',
   },
   moveSelect: { fontSize: '0.8rem', padding: '0.2rem' },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  linkBtn: shared.back,
+  error: shared.error,
 }
