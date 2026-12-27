@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
 import TeamRoster from './TeamRoster.jsx'
+import Profiles from './Profiles.jsx'
 import CombinesDashboard from './CombinesDashboard.jsx'
 import { GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
 
@@ -37,6 +38,9 @@ export default function Stats({ player }) {
   }
   if (view === 'roster') {
     return <TeamRoster onBack={() => setView('home')} player={player} />
+  }
+  if (view === 'profiles') {
+    return <Profiles player={player} onBack={() => setView('home')} />
   }
   if (view === 'combines') {
     return <CombinesDashboard onBack={() => setView('home')} />
@@ -117,6 +121,13 @@ export default function Stats({ player }) {
   // view === 'home'
   return (
     <div style={styles.page}>
+      <button style={{ ...styles.navBtn, marginBottom: '1.25rem' }} onClick={() => setView('profiles')}>
+        <div style={styles.navBtnTitle}>{player.role === 'coach' ? 'Player Profiles' : 'My Profile'}</div>
+        <div style={styles.navBtnSub}>
+          {player.role === 'coach' ? 'Stats, notes, swing videos, athletic department link' : 'Stats, notes to Coach, swing videos'}
+        </div>
+      </button>
+
       <h2>My Stats</h2>
 
       {!stats.rounds_played ? (

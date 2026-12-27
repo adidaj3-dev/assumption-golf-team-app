@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
 import ScoreEntry from './pages/ScoreEntry.jsx'
 import Leaderboard from './pages/Leaderboard.jsx'
+import Athletics from './pages/Athletics.jsx'
 import Header from './components/Header.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { colors, fonts, HERO_TEE_URL, HERO_PUTTING_URL } from './theme.js'
@@ -27,6 +28,9 @@ export default function App() {
 
             {/* Public, no-login link you send out per tournament, e.g. /t/fall-invite-2026 */}
             <Route path="/t/:slug" element={<Leaderboard />} />
+
+            {/* No-login, read-only athletic department link, created from Player Profiles */}
+            <Route path="/athletics/:token" element={<Athletics />} />
           </Routes>
         </ErrorBoundary>
       </div>

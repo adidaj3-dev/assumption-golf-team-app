@@ -1,0 +1,44 @@
+import { supabase } from './supabaseClient.js'
+
+const API_BASE = import.meta.env.VITE_API_BASE
+
+async function request(path, options = {}) {
+  let res
+  try {
+    res = await fetch(`${API_BASE}${path}`, options)
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
+  const text = await res.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // not JSON — handled by the status check below
+  }
+  if (!res.ok) {
+    const error = new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.')
+    error.status = res.status
+    throw error
+  }
+  return data
+}
+
+// Calls the API as the signed-in player or coach.
+export async function api(path, { method = 'GET', body } = {}) {
+  const { data } = await supabase.auth.getSession()
+  return request(path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${data.session?.access_token}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+}
+
+// The same read calls through the athletic department link: no sign-in, GET
+// only. Paths match the signed-in ones so both can share components.
+export function athleticsApi(token) {
+  return (path) => request(`/public/athletics/${encodeURIComponent(token)}${path}`)
+}

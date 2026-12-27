@@ -19,7 +19,8 @@ async function authedFetch(path, options = {}) {
   return res.json()
 }
 
-export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
+// `fetcher` lets the athletic department link load a card without a sign-in.
+export default function Scorecard({ roundId, onBack, editable, onDeleted, fetcher = authedFetch }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -33,7 +34,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
   }, [roundId])
 
   function load() {
-    authedFetch(`/rounds/${roundId}/scorecard`).then(setData).catch((err) => setError(err.message))
+    fetcher(`/rounds/${roundId}/scorecard`).then(setData).catch((err) => setError(err.message))
   }
 
   function startEditing() {

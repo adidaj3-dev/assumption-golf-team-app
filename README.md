@@ -39,6 +39,13 @@ putting, each with scoring rules and benchmark ranges (e.g. Division I and tour 
 scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
 "Greyhound Cup." Teams can be auto-generated.
 
+**Player profiles:** headshot, bio and every stat in one place, plus private notes between the
+player and the coach and swing videos uploaded from the range. Only that player and the coach can
+see the notes and videos.
+
+**For the athletic department:** one no-login, view-only link to every player's profile, rounds
+and standings. The coach creates, replaces or turns it off from Player Profiles.
+
 **For families:** one public, no-login leaderboard link per tournament.
 
 ## Built with
