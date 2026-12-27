@@ -1,4 +1,5 @@
 export default function RoundSummary({ summary, isTurn, onContinue }) {
+  const scoresOnly = summary.round_type === 'qualifier'
   return (
     <div style={styles.page}>
       <h2>{isTurn ? 'Turn — Through 9' : 'Round Complete'}</h2>
@@ -6,9 +7,9 @@ export default function RoundSummary({ summary, isTurn, onContinue }) {
       <div style={styles.grid}>
         <StatCard label="Score" value={formatToPar(summary.score_to_par)} />
         <StatCard label="Strokes" value={summary.total_strokes} />
-        <StatCard label="Putts" value={summary.putts ?? '—'} />
-        <StatCard label="GIR" value={summary.gir_total ? `${summary.gir_count}/${summary.gir_total}` : '—'} />
-        {summary.fairway_count !== null && (
+        {!scoresOnly && <StatCard label="Putts" value={summary.putts ?? '—'} />}
+        {!scoresOnly && <StatCard label="GIR" value={summary.gir_total ? `${summary.gir_count}/${summary.gir_total}` : '—'} />}
+        {!scoresOnly && summary.fairway_count !== null && (
           <StatCard label="Fairways" value={`${summary.fairway_count} (${summary.fairway_pct}%)`} />
         )}
       </div>

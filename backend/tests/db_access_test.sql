@@ -102,6 +102,24 @@ from unnest(array[
     'insert into rounds (player_id, course_id) select player_id, course_id from rounds'
 ]) s;
 
+-- Saving a lineup: backend only, all in one step, and players who stay keep
+-- their row because tournament rounds point at it.
+\set lineup '00000000-0000-0000-0000-0000000000a1'
+insert into lineup_events (id, team, name) values (:'lineup', 'men', 'Test');
+select pg_temp.expect('player cannot save a lineup', pg_temp.try('authenticated', :'ann',
+    format('select save_lineup(%L, array[%L]::uuid[])', :'lineup', :'ann')), 'denied');
+select pg_temp.expect('service saves a lineup', pg_temp.try('service_role', null,
+    format('select save_lineup(%L, array[%L, %L]::uuid[])', :'lineup', :'ann', :'bob')), '1');
+select id as ann_entry from lineup_entries where player_id = :'ann' \gset
+insert into rounds (player_id, lineup_entry_id) values (:'ann', :'ann_entry');
+select pg_temp.expect('service swaps and replaces players', pg_temp.try('service_role', null,
+    format('select save_lineup(%L, array[%L, %L]::uuid[])', :'lineup', :'newbie', :'ann')), '1');
+select pg_temp.expect('order is as sent, and a player who stays keeps their row', (select string_agg(slot || ':' ||
+    case when id = :'ann_entry' then 'ann' when player_id = :'newbie' then 'newbie' else '?' end, ' ' order by slot)
+    from lineup_entries), '1:newbie 2:ann');
+select pg_temp.expect('lineup is marked as set by the coach', (select coach_set::text from lineup_events), 'true');
+delete from rounds where lineup_entry_id = :'ann_entry';
+
 -- Table Editor (postgres): the admin view shows names and can delete a round
 select pg_temp.expect('table editor sees rounds with names', pg_temp.try('postgres', null,
     'select 1 from rounds_admin_view where player_name = ''Ann'''), '2');

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Lineup from './Lineup.jsx'
+import { LineupBoard, QualifierResults } from '../components/LineupBoard.jsx'
 import { colors, GREYHOUNDS_SIGN_URL, subtleBackdrop } from '../theme.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
@@ -197,18 +198,9 @@ function LineupPreview({ lineupId }) {
       {detail.course_name && (
         <p style={styles.objective}>{detail.course_name}{detail.course_par ? ` · Par ${detail.course_par}` : ''}</p>
       )}
-      {detail.entries.map((e) => (
-        <div key={e.id} style={{ ...styles.row, ...tierRowStyle(e.category === 'Starting Lineup' || e.category === 'A Team' ? 'Starting Lineup' : null) }}>
-          <div style={styles.rankCol}>
-            <div style={{ ...styles.rankBadge, ...tierBadgeStyle(e.category === 'Starting Lineup' || e.category === 'A Team' ? 'Starting Lineup' : null) }}>{e.slot}</div>
-          </div>
-          <div style={styles.nameCol}>
-            <div style={styles.name}>{e.full_name}</div>
-            <div style={styles.tierLabel}>{e.category}</div>
-          </div>
-          <div style={styles.avgCol}>{formatToPar(e.tournament_avg_to_par)}</div>
-        </div>
-      ))}
+      {detail.entries.length === 0 && <p style={styles.muted}>No players yet. Signed qualifier cards fill the lineup.</p>}
+      <LineupBoard entries={detail.entries} cutLine={detail.cut_line} />
+      <QualifierResults lineup={detail} />
     </div>
   )
 }

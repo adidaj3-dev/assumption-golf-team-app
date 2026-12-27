@@ -346,11 +346,8 @@ alter table rounds add column summary_fairways_total int;
 alter table rounds add column summary_gir_hit int;
 alter table rounds add column summary_gir_total int;
 
--- Lineups: a coach-set 1-10 roster lineup per team, tied to a specific
--- tournament (course name + par typed directly). Slots 1-5 are always the
--- starting lineup; 6-10 are individual entries unless all 10 slots are
--- filled, in which case 6-10 becomes a full second (B) lineup — derived in
--- the backend purely from how many slots are filled, nothing stored here.
+-- Lineups: one per team per tournament. How they get filled is described
+-- further down, where the qualifier columns are added.
 create table lineup_events (
     id uuid primary key default gen_random_uuid(),
     team text not null check (team in ('men', 'women')),
@@ -476,6 +473,47 @@ create table drill_assignments (
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
+
+-- Lineups filled from qualifier scores. The qualifier columns say which
+-- rounds count; cut_line is how many players travel (slots 1-5 start, the rest
+-- are individuals). While coach_set is false the backend works the lineup out
+-- from the scores and lineup_entries stays empty.
+alter table lineup_events
+    add column qualifier_start date,
+    add column qualifier_end date,
+    add column qualifier_rounds int not null default 1 check (qualifier_rounds between 1 and 10),
+    add column cut_line int not null default 5 check (cut_line between 5 and 8),
+    add column coach_set boolean not null default false;
+
+-- Checked at the end of each statement, so players can swap slots.
+alter table lineup_entries drop constraint lineup_entries_lineup_event_id_slot_key;
+alter table lineup_entries add constraint lineup_entries_lineup_event_id_slot_key
+    unique (lineup_event_id, slot) deferrable initially immediate;
+
+-- Saves a whole lineup in one step, so a failure can't leave it half changed.
+-- Players who stay keep their row, because tournament rounds point at it.
+create or replace function save_lineup(p_lineup uuid, p_players uuid[])
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+    perform 1 from lineup_events where id = p_lineup for update;
+    delete from lineup_entries where lineup_event_id = p_lineup and player_id <> all (p_players);
+    update lineup_entries e set slot = o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where e.lineup_event_id = p_lineup and e.player_id = o.player_id;
+    insert into lineup_entries (lineup_event_id, player_id, slot)
+        select p_lineup, o.player_id, o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where not exists (
+            select 1 from lineup_entries e where e.lineup_event_id = p_lineup and e.player_id = o.player_id
+        );
+    update lineup_events set coach_set = true where id = p_lineup;
+end;
+$$;
+revoke execute on function save_lineup(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function save_lineup(uuid, uuid[]) to service_role;
 
 -- Second lock behind the row rules: take away table permissions the browser
 -- never needs, so one mistaken policy can't reopen writes. The backend

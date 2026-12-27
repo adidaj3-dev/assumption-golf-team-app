@@ -73,6 +73,8 @@ class FakeSupabase:
             return str(actual) == wanted
         if operator == "neq":
             return str(actual) != wanted
+        if operator in ("gte", "lt"):  # ISO timestamps in one time zone sort as text
+            return actual >= wanted if operator == "gte" else actual < wanted
         if operator == "in":
             return str(actual) in [v.strip('"') for v in wanted.strip("()").split(",")]
         raise NotImplementedError(f"fake database doesn't know the filter {condition!r}")

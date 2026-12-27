@@ -29,7 +29,7 @@ want to see where they stand. This app puts all of it in one place.
 - Live dashboard of every active round and practice session as players finish holes
 - Team-wide stats and standings across rounds and combines
 - Qualifier rounds with assigned groups, cross-signed scorecards, and qualifying standings
-- Lineup builder for tournament travel squads
+- Tournament lineups that fill from qualifier scores, with a movable cut line and coach override
 - Course setup and round corrections
 
 **Practice combines:** 13 built-in tests across driver, irons, wedges, short game, and

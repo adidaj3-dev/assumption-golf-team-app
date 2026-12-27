@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { LineupBoard, QualifierResults, formatDates, formatToPar } from '../components/LineupBoard.jsx'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -11,155 +12,161 @@ async function authedFetch(path, options = {}) {
     ...options,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers },
   })
-  if (!res.ok) throw new Error(await res.text())
   const text = await res.text()
+  if (!res.ok) {
+    let detail = null
+    try { detail = JSON.parse(text).detail } catch { /* not JSON: show it as is */ }
+    throw new Error(typeof detail === 'string' ? detail : text)
+  }
   return text ? JSON.parse(text) : null
 }
 
-const SLOTS = Array.from({ length: 10 }, (_, i) => i + 1)
+const LINEUP_SPOTS = 8
+const CUT_OPTIONS = [5, 6, 7, 8]
 
-function formatToPar(n) {
-  if (n == null) return '—'
-  if (n === 0) return 'E'
-  return n > 0 ? `+${n}` : `${n}`
+const EMPTY_FORM = {
+  scheduleId: '', name: '', courseName: '', coursePar: '', start: '', end: '', rounds: '1',
 }
 
-// Coach-only: create a new tournament lineup (1-10 roster slots, course +
-// par typed directly), browse past lineups, and log up to 3 quick-score
-// rounds per player once one's set. Mirrors Qualifier Groups in spirit —
-// this just replaces the old auto-ranked "Lineup" standings tier with
-// something the coach actually sets by hand, tournament by tournament.
+// Coach-only. A lineup fills itself from the qualifier scores: best five
+// start, the next three are individual spots, and the cut line says how many
+// travel. The coach can change the players and order at any point, then enter
+// tournament scores for whoever made the trip.
 export default function Lineup({ onBack }) {
   const [team, setTeam] = useState(null) // 'men' | 'women', chosen first
-  const [view, setView] = useState('list') // 'list' | 'new' | 'detail'
+  const [view, setView] = useState('list') // 'list' | 'form' | 'detail'
   const [lineups, setLineups] = useState(null)
   const [detail, setDetail] = useState(null)
-  const [error, setError] = useState(null)
-
-  // New-lineup form state
+  const [schedule, setSchedule] = useState([]) // season tournaments to pick from
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [editingId, setEditingId] = useState(null) // the lineup being edited in the form; null = new
   const [roster, setRoster] = useState(null)
-  const [name, setName] = useState('')
-  const [courseName, setCourseName] = useState('')
-  const [coursePar, setCoursePar] = useState('')
-  const [slotAssignments, setSlotAssignments] = useState({}) // slot -> player_id
-  const [saving, setSaving] = useState(false)
-
-  // Quick-score form, keyed by entry id while open
-  const [scoreFormFor, setScoreFormFor] = useState(null)
-  const [scoreForm, setScoreForm] = useState({ strokes: '', putts: '', fairwaysHit: '', fairwaysTotal: '', girHit: '', girTotal: '' })
-  const [scoreSaving, setScoreSaving] = useState(false)
-
-  // Add-players editor, for filling in the rest of an already-saved lineup
-  const [addingPlayers, setAddingPlayers] = useState(false)
-  const [addRoster, setAddRoster] = useState(null)
-  const [addSlotAssignments, setAddSlotAssignments] = useState({}) // slot -> player_id, empty slots only
-  const [addSaving, setAddSaving] = useState(false)
+  const [draft, setDraft] = useState(null) // [{player_id, full_name}] in order while changing the lineup
+  const [scoringFor, setScoringFor] = useState(null) // entry id with the score box open
+  const [strokes, setStrokes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
     if (!team) return
-    authedFetch(`/lineups?team=${team}`).then(setLineups).catch((err) => setError(err.message))
+    setLineups(null)
+    setRoster(null)
+    loadLineups()
+    authedFetch('/team/players')
+      .then((all) => setRoster(all.filter((p) => p.team === team && p.role !== 'coach')))
+      .catch((err) => setError(err.message))
+    // Lineups work without a schedule, so a failure here only hides the picker.
+    authedFetch(`/schedule/tournaments?team=${team}`)
+      .then((all) => setSchedule(all.filter((t) => t.status !== 'cancelled')))
+      .catch(() => setSchedule([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team])
 
-  function startNew() {
-    setView('new')
-    setName('')
-    setCourseName('')
-    setCoursePar('')
-    setSlotAssignments({})
-    if (!roster) authedFetch('/team/players').then(setRoster).catch((err) => setError(err.message))
+  function loadLineups() {
+    return authedFetch(`/lineups?team=${team}`).then(setLineups).catch((err) => setError(err.message))
+  }
+
+  // Runs one request at a time and puts any problem on screen.
+  async function run(action) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const send = (path, method, body) =>
+    authedFetch(`/lineups${path}`, { method, body: body ? JSON.stringify(body) : undefined })
+
+  function showList() {
+    setError(null)
+    setView('list')
+    loadLineups()
   }
 
   function openDetail(id) {
     setView('detail')
     setDetail(null)
-    setAddingPlayers(false)
-    setAddSlotAssignments({})
-    authedFetch(`/lineups/${id}`).then(setDetail).catch((err) => setError(err.message))
+    setDraft(null)
+    setScoringFor(null)
+    run(async () => setDetail(await authedFetch(`/lineups/${id}`)))
   }
 
-  function startAddingPlayers() {
-    setAddingPlayers(true)
-    setAddSlotAssignments({})
+  function openForm(lineup) {
     setError(null)
-    if (!addRoster) authedFetch('/team/players').then(setAddRoster).catch((err) => setError(err.message))
+    setEditingId(lineup?.id ?? null)
+    setForm(lineup ? {
+      scheduleId: lineup.schedule_tournament_id ?? '',
+      name: lineup.name,
+      courseName: lineup.course_name ?? '',
+      coursePar: lineup.course_par ?? '',
+      start: lineup.qualifier_start ?? '',
+      end: lineup.qualifier_end ?? '',
+      rounds: String(lineup.qualifier_rounds),
+    } : EMPTY_FORM)
+    setView('form')
   }
 
-  async function saveAddedPlayers() {
-    setAddSaving(true)
-    setError(null)
-    try {
-      const entries = Object.entries(addSlotAssignments)
-        .filter(([, pid]) => pid)
-        .map(([slot, pid]) => ({ slot: Number(slot), player_id: pid }))
-      if (entries.length === 0) {
-        setAddingPlayers(false)
-        return
-      }
-      const updated = await authedFetch(`/lineups/${detail.id}/entries`, {
-        method: 'PATCH',
-        body: JSON.stringify({ entries }),
-      })
-      setDetail(updated)
-      setAddingPlayers(false)
-      setAddSlotAssignments({})
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setAddSaving(false)
+  function pickTournament(id) {
+    const t = schedule.find((x) => x.id === id)
+    setForm({
+      ...form,
+      scheduleId: id,
+      ...(t ? { name: t.name, courseName: t.course_name ?? '', coursePar: t.course_par ?? '' } : {}),
+    })
+  }
+
+  function saveForm() {
+    const body = {
+      name: form.name.trim(),
+      course_name: form.courseName.trim() || null,
+      course_par: form.coursePar === '' ? null : Number(form.coursePar),
+      qualifier_start: form.start || null,
+      qualifier_end: form.end || null,
+      qualifier_rounds: Number(form.rounds),
     }
-  }
-
-  async function saveLineup() {
-    setSaving(true)
-    setError(null)
-    try {
-      const entries = Object.entries(slotAssignments)
-        .filter(([, pid]) => pid)
-        .map(([slot, pid]) => ({ slot: Number(slot), player_id: pid }))
-      const created = await authedFetch('/lineups', {
-        method: 'POST',
-        body: JSON.stringify({
-          team,
-          name,
-          course_name: courseName || null,
-          course_par: coursePar ? Number(coursePar) : null,
-          entries,
-        }),
-      })
-      setLineups(await authedFetch(`/lineups?team=${team}`))
-      setDetail(created)
+    if (schedule.length > 0) body.schedule_tournament_id = form.scheduleId || null
+    run(async () => {
+      setDetail(editingId ? await send(`/${editingId}`, 'PATCH', body) : await send('', 'POST', { ...body, team }))
+      setDraft(null)
       setView('detail')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSaving(false)
-    }
+    })
   }
 
-  async function saveScore(entryId) {
-    setScoreSaving(true)
-    setError(null)
-    try {
-      await authedFetch(`/lineups/${detail.id}/entries/${entryId}/rounds`, {
-        method: 'POST',
-        body: JSON.stringify({
-          strokes: Number(scoreForm.strokes),
-          putts: scoreForm.putts === '' ? null : Number(scoreForm.putts),
-          fairways_hit: scoreForm.fairwaysHit === '' ? null : Number(scoreForm.fairwaysHit),
-          fairways_total: scoreForm.fairwaysTotal === '' ? null : Number(scoreForm.fairwaysTotal),
-          gir_hit: scoreForm.girHit === '' ? null : Number(scoreForm.girHit),
-          gir_total: scoreForm.girTotal === '' ? null : Number(scoreForm.girTotal),
-        }),
-      })
-      setDetail(await authedFetch(`/lineups/${detail.id}`))
-      setScoreFormFor(null)
-      setScoreForm({ strokes: '', putts: '', fairwaysHit: '', fairwaysTotal: '', girHit: '', girTotal: '' })
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setScoreSaving(false)
-    }
+  const setCutLine = (n) => run(async () => setDetail(await send(`/${detail.id}`, 'PATCH', { cut_line: n })))
+
+  const savePlayers = (players) => run(async () => {
+    setDetail(await send(`/${detail.id}/players`, 'PUT', { player_ids: players.map((p) => p.player_id) }))
+    setDraft(null)
+  })
+
+  function followQualifier() {
+    if (!window.confirm('Drop your changes and fill the lineup from the qualifier scores again?')) return
+    run(async () => {
+      setDetail(await send(`/${detail.id}/follow-qualifier`, 'POST'))
+      setDraft(null)
+    })
   }
+
+  const saveScore = (entryId) => run(async () => {
+    await send(`/${detail.id}/entries/${entryId}/rounds`, 'POST', { strokes: Number(strokes) })
+    setScoringFor(null)
+    setStrokes('')
+    setDetail(await authedFetch(`/lineups/${detail.id}`))
+  })
+
+  function move(index, by) {
+    const next = [...draft]
+    const [p] = next.splice(index, 1)
+    next.splice(index + by, 0, p)
+    setDraft(next)
+  }
+
+  const errorLine = error && <p style={styles.error} role="alert">{error}</p>
 
   if (!team) {
     return (
@@ -177,221 +184,206 @@ export default function Lineup({ onBack }) {
     )
   }
 
-  if (view === 'new') {
-    const filledCount = Object.values(slotAssignments).filter(Boolean).length
+  const teamName = team === 'men' ? "Men's" : "Women's"
+
+  if (view === 'form') {
+    const field = (key) => ({ id: `lineup-${key}`, value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) })
     return (
       <div style={styles.page}>
-        <button style={styles.linkBtn} onClick={() => setView('list')}>← Back</button>
-        <h2>New {team === 'men' ? "Men's" : "Women's"} Lineup</h2>
+        <button style={styles.linkBtn} onClick={() => (editingId ? setView('detail') : showList())}>← Back</button>
+        <h2>{editingId ? 'Edit Details' : `New ${teamName} Lineup`}</h2>
 
-        <label style={styles.label}>Tournament name</label>
-        <input style={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. NE10 Championship" />
-
-        <label style={styles.label}>Course name</label>
-        <input style={styles.input} value={courseName} onChange={(e) => setCourseName(e.target.value)} placeholder="e.g. Pleasant Valley" />
-
-        <label style={styles.label}>Course par</label>
-        <input
-          style={styles.input}
-          type="number"
-          inputMode="numeric"
-          value={coursePar}
-          onChange={(e) => setCoursePar(e.target.value)}
-          placeholder="e.g. 72"
-        />
-
-        <h3 style={styles.sectionTitle}>Slots (1–10)</h3>
-        <p style={styles.subtitleText}>
-          1–5 are always the starting lineup. Fill 6 or more and they're individuals — fill all 10 and 6–10 becomes a full B team.
-        </p>
-
-        {!roster ? (
-          <p>Loading roster…</p>
-        ) : (
-          SLOTS.map((slot) => (
-            <div key={slot} style={styles.slotRow}>
-              <span style={styles.slotNumber}>{slot}</span>
-              <select
-                style={styles.select}
-                value={slotAssignments[slot] || ''}
-                onChange={(e) => setSlotAssignments({ ...slotAssignments, [slot]: e.target.value })}
-              >
-                <option value="">— empty —</option>
-                {roster
-                  .filter((p) => Object.entries(slotAssignments).every(([s, pid]) => Number(s) === slot || pid !== p.id))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>{p.full_name}</option>
-                  ))}
-              </select>
-              <span style={styles.slotCategoryHint}>
-                {slot <= 5 ? 'Starting' : filledCount >= 10 ? 'B Team' : 'Individual'}
-              </span>
-            </div>
-          ))
+        {schedule.length > 0 && (
+          <>
+            <label style={styles.label} htmlFor="lineup-scheduleId">Tournament on the schedule</label>
+            <select style={styles.input} id="lineup-scheduleId" value={form.scheduleId} onChange={(e) => pickTournament(e.target.value)}>
+              <option value="">Not on the schedule</option>
+              {schedule.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}{t.start_date ? ` (${formatDates(t.start_date, t.end_date || t.start_date)})` : ''}</option>
+              ))}
+            </select>
+          </>
         )}
 
-        {error && <p style={styles.error}>{error}</p>}
+        <label style={styles.label} htmlFor="lineup-name">Tournament name</label>
+        <input style={styles.input} {...field('name')} placeholder="e.g. NE10 Championship" />
 
-        <button style={styles.button} onClick={saveLineup} disabled={saving || !name}>
-          {saving ? 'Saving…' : 'Save Lineup'}
+        <label style={styles.label} htmlFor="lineup-courseName">Course name</label>
+        <input style={styles.input} {...field('courseName')} placeholder="e.g. Pleasant Valley" />
+
+        <label style={styles.label} htmlFor="lineup-coursePar">Course par</label>
+        <input style={styles.input} type="number" inputMode="numeric" {...field('coursePar')} placeholder="e.g. 72" />
+
+        <h3 style={styles.sectionTitle}>Qualifier</h3>
+        <p style={styles.hint}>Signed qualifier cards from these days fill the lineup. Leave the days blank to pick it yourself.</p>
+        <div style={styles.dateRow}>
+          <div style={styles.dateCol}>
+            <label style={styles.label} htmlFor="lineup-start">First day</label>
+            <input style={styles.input} type="date" {...field('start')}
+              onChange={(e) => setForm({ ...form, start: e.target.value, end: form.end || e.target.value })} />
+          </div>
+          <div style={styles.dateCol}>
+            <label style={styles.label} htmlFor="lineup-end">Last day</label>
+            <input style={styles.input} type="date" min={form.start} {...field('end')} />
+          </div>
+        </div>
+        <label style={styles.label} htmlFor="lineup-rounds">Rounds that count</label>
+        <select style={styles.input} {...field('rounds')}>
+          {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+
+        {errorLine}
+        <button style={styles.button} onClick={saveForm} disabled={busy || !form.name.trim()}>
+          {busy ? 'Saving…' : editingId ? 'Save Details' : 'Create Lineup'}
         </button>
       </div>
     )
   }
 
   if (view === 'detail') {
-    if (!detail) return <div style={styles.page}><p>Loading…</p></div>
+    if (!detail) {
+      return (
+        <div style={styles.page}>
+          <button style={styles.linkBtn} onClick={showList}>← Back to lineups</button>
+          {errorLine || <p>Loading…</p>}
+        </div>
+      )
+    }
+
+    const editing = draft !== null
+    const hasScores = detail.entries.some((e) => e.rounds.length > 0)
+    const shown = editing
+      ? draft.map((p, i) => ({
+          ...p,
+          slot: i + 1,
+          category: i + 1 > detail.cut_line ? 'Below Cut Line' : i < 5 ? 'Starting Lineup' : 'Individual',
+        }))
+      : detail.entries
+    const addable = (roster || []).filter((p) => !(draft || []).some((d) => d.player_id === p.id))
+
     return (
       <div style={styles.page}>
-        <button style={styles.linkBtn} onClick={() => setView('list')}>← Back to lineups</button>
-        <h2>{detail.name}</h2>
-        {detail.course_name && (
-          <p style={styles.subtitleText}>{detail.course_name}{detail.course_par ? ` · Par ${detail.course_par}` : ''}</p>
-        )}
+        <button style={styles.linkBtn} onClick={showList}>← Back to lineups</button>
+        <h2 style={{ marginBottom: '0.25rem' }}>{detail.name}</h2>
+        <p style={styles.hint}>
+          {[detail.course_name, detail.course_par && `Par ${detail.course_par}`].filter(Boolean).join(' · ') || 'No course set'}
+          {' · '}
+          <button style={styles.inlineLink} onClick={() => openForm(detail)}>Edit details</button>
+        </p>
 
-        {detail.entries.length === 0 && <p style={styles.muted}>No players assigned yet.</p>}
-        {detail.entries.length < 10 && !addingPlayers && (
-          <button style={styles.addRoundBtn} onClick={startAddingPlayers}>
-            + Add Players ({detail.entries.length}/10 filled)
-          </button>
-        )}
+        <div style={styles.cutRow} role="group" aria-label="Cut line">
+          <span style={styles.cutLabel}>Taking</span>
+          {CUT_OPTIONS.map((n) => (
+            <button
+              key={n}
+              style={{ ...styles.cutBtn, ...(detail.cut_line === n ? styles.cutBtnActive : {}) }}
+              aria-pressed={detail.cut_line === n}
+              onClick={() => setCutLine(n)}
+              disabled={busy}
+            >
+              {n}
+            </button>
+          ))}
+          <span style={styles.cutLabel}>players</span>
+        </div>
 
-        {addingPlayers && (
-          <div style={styles.entryCard}>
-            <div style={styles.entryName}>Fill in the rest</div>
-            <p style={styles.entryCategory}>Only empty slots are shown — the ones already set are left alone.</p>
-            {!addRoster ? (
-              <p>Loading roster…</p>
-            ) : (
-              SLOTS.filter((slot) => !detail.entries.some((e) => e.slot === slot)).map((slot) => {
-                const usedIds = new Set([
-                  ...detail.entries.map((e) => e.player_id),
-                  ...Object.entries(addSlotAssignments).filter(([s]) => Number(s) !== slot).map(([, pid]) => pid),
-                ])
-                return (
-                  <div key={slot} style={styles.slotRow}>
-                    <span style={styles.slotNumber}>{slot}</span>
-                    <select
-                      style={styles.select}
-                      value={addSlotAssignments[slot] || ''}
-                      onChange={(ev) => setAddSlotAssignments({ ...addSlotAssignments, [slot]: ev.target.value })}
-                    >
-                      <option value="">— empty —</option>
-                      {addRoster.filter((p) => !usedIds.has(p.id)).map((p) => (
-                        <option key={p.id} value={p.id}>{p.full_name}</option>
-                      ))}
-                    </select>
-                    <span style={styles.slotCategoryHint}>{slot <= 5 ? 'Starting' : 'Individual'}</span>
-                  </div>
-                )
-              })
-            )}
-            <div style={styles.scoreFormButtons}>
-              <button style={styles.smallBtn} onClick={() => { setAddingPlayers(false); setAddSlotAssignments({}) }}>Cancel</button>
-              <button style={styles.smallBtnPrimary} onClick={saveAddedPlayers} disabled={addSaving}>
-                {addSaving ? 'Saving…' : 'Save'}
-              </button>
+        <p style={styles.status}>
+          {editing
+            ? 'Changing the lineup. Nothing is saved until you tap Save Lineup.'
+            : detail.coach_set
+              ? 'Set by you. New qualifier scores will not change it.'
+              : detail.qualifier_start
+                ? 'Filling from qualifier scores as cards are signed.'
+                : 'No qualifier days set. Pick the players yourself, or add the days under Edit details.'}
+        </p>
+
+        <LineupBoard
+          entries={shown}
+          cutLine={detail.cut_line}
+          renderActions={editing ? (e, i) => (
+            <div style={styles.moveRow}>
+              <button style={styles.moveBtn} aria-label={`Move ${e.full_name} up`} onClick={() => move(i, -1)} disabled={i === 0}>▲</button>
+              <button style={styles.moveBtn} aria-label={`Move ${e.full_name} down`} onClick={() => move(i, 1)} disabled={i === draft.length - 1}>▼</button>
+              <button style={styles.moveBtn} aria-label={`Remove ${e.full_name}`} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>✕</button>
             </div>
-          </div>
-        )}
-
-        {detail.entries.map((e) => (
-          <div key={e.id} style={styles.entryCard}>
-            <div style={styles.entryHeader}>
-              <div>
-                <div style={styles.entryName}>{e.slot}. {e.full_name}</div>
-                <div style={styles.entryCategory}>{e.category}</div>
-              </div>
-              <div style={styles.entryAvg}>{formatToPar(e.tournament_avg_to_par)}</div>
-            </div>
-
-            {e.rounds.map((r) => (
-              <div key={r.id} style={styles.roundLine}>
-                <span>{r.strokes} strokes ({formatToPar(r.to_par)})</span>
-                {r.putts != null && <span> · {r.putts} putts</span>}
-                {r.fairways_total != null && <span> · {r.fairways_hit}/{r.fairways_total} FW</span>}
-                {r.gir_total != null && <span> · {r.gir_hit}/{r.gir_total} GIR</span>}
-              </div>
-            ))}
-
-            {e.rounds.length < 3 && (
-              scoreFormFor === e.id ? (
+          ) : undefined}
+          renderExtra={editing || !detail.coach_set ? undefined : (e) => (
+            <>
+              {e.rounds.length > 0 && (
+                <div style={styles.roundLine}>
+                  Tournament: {e.rounds.map((r) => `${r.strokes} (${formatToPar(r.to_par)})`).join(', ')}
+                </div>
+              )}
+              {e.slot <= detail.cut_line && e.rounds.length < 3 && (scoringFor === e.id ? (
                 <div style={styles.scoreForm}>
                   <input
                     style={styles.scoreInput}
                     type="number"
                     inputMode="numeric"
+                    aria-label={`Tournament score for ${e.full_name}`}
                     placeholder="Total score"
-                    value={scoreForm.strokes}
-                    onChange={(ev) => setScoreForm({ ...scoreForm, strokes: ev.target.value })}
+                    value={strokes}
+                    onChange={(ev) => setStrokes(ev.target.value)}
+                    autoFocus
                   />
-                  <input
-                    style={styles.scoreInput}
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="Putts"
-                    value={scoreForm.putts}
-                    onChange={(ev) => setScoreForm({ ...scoreForm, putts: ev.target.value })}
-                  />
-                  <div style={styles.pairRow}>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="FW made"
-                      value={scoreForm.fairwaysHit}
-                      onChange={(ev) => setScoreForm({ ...scoreForm, fairwaysHit: ev.target.value })}
-                    />
-                    <span>/</span>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="FW total"
-                      value={scoreForm.fairwaysTotal}
-                      onChange={(ev) => setScoreForm({ ...scoreForm, fairwaysTotal: ev.target.value })}
-                    />
-                  </div>
-                  <div style={styles.pairRow}>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="GIR made"
-                      value={scoreForm.girHit}
-                      onChange={(ev) => setScoreForm({ ...scoreForm, girHit: ev.target.value })}
-                    />
-                    <span>/</span>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="GIR total"
-                      value={scoreForm.girTotal}
-                      onChange={(ev) => setScoreForm({ ...scoreForm, girTotal: ev.target.value })}
-                    />
-                  </div>
-                  <div style={styles.scoreFormButtons}>
-                    <button style={styles.smallBtn} onClick={() => setScoreFormFor(null)}>Cancel</button>
-                    <button
-                      style={styles.smallBtnPrimary}
-                      onClick={() => saveScore(e.id)}
-                      disabled={scoreSaving || !scoreForm.strokes}
-                    >
-                      {scoreSaving ? 'Saving…' : 'Save Round'}
-                    </button>
-                  </div>
+                  <button style={styles.smallBtn} onClick={() => setScoringFor(null)}>Cancel</button>
+                  <button style={styles.smallBtnPrimary} onClick={() => saveScore(e.id)} disabled={busy || !(Number(strokes) > 0)}>Save</button>
                 </div>
               ) : (
-                <button style={styles.addRoundBtn} onClick={() => setScoreFormFor(e.id)}>
-                  + Add Round ({e.rounds.length}/3)
+                <button style={styles.addRoundBtn} onClick={() => { setScoringFor(e.id); setStrokes('') }}>
+                  + Tournament round {e.rounds.length + 1}
                 </button>
-              )
-            )}
-          </div>
-        ))}
+              ))}
+            </>
+          )}
+        />
 
-        {error && <p style={styles.error}>{error}</p>}
+        {editing && draft.length < LINEUP_SPOTS && (
+          <select
+            style={{ ...styles.input, marginTop: '0.75rem' }}
+            aria-label="Add a player"
+            value=""
+            onChange={(e) => {
+              const p = roster.find((x) => x.id === e.target.value)
+              setDraft([...draft, { player_id: p.id, full_name: p.full_name }])
+            }}
+          >
+            <option value="">+ Add a player to spot {draft.length + 1}</option>
+            {addable.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+        )}
+
+        {errorLine}
+
+        {editing ? (
+          <>
+            <button style={styles.button} onClick={() => savePlayers(draft)} disabled={busy || draft.length === 0}>
+              {busy ? 'Saving…' : 'Save Lineup'}
+            </button>
+            <button style={styles.secondaryBtn} onClick={() => { setDraft(null); setError(null) }} disabled={busy}>Cancel</button>
+          </>
+        ) : (
+          <>
+            {!detail.coach_set && detail.entries.length > 0 && (
+              <>
+                <button style={styles.button} onClick={() => savePlayers(detail.entries)} disabled={busy}>Lock In Lineup</button>
+                <p style={styles.hint}>Lock it in when the qualifier is done, so you can enter tournament scores.</p>
+              </>
+            )}
+            <button
+              style={styles.secondaryBtn}
+              onClick={() => { setError(null); setDraft(detail.entries.map(({ player_id, full_name }) => ({ player_id, full_name }))) }}
+              disabled={busy || !roster}
+            >
+              {detail.entries.length ? 'Change Lineup' : 'Pick Players'}
+            </button>
+            {detail.coach_set && detail.qualifier_start && !hasScores && (
+              <button style={styles.secondaryBtn} onClick={followQualifier} disabled={busy}>Go Back to Qualifier Order</button>
+            )}
+          </>
+        )}
+
+        <QualifierResults lineup={detail} />
       </div>
     )
   }
@@ -399,21 +391,22 @@ export default function Lineup({ onBack }) {
   // view === 'list'
   return (
     <div style={styles.page}>
-      <button style={styles.linkBtn} onClick={() => setTeam(null)}>← Back</button>
-      <h2>{team === 'men' ? "Men's" : "Women's"} Lineups</h2>
-      <button style={styles.button} onClick={startNew}>+ New Lineup</button>
+      <button style={styles.linkBtn} onClick={() => { setError(null); setTeam(null) }}>← Back</button>
+      <h2>{teamName} Lineups</h2>
+      <button style={styles.button} onClick={() => openForm(null)}>+ New Lineup</button>
 
-      {error && <p style={styles.error}>{error}</p>}
+      {errorLine}
       {!lineups ? (
-        <p>Loading…</p>
+        !error && <p>Loading…</p>
       ) : lineups.length === 0 ? (
-        <p style={styles.muted}>No lineups set yet.</p>
+        <p style={styles.muted}>No lineups yet.</p>
       ) : (
         lineups.map((l) => (
           <button key={l.id} style={styles.lineupRow} onClick={() => openDetail(l.id)}>
             <div style={styles.entryName}>{l.name}</div>
             <div style={styles.entryCategory}>
-              {l.course_name || 'No course set'}{l.course_par ? ` · Par ${l.course_par}` : ''}
+              {l.course_name || 'No course set'}
+              {l.qualifier_start ? ` · Qualifier ${formatDates(l.qualifier_start, l.qualifier_end)}` : ''}
             </div>
           </button>
         ))
@@ -436,10 +429,6 @@ const styles = {
   label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
   input: { width: '100%', padding: '0.75rem', fontSize: '1.05rem', marginTop: '0.25rem', boxSizing: 'border-box' },
   sectionTitle: { marginTop: '1.75rem', marginBottom: '0.25rem' },
-  slotRow: { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0', borderBottom: `1px solid ${colors.grayLight}` },
-  slotNumber: { width: '1.5rem', fontWeight: 'bold', color: colors.primary },
-  select: { flex: 1, padding: '0.5rem', fontSize: '0.9rem', border: `1px solid ${colors.gray}`, borderRadius: '0.4rem' },
-  slotCategoryHint: { fontSize: '0.75rem', color: colors.textMuted, width: '4.5rem', textAlign: 'right' },
   button: {
     width: '100%',
     padding: '1rem',
@@ -485,16 +474,8 @@ const styles = {
     marginTop: '0.75rem',
     cursor: 'pointer',
   },
-  entryCard: {
-    background: colors.grayLight,
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginTop: '0.75rem',
-  },
-  entryHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   entryName: { fontWeight: 'bold', fontSize: '1.05rem' },
   entryCategory: { fontSize: '0.8rem', color: colors.textMuted, marginTop: '0.15rem' },
-  entryAvg: { fontWeight: 'bold', fontSize: '1.1rem', color: colors.primary },
   roundLine: { fontSize: '0.85rem', color: '#444', marginTop: '0.5rem' },
   addRoundBtn: {
     marginTop: '0.75rem',
@@ -505,13 +486,34 @@ const styles = {
     background: 'none',
     color: colors.primary,
   },
-  scoreForm: { marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  scoreInput: { padding: '0.6rem', fontSize: '0.95rem', border: `1px solid ${colors.gray}`, borderRadius: '0.4rem' },
-  pairRow: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  pairInput: { flex: 1, padding: '0.6rem', fontSize: '0.95rem', border: `1px solid ${colors.gray}`, borderRadius: '0.4rem', boxSizing: 'border-box' },
-  scoreFormButtons: { display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' },
+  scoreForm: { marginTop: '0.75rem', display: 'flex', gap: '0.5rem' },
+  scoreInput: { flex: 1, minWidth: 0, padding: '0.6rem', fontSize: '0.95rem', border: `1px solid ${colors.gray}`, borderRadius: '0.4rem' },
   smallBtn: { padding: '0.5rem 0.9rem', fontSize: '0.85rem', border: `1px solid ${colors.gray}`, borderRadius: '0.4rem', background: 'white' },
   smallBtnPrimary: { padding: '0.5rem 0.9rem', fontSize: '0.85rem', border: 'none', borderRadius: '0.4rem', background: colors.primary, color: 'white' },
   muted: { color: '#888', marginTop: '0.75rem' },
   error: { color: colors.error, marginTop: '0.75rem' },
+  hint: { color: colors.textMuted, fontSize: '0.9rem', margin: '0.25rem 0 0.5rem' },
+  dateRow: { display: 'flex', gap: '0.75rem' },
+  dateCol: { flex: 1, minWidth: 0 },
+  inlineLink: {
+    background: 'none', border: 'none', padding: 0, font: 'inherit', color: colors.primary,
+    textDecoration: 'underline', cursor: 'pointer',
+  },
+  cutRow: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1rem' },
+  cutLabel: { fontWeight: 600 },
+  cutBtn: {
+    flex: 1, padding: '0.7rem 0', fontSize: '1.05rem', fontWeight: 600, background: 'white', color: colors.primary,
+    border: `2px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
+  },
+  cutBtnActive: { background: colors.primary, color: 'white' },
+  status: { fontSize: '0.9rem', color: colors.textMuted, margin: '0.9rem 0 0.25rem' },
+  moveRow: { display: 'flex', gap: '0.35rem' },
+  moveBtn: {
+    width: '2.6rem', height: '2.6rem', background: 'white', color: colors.primary,
+    border: `1px solid ${colors.gray}`, borderRadius: '0.4rem', cursor: 'pointer',
+  },
+  secondaryBtn: {
+    width: '100%', marginTop: '0.75rem', padding: '0.85rem', fontSize: '1rem', fontWeight: 600, background: 'white',
+    color: colors.primary, border: `2px solid ${colors.primary}`, borderRadius: '0.5rem', cursor: 'pointer',
+  },
 }

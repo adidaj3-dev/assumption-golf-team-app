@@ -115,6 +115,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
   const rows = editing ? draft : data.holes
   const played = rows.filter((h) => h.strokes !== null)
   const totalStrokes = played.reduce((s, h) => s + h.strokes, 0)
+  const scoresOnly = data.round_type === 'qualifier' // no putts, fairways or greens on a qualifier
   const totalPar = played.reduce((s, h) => s + h.par, 0)
 
   const puttsCounted = played.filter((h) => h.putts !== null)
@@ -159,9 +160,13 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
               <th style={styles.th}>HDCP</th>
               <th style={styles.th}>Yds</th>
               <th style={styles.th}>Score</th>
-              <th style={styles.th}>Putts</th>
-              <th style={styles.th}>FIR</th>
-              <th style={styles.th}>GIR</th>
+              {!scoresOnly && (
+                <>
+                  <th style={styles.th}>Putts</th>
+                  <th style={styles.th}>FIR</th>
+                  <th style={styles.th}>GIR</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -181,41 +186,49 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
                         onChange={(e) => updateDraftHole(i, 'strokes', e.target.value)}
                       />
                     </td>
-                    <td style={styles.td}>
-                      <input
-                        type="number"
-                        style={styles.editInput}
-                        value={h.putts ?? ''}
-                        onChange={(e) => updateDraftHole(i, 'putts', e.target.value)}
-                      />
-                    </td>
-                    <td style={styles.td}>
-                      {h.fairway_hit === null ? (
-                        '—'
-                      ) : (
-                        <button
-                          style={styles.toggleCell}
-                          onClick={() => updateDraftHole(i, 'fairway_hit', h.fairway_hit ? 0 : 1)}
-                        >
-                          {h.fairway_hit ? '✓' : '✗'}
-                        </button>
-                      )}
-                    </td>
-                    <td style={styles.td}>
-                      <button
-                        style={styles.toggleCell}
-                        onClick={() => updateDraftHole(i, 'gir', h.gir ? 0 : 1)}
-                      >
-                        {h.gir ? '✓' : '✗'}
-                      </button>
-                    </td>
+                    {!scoresOnly && (
+                      <>
+                        <td style={styles.td}>
+                          <input
+                            type="number"
+                            style={styles.editInput}
+                            value={h.putts ?? ''}
+                            onChange={(e) => updateDraftHole(i, 'putts', e.target.value)}
+                          />
+                        </td>
+                        <td style={styles.td}>
+                          {h.fairway_hit === null ? (
+                            '—'
+                          ) : (
+                            <button
+                              style={styles.toggleCell}
+                              onClick={() => updateDraftHole(i, 'fairway_hit', h.fairway_hit ? 0 : 1)}
+                            >
+                              {h.fairway_hit ? '✓' : '✗'}
+                            </button>
+                          )}
+                        </td>
+                        <td style={styles.td}>
+                          <button
+                            style={styles.toggleCell}
+                            onClick={() => updateDraftHole(i, 'gir', h.gir ? 0 : 1)}
+                          >
+                            {h.gir ? '✓' : '✗'}
+                          </button>
+                        </td>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
                     <td style={{ ...styles.td, ...scoreStyle(h.strokes, h.par) }}>{h.strokes ?? '—'}</td>
-                    <td style={styles.td}>{h.putts ?? '—'}</td>
-                    <td style={styles.td}>{h.fairway_hit === null ? '—' : h.fairway_hit ? '✓' : '✗'}</td>
-                    <td style={styles.td}>{h.gir === null ? '—' : h.gir ? '✓' : '✗'}</td>
+                    {!scoresOnly && (
+                      <>
+                        <td style={styles.td}>{h.putts ?? '—'}</td>
+                        <td style={styles.td}>{h.fairway_hit === null ? '—' : h.fairway_hit ? '✓' : '✗'}</td>
+                        <td style={styles.td}>{h.gir === null ? '—' : h.gir ? '✓' : '✗'}</td>
+                      </>
+                    )}
                   </>
                 )}
               </tr>
@@ -225,7 +238,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
             <tr>
               <td style={styles.totalLabel} colSpan={4}>Total</td>
               <td style={styles.totalValue}>{totalStrokes || '—'}</td>
-              <td colSpan={3} style={styles.totalToPar}>
+              <td colSpan={scoresOnly ? 1 : 3} style={styles.totalToPar}>
                 {played.length > 0 ? formatToPar(totalStrokes - totalPar) : ''}
               </td>
             </tr>
@@ -233,7 +246,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted }) {
         </table>
       </div>
 
-      {played.length > 0 && !editing && (
+      {played.length > 0 && !editing && !scoresOnly && (
         <div style={styles.summaryRow}>
           <SummaryStat label="Putts" value={puttsCounted.length > 0 ? totalPutts : '—'} />
           <SummaryStat label="Fairways" value={fairwayPct != null ? `${fairwayPct}%` : '—'} />
