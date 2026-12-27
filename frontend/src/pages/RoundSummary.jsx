@@ -12,7 +12,7 @@ export default function RoundSummary({ summary, isTurn, onContinue }) {
         {!scoresOnly && <StatCard label="Putts" value={summary.putts ?? '—'} />}
         {!scoresOnly && <StatCard label="GIR" value={summary.gir_total ? `${summary.gir_count}/${summary.gir_total}` : '—'} />}
         {!scoresOnly && summary.fairway_count !== null && (
-          <StatCard label="Fairways" value={`${summary.fairway_count} (${summary.fairway_pct}%)`} />
+          <StatCard label="Fairways" value={summary.fairway_pct != null ? `${summary.fairway_count} (${summary.fairway_pct}%)` : '—'} />
         )}
       </div>
 

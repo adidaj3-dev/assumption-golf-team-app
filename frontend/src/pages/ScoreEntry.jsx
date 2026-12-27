@@ -80,6 +80,9 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
   const [quickSaving, setQuickSaving] = useState(false)
   const [quickSaved, setQuickSaved] = useState(false)
 
+  // Each hole and summary starts at the top, so the player and hole are in view.
+  useEffect(() => { window.scrollTo(0, 0) }, [holeIndex, summary])
+
   useEffect(() => {
     const fail = (err) => setError(err.message)
     apiCall('/courses').then(setCourses).catch(fail)
