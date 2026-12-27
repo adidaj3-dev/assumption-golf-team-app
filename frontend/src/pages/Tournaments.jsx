@@ -420,7 +420,7 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
 
 function EventDetail({ eventId, player, onPlay, onBack }) {
   const isCoach = player.role === 'coach'
-  const canManage = isCoach || player.role === 'captain' // family link and wolf calls, not setup
+  const canCallWolf = isCoach || player.role === 'captain' // wolf calls
   const [event, setEvent] = useState(null)
   const [roster, setRoster] = useState(null)
   const [selectedPlayerIds, setSelectedPlayerIds] = useState([])
@@ -540,7 +540,7 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
         </button>
       )}
 
-      {isPlayable && canManage && (
+      {isPlayable && isCoach && (
         <FamilyLink
           eventId={eventId}
           slug={event.public_slug}
@@ -681,7 +681,7 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
         </>
       )}
 
-      {event.format_type === 'wolf' && canManage && !isOver && (
+      {event.format_type === 'wolf' && canCallWolf && !isOver && (
         <WolfDecisionPanel eventId={eventId} teams={event.teams} />
       )}
 
