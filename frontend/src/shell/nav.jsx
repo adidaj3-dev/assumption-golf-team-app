@@ -5,11 +5,12 @@ import Practice from '../pages/Practice.jsx'
 import QualifierGroups from '../pages/QualifierGroups.jsx'
 import QualifierRound from '../pages/QualifierRound.jsx'
 import ScoreEntry from '../pages/ScoreEntry.jsx'
+import SeasonCalendar from '../pages/SeasonCalendar.jsx'
 import Standings from '../pages/Standings.jsx'
 import Stats from '../pages/Stats.jsx'
 import Tournaments from '../pages/Tournaments.jsx'
 import Home from './Home.jsx'
-import { ComingSoon, WinterHome } from './Placeholders.jsx'
+import { WinterHome } from './Placeholders.jsx'
 
 // Every section of the signed-in app. This list drives the sidebar, the phone
 // menu and the bottom bar, so a new section only needs an entry here.
@@ -43,21 +44,20 @@ export const SECTIONS = [
 
   {
     key: 'schedule', label: 'Schedule', icon: 'calendar', bottom: 'Schedule', group: 'Season',
-    render: () => (
-      <ComingSoon title="Schedule">
-        Season dates, practices and tournament dates will be on one calendar here.
-      </ComingSoon>
+    render: (p) => (
+      <SeasonCalendar
+        player={p.player} seasonId={p.season.id}
+        onOpenEvent={(ev) => p.go('results', { event: ev.id })}
+      />
     ),
   },
   {
     key: 'results', label: 'Tournament Results', icon: 'trophy', bottom: 'Results', group: 'Season',
     render: (p) => (
-      <>
-        <button className="play-event" onClick={() => p.go('play-event')}>
-          Playing in a team event? Enter your score
-        </button>
-        <Tournaments player={p.player} seasonId={p.season.id} initialEventId={p.params.event} />
-      </>
+      <Tournaments
+        player={p.player} seasonId={p.season.id} initialEventId={p.params.event}
+        onPlayEvent={(ev) => p.go('play-event', { event: ev.id })}
+      />
     ),
   },
   {

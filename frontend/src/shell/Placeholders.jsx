@@ -1,13 +1,3 @@
-export function ComingSoon({ title, children }) {
-  return (
-    <div className="panel">
-      <h2>{title}</h2>
-      <p>{children}</p>
-      <p className="panel-note">This section is being built.</p>
-    </div>
-  )
-}
-
 export function WinterHome() {
   return (
     <div className="home">

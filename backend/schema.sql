@@ -468,3 +468,77 @@ create table drill_assignments (
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
+
+-- Seasons and the real schedule. Every tournament and practice belongs to one
+-- season. Fun team events (the events table) are matched to a season by date.
+create table if not exists seasons (
+    id uuid primary key default gen_random_uuid(),
+    academic_year text not null,             -- e.g. '2026-27'
+    kind text not null check (kind in ('fall', 'winter', 'spring')),
+    name text not null,                      -- e.g. 'Fall 2026'
+    start_date date not null,
+    end_date date not null,
+    created_at timestamptz default now(),
+    unique (academic_year, kind),
+    check (end_date >= start_date)
+);
+
+-- Real tournaments the men or women travel to. When both teams play the same
+-- one, each team has its own row, because dates and results differ.
+create table if not exists schedule_tournaments (
+    id uuid primary key default gen_random_uuid(),
+    season_id uuid not null references seasons(id),
+    team text not null check (team in ('men', 'women')),
+    name text not null,
+    host text,
+    course_name text,
+    course_par int,
+    location text,
+    start_date date not null,
+    end_date date not null,
+    status text not null default 'scheduled' check (status in ('scheduled', 'cancelled')),
+    notes text,
+    finish_position int check (finish_position > 0),   -- null = no result posted yet
+    finish_tied boolean not null default false,
+    field_size int check (field_size > 0),
+    team_to_par int,
+    team_strokes int,
+    result_notes text,
+    recap_url text,
+    results_url text,
+    created_by uuid references players(id) on delete set null,
+    created_at timestamptz default now(),
+    unique (team, name, start_date),
+    check (end_date >= start_date)
+);
+create index if not exists schedule_tournaments_season_idx on schedule_tournaments (season_id, start_date);
+
+create table if not exists practices (
+    id uuid primary key default gen_random_uuid(),
+    season_id uuid not null references seasons(id),
+    team text not null default 'all' check (team in ('men', 'women', 'all')),
+    title text not null default 'Practice',
+    practice_date date not null,
+    start_time time,
+    end_time time,
+    location text,
+    notes text,
+    series_id uuid,                          -- shared by practices created together as a weekly repeat
+    created_by uuid references players(id) on delete set null,
+    created_at timestamptz default now()
+);
+create index if not exists practices_season_idx on practices (season_id, practice_date);
+
+-- No policies on purpose: the app reads and writes these through the backend.
+alter table seasons enable row level security;
+alter table schedule_tournaments enable row level security;
+alter table practices enable row level security;
+revoke all on seasons, schedule_tournaments, practices from anon, authenticated;
+grant all on seasons, schedule_tournaments, practices to service_role;
+
+-- The posted result of a finished team event, e.g. "Team 2 wins at -6".
+alter table events add column if not exists result_summary text;
+
+-- Ties a lineup to the real tournament it was set for.
+alter table lineup_events add column if not exists schedule_tournament_id uuid
+    references schedule_tournaments(id) on delete set null;

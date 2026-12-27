@@ -141,20 +141,6 @@
 .winter-plan ul { margin: 0; padding-left: 1.1rem; }
 .winter-plan li { margin-top: 0.5rem; }
 
-.play-event {
-  display: block;
-  width: 100%;
-  max-width: 560px;
-  min-height: 3rem;
-  margin: 1.5rem auto -0.75rem;
-  border: 0;
-  border-radius: 1rem;
-  background: var(--season);
-  color: #00203e;
-  font-size: 1rem;
-  font-weight: 650;
-}
-
 /* Bottom bar (phones) */
 .bottombar {
   position: fixed;

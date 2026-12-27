@@ -12,14 +12,16 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
-from typing import Optional
-from uuid import UUID
+from datetime import date, datetime, timedelta, timezone
+from datetime import time as time_of_day
+from typing import Annotated, Literal, Optional
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
@@ -565,9 +567,11 @@ def start_round(r: RoundStartIn, player=Depends(get_current_player)):
     if r.round_type == "tournament":
         if not r.event_id:
             raise HTTPException(400, "event_id is required for a tournament round")
-        event = supabase.table("events").select("format_type").eq("id", str(r.event_id)).single().execute().data
+        event = supabase.table("events").select("format_type, status").eq("id", str(r.event_id)).single().execute().data
         if not event:
             raise HTTPException(404, "Event not found")
+        if event["status"] == "completed":
+            raise HTTPException(400, "This event is over and its result is posted")
         if event["format_type"] not in PLAYABLE_EVENT_FORMATS:
             raise HTTPException(400, f"'{event['format_type']}' rounds aren't playable yet — coming in a later update")
 
@@ -2705,7 +2709,7 @@ VALID_FORMATS = set(FORMAT_LABELS.keys())
 
 class EventIn(BaseModel):
     name: str
-    event_date: Optional[str] = None  # "YYYY-MM-DD"
+    event_date: date  # puts the event on the season calendar
     course_id: Optional[UUID] = None
     format_type: str
     num_holes: int = 18
@@ -2733,8 +2737,7 @@ def list_event_formats():
 
 @app.post("/events")
 def create_event(event: EventIn, player=Depends(get_current_player)):
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can create events")
+    _require_coach(player)
     if event.format_type not in VALID_FORMATS:
         raise HTTPException(400, f"Invalid format_type: {event.format_type}")
     if event.num_holes not in (6, 9, 18, 36):
@@ -2742,7 +2745,7 @@ def create_event(event: EventIn, player=Depends(get_current_player)):
 
     row = supabase.table("events").insert({
         "name": event.name,
-        "event_date": event.event_date,
+        "event_date": event.event_date.isoformat(),
         "course_id": str(event.course_id) if event.course_id else None,
         "format_type": event.format_type,
         "num_holes": event.num_holes,
@@ -2789,8 +2792,7 @@ def generate_teams(event_id: UUID, body: GenerateTeamsIn, player=Depends(get_cur
     """Randomly shuffles the given players into teams/pairings of the given
     size, replacing any teams already saved for this event. If the player
     count doesn't divide evenly, the last team just gets the remainder."""
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can generate teams")
+    _require_coach(player)
     if body.group_size < 1:
         raise HTTPException(400, "group_size must be at least 1")
 
@@ -2828,8 +2830,7 @@ def generate_teams(event_id: UUID, body: GenerateTeamsIn, player=Depends(get_cur
 def save_teams(event_id: UUID, body: SaveTeamsIn, player=Depends(get_current_player)):
     """Manually save/overwrite an event's teams — used after a coach tweaks
     the randomly-generated groupings."""
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can edit teams")
+    _require_coach(player)
 
     event = supabase.table("events").select("id").eq("id", str(event_id)).single().execute().data
     if not event:
@@ -2857,8 +2858,9 @@ def save_teams(event_id: UUID, body: SaveTeamsIn, player=Depends(get_current_pla
 
 @app.delete("/events/{event_id}")
 def delete_event(event_id: UUID, player=Depends(get_current_player)):
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can delete events")
+    _require_coach(player)
+    if supabase.table("rounds").select("id").eq("event_id", str(event_id)).limit(1).execute().data:
+        raise HTTPException(400, "Players have already started rounds in this event, so it can't be deleted")
     supabase.table("events").delete().eq("id", str(event_id)).execute()
     return {"deleted": True}
 
@@ -3467,6 +3469,92 @@ def public_event_leaderboard(slug: str):
     return payload
 
 
+class FinishEventIn(BaseModel):
+    result_summary: Optional[str] = None  # left out = work it out from the leaderboard
+
+
+def _to_par_text(n: int) -> str:
+    return "even par" if n == 0 else f"{n:+d}"
+
+
+def _event_result_summary(event: dict) -> Optional[str]:
+    """One line naming the winner, or None when the scores don't decide one."""
+    fmt = event["format_type"]
+    if fmt in COURSE_REQUIRED_FORMATS and not event["course_id"]:
+        return None
+    if fmt in HEAD_TO_HEAD_FORMATS:
+        sides = supabase.table("event_teams").select("id").eq("event_id", event["id"]).execute().data
+        if len(sides) != 2:
+            return None
+
+    board = _compute_event_leaderboard(event)
+    if fmt in HEAD_TO_HEAD_FORMATS:
+        if not board["thru"]:
+            return None
+        a, b = board["team_a"], board["team_b"]
+        if fmt == "match_play":
+            status = board["status"]
+            if status == 0:
+                return f"{a} and {b} tied"
+            left = board["total_holes"] - board["thru"]
+            margin = f"{abs(status)} & {left}" if board["closed_out"] and left else f"{abs(status)} up"
+            return f"{a if status > 0 else b} wins {margin}"
+        points_a, points_b = board["cup_points_a"], board["cup_points_b"]
+        holes_a, holes_b = board["tiebreaker_holes_a"], board["tiebreaker_holes_b"]
+        if (points_a, holes_a) == (points_b, holes_b):
+            return f"{a} and {b} tied {points_a:g}-{points_b:g}"
+        winner = a if (points_a, holes_a) > (points_b, holes_b) else b
+        note = " on holes won" if points_a == points_b else ""
+        return f"{winner} wins {max(points_a, points_b):g}-{min(points_a, points_b):g}{note}"
+
+    key = {"stableford": "points", "wolf": "points", "skins": "skins", "stroke_individual": "score_to_par"}.get(
+        fmt, "team_score_to_par"
+    )
+    rows = [r for r in board["leaderboard"] if r[key] is not None]
+    # Points and skins start at zero, so all zeros means nobody has scored.
+    if not rows or (key in ("points", "skins") and not any(r[key] for r in rows)):
+        return None
+    best = rows[0][key]
+    names = [r.get("team_name") or r["player_name"] for r in rows if r[key] == best]
+    if key == "points":
+        score = f"with {best} points"
+    elif key == "skins":
+        score = f"with {best} skin{'' if best == 1 else 's'}"
+    else:
+        score = f"at {_to_par_text(best)}"
+    if len(names) == 1:
+        return f"{names[0]} wins {score}"
+    return f"{', '.join(names[:-1])} and {names[-1]} tied {score}"
+
+
+@app.post("/events/{event_id}/finish")
+def finish_event(event_id: UUID, body: FinishEventIn, player=Depends(get_current_player)):
+    """Posts the final result. Call it again to correct the wording."""
+    _require_coach(player)
+    rows = supabase.table("events").select("*").eq("id", str(event_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(404, "Event not found")
+    summary = (body.result_summary or "").strip() or _event_result_summary(rows[0])
+    if not summary:
+        raise HTTPException(400, "There aren't enough scores to name a winner. Type the result instead.")
+    return (
+        supabase.table("events").update({"status": "completed", "result_summary": summary})
+        .eq("id", str(event_id)).execute().data[0]
+    )
+
+
+@app.post("/events/{event_id}/reopen")
+def reopen_event(event_id: UUID, player=Depends(get_current_player)):
+    _require_coach(player)
+    rows = (
+        supabase.table("events").update({"status": "setup", "result_summary": None})
+        .eq("id", str(event_id)).execute().data
+    )
+    if not rows:
+        raise HTTPException(404, "Event not found")
+    return rows[0]
+
+
 class WolfDecisionIn(BaseModel):
     event_team_id: UUID
     hole_number: int
@@ -3514,6 +3602,347 @@ def submit_wolf_decision(event_id: UUID, body: WolfDecisionIn, player=Depends(ge
 @app.get("/events/{event_id}/wolf-decisions")
 def get_wolf_decisions(event_id: UUID, player=Depends(get_current_player)):
     return supabase.table("wolf_hole_decisions").select("*").eq("event_id", str(event_id)).execute().data
+
+
+# ---------------------------------------------------------------------------
+# Seasons, the real tournament schedule, and practices
+#
+# Everyone signed in can read the calendar; only the coach changes it. Team
+# events (above) have no season of their own: they appear in whichever season
+# covers their date.
+# ---------------------------------------------------------------------------
+
+TEAM_TIMEZONE = ZoneInfo("America/New_York")
+MAX_PRACTICES_PER_REPEAT = 150
+
+
+class SeasonIn(BaseModel):
+    kind: Literal["fall", "winter", "spring"]
+    name: str = Field(min_length=1)
+    start_date: date
+    end_date: date
+
+
+class ScheduleTournamentIn(BaseModel):
+    season_id: UUID
+    team: Literal["men", "women"]
+    name: str = Field(min_length=1)
+    host: Optional[str] = None
+    course_name: Optional[str] = None
+    course_par: Optional[int] = None
+    location: Optional[str] = None
+    start_date: date
+    end_date: Optional[date] = None  # left out = a one-day tournament
+    status: Literal["scheduled", "cancelled"] = "scheduled"
+    notes: Optional[str] = None
+
+
+class TournamentResultIn(BaseModel):
+    finish_position: Optional[int] = Field(default=None, ge=1)
+    finish_tied: bool = False
+    field_size: Optional[int] = Field(default=None, ge=1)
+    team_to_par: Optional[int] = None
+    team_strokes: Optional[int] = Field(default=None, ge=1)
+    result_notes: Optional[str] = None
+    recap_url: Optional[str] = Field(default=None, pattern=r"^https?://")
+    results_url: Optional[str] = Field(default=None, pattern=r"^https?://")
+
+
+class PracticeFields(BaseModel):
+    team: Literal["men", "women", "all"] = "all"
+    title: str = Field(default="Practice", min_length=1)
+    start_time: Optional[time_of_day] = None
+    end_time: Optional[time_of_day] = None
+    location: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class PracticeCreateIn(PracticeFields):
+    season_id: UUID
+    practice_date: date
+    # Weekly repeat: every one of these weekdays (0 = Monday) from
+    # practice_date through repeat_until. Empty = just the one practice.
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = []
+    repeat_until: Optional[date] = None
+
+
+class PracticeUpdateIn(PracticeFields):
+    practice_date: date
+
+
+def _get_season(season_id) -> dict:
+    rows = supabase.table("seasons").select("*").eq("id", str(season_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(404, "Season not found")
+    return rows[0]
+
+
+def _check_in_season(season: dict, *days: date):
+    # ISO dates sort the same as text, so no parsing needed.
+    if any(not season["start_date"] <= d.isoformat() <= season["end_date"] for d in days):
+        raise HTTPException(
+            400,
+            f"That date is outside {season['name']} ({season['start_date']} to {season['end_date']}). "
+            "Change the season dates first if the season runs longer.",
+        )
+
+
+def _current_season_id(seasons: list[dict]) -> Optional[str]:
+    """The season we're in; between seasons, the next one; after the last
+    one, the most recent."""
+    if not seasons:
+        return None
+    today = datetime.now(TEAM_TIMEZONE).date().isoformat()
+    by_date = sorted(seasons, key=lambda s: s["start_date"])
+    return next((s["id"] for s in by_date if s["end_date"] >= today), by_date[-1]["id"])
+
+
+@app.get("/seasons")
+def list_seasons(player=Depends(get_current_player)):
+    seasons = supabase.table("seasons").select("*").order("start_date").execute().data
+    current = _current_season_id(seasons)
+    return [{**s, "is_current": s["id"] == current} for s in seasons]
+
+
+def _season_payload(body: SeasonIn, season_id: Optional[UUID] = None) -> dict:
+    if body.end_date < body.start_date:
+        raise HTTPException(400, "The season can't end before it starts")
+    start, end = body.start_date.isoformat(), body.end_date.isoformat()
+    # The school year turns over in the summer.
+    first_year = body.start_date.year - (0 if body.start_date.month >= 7 else 1)
+    academic_year = f"{first_year}-{(first_year + 1) % 100:02d}"
+
+    for other in supabase.table("seasons").select("*").execute().data:
+        if season_id and other["id"] == str(season_id):
+            continue
+        if other["start_date"] <= end and other["end_date"] >= start:
+            raise HTTPException(400, f"Those dates overlap {other['name']}")
+        if other["academic_year"] == academic_year and other["kind"] == body.kind:
+            raise HTTPException(400, f"{other['name']} is already set up for that school year")
+    return {"academic_year": academic_year, "kind": body.kind, "name": body.name, "start_date": start, "end_date": end}
+
+
+@app.post("/seasons")
+def create_season(body: SeasonIn, player=Depends(get_current_player)):
+    _require_coach(player)
+    return supabase.table("seasons").insert(_season_payload(body)).execute().data[0]
+
+
+@app.put("/seasons/{season_id}")
+def update_season(season_id: UUID, body: SeasonIn, player=Depends(get_current_player)):
+    _require_coach(player)
+    _get_season(season_id)
+    payload = _season_payload(body, season_id)
+
+    start, end = payload["start_date"], payload["end_date"]
+    for table, first, last in (
+        ("schedule_tournaments", "start_date", "end_date"),
+        ("practices", "practice_date", "practice_date"),
+    ):
+        outside = (
+            supabase.table(table).select("id").eq("season_id", str(season_id))
+            .or_(f"{first}.lt.{start},{last}.gt.{end}").limit(1).execute().data
+        )
+        if outside:
+            what = "tournament" if table == "schedule_tournaments" else "practice"
+            raise HTTPException(400, f"A {what} already on the calendar falls outside those dates. Move or delete it first.")
+    return supabase.table("seasons").update(payload).eq("id", str(season_id)).execute().data[0]
+
+
+@app.get("/seasons/{season_id}/calendar")
+def season_calendar(season_id: UUID, player=Depends(get_current_player)):
+    """Everything dated in one season, for both teams. The app filters by team."""
+    season = _get_season(season_id)
+    return {
+        "season": season,
+        "tournaments": (
+            supabase.table("schedule_tournaments").select("*")
+            .eq("season_id", str(season_id)).order("start_date").order("team").execute().data
+        ),
+        "practices": (
+            supabase.table("practices").select("*")
+            .eq("season_id", str(season_id)).order("practice_date").order("start_time").execute().data
+        ),
+        "team_events": (
+            supabase.table("events").select("*, courses(name)")
+            .gte("event_date", season["start_date"]).lte("event_date", season["end_date"])
+            .order("event_date").execute().data
+        ),
+    }
+
+
+def _get_schedule_tournament(tournament_id: UUID) -> dict:
+    rows = supabase.table("schedule_tournaments").select("*").eq("id", str(tournament_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(404, "Tournament not found")
+    return rows[0]
+
+
+def _schedule_tournament_payload(body: ScheduleTournamentIn, tournament_id: Optional[UUID] = None) -> dict:
+    end = body.end_date or body.start_date
+    if end < body.start_date:
+        raise HTTPException(400, "The tournament can't end before it starts")
+    _check_in_season(_get_season(body.season_id), body.start_date, end)
+
+    same = (
+        supabase.table("schedule_tournaments").select("id")
+        .eq("team", body.team).eq("name", body.name).eq("start_date", body.start_date.isoformat())
+        .execute().data
+    )
+    if any(row["id"] != str(tournament_id) for row in same):
+        raise HTTPException(400, f"{body.name} is already on the {body.team}'s schedule for that date")
+    return {**body.model_dump(mode="json"), "end_date": end.isoformat()}
+
+
+@app.get("/schedule/tournaments")
+def list_schedule_tournaments(
+    team: Optional[Literal["men", "women"]] = None,
+    season_id: Optional[UUID] = None,
+    player=Depends(get_current_player),
+):
+    query = supabase.table("schedule_tournaments").select("*")
+    if team:
+        query = query.eq("team", team)
+    if season_id:
+        query = query.eq("season_id", str(season_id))
+    return query.order("start_date").order("team").execute().data
+
+
+@app.get("/schedule/tournaments/{tournament_id}")
+def get_schedule_tournament(tournament_id: UUID, player=Depends(get_current_player)):
+    """One tournament, plus each player's scores from the lineup set for it."""
+    tournament = _get_schedule_tournament(tournament_id)
+    lineups = (
+        supabase.table("lineup_events").select("*")
+        .eq("schedule_tournament_id", str(tournament_id)).execute().data
+    )
+    cut_lines = {l["id"]: l.get("cut_line") for l in lineups}
+    entries = (
+        supabase.table("lineup_entries").select("id, slot, lineup_event_id, players(full_name)")
+        .in_("lineup_event_id", [l["id"] for l in lineups]).order("slot").execute().data
+    ) if lineups else []
+    # Anyone below the lineup's cut line didn't travel.
+    entries = [e for e in entries if e["slot"] <= (cut_lines[e["lineup_event_id"]] or 10)]
+    rounds = (
+        supabase.table("rounds").select("lineup_entry_id, summary_strokes, summary_par")
+        .in_("lineup_entry_id", [e["id"] for e in entries]).order("completed_at").execute().data
+    ) if entries else []
+
+    rows = []
+    for e in entries:
+        mine = [r for r in rounds if r["lineup_entry_id"] == e["id"] and r["summary_strokes"] is not None]
+        has_par = mine and all(r["summary_par"] for r in mine)
+        rows.append({
+            "player_name": e["players"]["full_name"],
+            "slot": e["slot"],
+            "rounds": [r["summary_strokes"] for r in mine],
+            "total": sum(r["summary_strokes"] for r in mine) if mine else None,
+            "to_par": sum(r["summary_strokes"] - r["summary_par"] for r in mine) if has_par else None,
+        })
+    # Lowest total only compares fairly between players with the same number
+    # of rounds, so whoever played more rounds is listed first.
+    rows.sort(key=lambda r: (-len(r["rounds"]), r["total"] or 0, r["slot"]))
+    return {**tournament, "player_scores": rows}
+
+
+@app.post("/schedule/tournaments")
+def create_schedule_tournament(body: ScheduleTournamentIn, player=Depends(get_current_player)):
+    _require_coach(player)
+    payload = {**_schedule_tournament_payload(body), "created_by": player["id"]}
+    return supabase.table("schedule_tournaments").insert(payload).execute().data[0]
+
+
+@app.put("/schedule/tournaments/{tournament_id}")
+def update_schedule_tournament(tournament_id: UUID, body: ScheduleTournamentIn, player=Depends(get_current_player)):
+    _require_coach(player)
+    _get_schedule_tournament(tournament_id)
+    payload = _schedule_tournament_payload(body, tournament_id)
+    return supabase.table("schedule_tournaments").update(payload).eq("id", str(tournament_id)).execute().data[0]
+
+
+@app.put("/schedule/tournaments/{tournament_id}/result")
+def save_tournament_result(tournament_id: UUID, body: TournamentResultIn, player=Depends(get_current_player)):
+    _require_coach(player)
+    _get_schedule_tournament(tournament_id)
+    if body.finish_position and body.field_size and body.finish_position > body.field_size:
+        raise HTTPException(400, "The finish can't be higher than the number of teams")
+    return (
+        supabase.table("schedule_tournaments").update(body.model_dump(mode="json"))
+        .eq("id", str(tournament_id)).execute().data[0]
+    )
+
+
+@app.delete("/schedule/tournaments/{tournament_id}")
+def delete_schedule_tournament(tournament_id: UUID, player=Depends(get_current_player)):
+    _require_coach(player)
+    supabase.table("schedule_tournaments").delete().eq("id", str(tournament_id)).execute()
+    return {"deleted": True}
+
+
+def _check_practice_times(body: PracticeFields):
+    if body.start_time and body.end_time and body.end_time <= body.start_time:
+        raise HTTPException(400, "Practice has to end after it starts")
+
+
+@app.post("/practices")
+def create_practices(body: PracticeCreateIn, player=Depends(get_current_player)):
+    """Adds one practice, or a weekly set when weekdays are given."""
+    _require_coach(player)
+    _check_practice_times(body)
+
+    days = [body.practice_date]
+    if body.weekdays:
+        if not body.repeat_until or body.repeat_until < body.practice_date:
+            raise HTTPException(400, "Pick an end date for the repeat, on or after the first date")
+        _check_in_season(_get_season(body.season_id), body.practice_date, body.repeat_until)
+        span = (body.repeat_until - body.practice_date).days
+        days = [body.practice_date + timedelta(days=n) for n in range(span + 1)]
+        days = [d for d in days if d.weekday() in body.weekdays]
+        if not days:
+            raise HTTPException(400, "None of those weekdays fall between the two dates")
+        if len(days) > MAX_PRACTICES_PER_REPEAT:
+            raise HTTPException(400, f"That's {len(days)} practices. Add {MAX_PRACTICES_PER_REPEAT} or fewer at a time.")
+    else:
+        _check_in_season(_get_season(body.season_id), body.practice_date)
+
+    shared = {
+        **body.model_dump(mode="json", exclude={"practice_date", "weekdays", "repeat_until"}),
+        "series_id": str(uuid4()) if len(days) > 1 else None,
+        "created_by": player["id"],
+    }
+    rows = [{**shared, "practice_date": d.isoformat()} for d in days]
+    return supabase.table("practices").insert(rows).execute().data
+
+
+def _get_practice(practice_id: UUID) -> dict:
+    rows = supabase.table("practices").select("*").eq("id", str(practice_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(404, "Practice not found")
+    return rows[0]
+
+
+@app.put("/practices/{practice_id}")
+def update_practice(practice_id: UUID, body: PracticeUpdateIn, player=Depends(get_current_player)):
+    """Changes this one practice only, even if it was added as a weekly set."""
+    _require_coach(player)
+    _check_practice_times(body)
+    practice = _get_practice(practice_id)
+    _check_in_season(_get_season(practice["season_id"]), body.practice_date)
+    return supabase.table("practices").update(body.model_dump(mode="json")).eq("id", str(practice_id)).execute().data[0]
+
+
+@app.delete("/practices/{practice_id}")
+def delete_practice(practice_id: UUID, following: bool = False, player=Depends(get_current_player)):
+    """Removes one practice, or with following=true, it and every later one
+    from the same weekly set."""
+    _require_coach(player)
+    practice = _get_practice(practice_id)
+    query = supabase.table("practices").delete()
+    if following and practice["series_id"]:
+        query = query.eq("series_id", practice["series_id"]).gte("practice_date", practice["practice_date"])
+    else:
+        query = query.eq("id", str(practice_id))
+    return {"deleted": len(query.execute().data)}
 
 
 # ---------------------------------------------------------------------------

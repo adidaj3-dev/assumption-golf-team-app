@@ -37,7 +37,12 @@ putting, each with scoring rules and benchmark ranges (e.g. Division I and tour 
 
 **Team events:** 12 formats for intrasquad competition, including stroke play, best ball,
 scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
-"Greyhound Cup." Teams can be auto-generated.
+"Greyhound Cup." Teams can be auto-generated. The coach sets each one up for a day; it then
+shows on every player's calendar, where they open it to enter scores.
+
+**Seasons:** Fall and Spring each have their own dates and one calendar for the men's and women's
+practices, tournaments and team events. The coach adds practices one at a time or as a weekly
+repeat, and posts tournament results that everyone sees for the whole year.
 
 **For families:** one public, no-login live leaderboard link per team event. Open the event in
 the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.
