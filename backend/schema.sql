@@ -72,7 +72,11 @@ create table hole_scores (
 alter publication supabase_realtime add table rounds;
 alter publication supabase_realtime add table hole_scores;
 
--- Row Level Security: players manage their own rounds/scores, coaches see everything
+-- Row Level Security: players read their own rounds/scores, coaches read
+-- everything, and only the backend (service role) writes them.
+alter table courses enable row level security;
+alter table holes enable row level security;
+alter table tournaments enable row level security;
 alter table rounds enable row level security;
 alter table hole_scores enable row level security;
 alter table players enable row level security;
@@ -104,14 +108,18 @@ create policy "coaches read all players" on players
 create policy "users can create own player row" on players
     for insert with check (auth.uid() = id and role = 'player');
 
-create policy "players manage own rounds" on rounds
-    for all using (auth.uid() = player_id);
+-- Read-only on purpose. Who may write a score (the marker rule on qualifier
+-- cards, signing, coach corrections) is enforced in backend/main.py, so a
+-- write policy here would let a player skip those rules by calling Supabase
+-- directly with their own login.
+create policy "players read own rounds" on rounds
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all rounds" on rounds
     for select using (is_coach());
 
-create policy "players manage own hole_scores" on hole_scores
-    for all using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
+create policy "players read own hole_scores" on hole_scores
+    for select using (exists (select 1 from rounds r where r.id = round_id and r.player_id = auth.uid()));
 
 create policy "coaches read all hole_scores" on hole_scores
     for select using (is_coach());
@@ -133,8 +141,9 @@ create table combine_sessions (
 
 alter table combine_sessions enable row level security;
 
-create policy "players manage own combine_sessions" on combine_sessions
-    for all using (auth.uid() = player_id);
+-- Read-only for the same reason as rounds: the backend works out the points.
+create policy "players read own combine_sessions" on combine_sessions
+    for select using (auth.uid() = player_id);
 
 create policy "coaches read all combine_sessions" on combine_sessions
     for select using (is_coach());
@@ -239,7 +248,11 @@ create policy "anyone signed in reads wolf_hole_decisions" on wolf_hole_decision
 -- from this view) cascades to remove that round's hole_scores too, via
 -- the INSTEAD OF DELETE trigger below — this is the quickest way to clear
 -- out a dormant/mistaken round straight from Supabase.
-create or replace view rounds_admin_view as
+--
+-- security_invoker makes the view follow the row rules of whoever is asking.
+-- Without it the view would show every player's rounds to anyone with the
+-- public key. The Table Editor connects as postgres, so it still sees it all.
+create or replace view rounds_admin_view with (security_invoker = true) as
 select
     p.full_name as player_name,
     case
@@ -338,11 +351,8 @@ alter table rounds add column summary_fairways_total int;
 alter table rounds add column summary_gir_hit int;
 alter table rounds add column summary_gir_total int;
 
--- Lineups: a coach-set 1-10 roster lineup per team, tied to a specific
--- tournament (course name + par typed directly). Slots 1-5 are always the
--- starting lineup; 6-10 are individual entries unless all 10 slots are
--- filled, in which case 6-10 becomes a full second (B) lineup — derived in
--- the backend purely from how many slots are filled, nothing stored here.
+-- Lineups: one per team per tournament. How they get filled is described
+-- further down, where the qualifier columns are added.
 create table lineup_events (
     id uuid primary key default gen_random_uuid(),
     team text not null check (team in ('men', 'women')),
@@ -542,3 +552,50 @@ alter table events add column if not exists result_summary text;
 -- Ties a lineup to the real tournament it was set for.
 alter table lineup_events add column if not exists schedule_tournament_id uuid
     references schedule_tournaments(id) on delete set null;
+
+-- Lineups filled from qualifier scores. The qualifier columns say which
+-- rounds count; cut_line is how many players travel (slots 1-5 start, the rest
+-- are individuals). While coach_set is false the backend works the lineup out
+-- from the scores and lineup_entries stays empty.
+alter table lineup_events
+    add column qualifier_start date,
+    add column qualifier_end date,
+    add column qualifier_rounds int not null default 1 check (qualifier_rounds between 1 and 10),
+    add column cut_line int not null default 5 check (cut_line between 5 and 8),
+    add column coach_set boolean not null default false;
+
+-- Checked at the end of each statement, so players can swap slots.
+alter table lineup_entries drop constraint lineup_entries_lineup_event_id_slot_key;
+alter table lineup_entries add constraint lineup_entries_lineup_event_id_slot_key
+    unique (lineup_event_id, slot) deferrable initially immediate;
+
+-- Saves a whole lineup in one step, so a failure can't leave it half changed.
+-- Players who stay keep their row, because tournament rounds point at it.
+create or replace function save_lineup(p_lineup uuid, p_players uuid[])
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+    perform 1 from lineup_events where id = p_lineup for update;
+    delete from lineup_entries where lineup_event_id = p_lineup and player_id <> all (p_players);
+    update lineup_entries e set slot = o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where e.lineup_event_id = p_lineup and e.player_id = o.player_id;
+    insert into lineup_entries (lineup_event_id, player_id, slot)
+        select p_lineup, o.player_id, o.slot
+        from unnest(p_players) with ordinality as o(player_id, slot)
+        where not exists (
+            select 1 from lineup_entries e where e.lineup_event_id = p_lineup and e.player_id = o.player_id
+        );
+    update lineup_events set coach_set = true where id = p_lineup;
+end;
+$$;
+revoke execute on function save_lineup(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function save_lineup(uuid, uuid[]) to service_role;
+
+-- Second lock behind the row rules: take away table permissions the browser
+-- never needs, so one mistaken policy can't reopen writes. The backend
+-- (service role) and the Table Editor (postgres) are not affected.
+revoke all on courses, holes, tournaments, rounds_admin_view from anon, authenticated;
+revoke insert, update, delete, truncate on rounds, hole_scores, combine_sessions from anon, authenticated;

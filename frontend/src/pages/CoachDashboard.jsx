@@ -266,7 +266,7 @@ export default function CoachDashboard() {
                     <Stat label="Scoring Avg" value={formatToPar(p.scoring_avg_to_par)} />
                     <Stat label="GIR %" value={p.gir_pct != null ? `${p.gir_pct}%` : '—'} />
                     <Stat label="Fairways %" value={p.fairway_pct != null ? `${p.fairway_pct}%` : '—'} />
-                    <Stat label="Putts/Rd" value={p.putts_per_round} />
+                    <Stat label="Putts/Rd" value={p.putts_per_round ?? '—'} />
                   </div>
                   {p.last_round && (
                     <div style={styles.lastRound}>

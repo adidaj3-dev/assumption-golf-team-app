@@ -29,7 +29,7 @@ want to see where they stand. This app puts all of it in one place.
 - Live dashboard of every active round and practice session as players finish holes
 - Team-wide stats and standings across rounds and combines
 - Qualifier rounds with assigned groups, cross-signed scorecards, and qualifying standings
-- Lineup builder for tournament travel squads
+- Tournament lineups that fill from qualifier scores, with a movable cut line and coach override
 - Course setup and round corrections
 
 **Practice combines:** 13 built-in tests across driver, irons, wedges, short game, and
@@ -53,7 +53,7 @@ the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off
 |---|---|
 | Frontend | React 18, Vite, installable PWA |
 | Backend | Python, FastAPI |
-| Database & auth | Supabase (Postgres, row-level security so players can only edit their own scores) |
+| Database & auth | Supabase (Postgres, row-level security so players can only read their own scores; all score changes go through the backend) |
 | Dev environment | GitHub Codespaces (works from any computer with a browser) |
 
 ## Roadmap
@@ -68,6 +68,7 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
 `.devcontainer`, so **Code → Codespaces → Create codespace** installs everything automatically.
 
 1. **Database:** in your Supabase project's SQL Editor, run `backend/schema.sql`.
+   (Already have a database? Run the files in `backend/migrations/` instead.)
    Enable email sign-in, and give each player a row in `players` (set your own `role` to `coach`).
 2. **Backend:**
    ```bash
@@ -83,6 +84,12 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
    npm install
    # create frontend/.env.local with VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_BASE
    npm run dev                      # http://localhost:5173
+   ```
+4. **Backend tests** (optional; no Supabase project needed):
+   ```bash
+   cd backend
+   pip install -r requirements-dev.txt
+   python -m pytest
    ```
 
 Never commit `.env` files. The service key bypasses row-level security.
