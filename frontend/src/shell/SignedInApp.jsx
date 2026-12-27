@@ -42,7 +42,7 @@ export default function SignedInApp() {
   if (!session || !player) {
     return (
       <>
-        <Backdrop dim />
+        <Backdrop />
         <div className="content">
           <div className="panel">
             {profileError ? (
@@ -103,7 +103,9 @@ function Shell({ session, player }) {
 
   return (
     <div className={`shell season-${season.kind}${busy ? ' shell-busy' : ''}`}>
-      <Backdrop season={season.kind} dim={!section.bare} />
+      {busy
+        ? <Backdrop photo="yardageBook" shade="scoring" />
+        : <Backdrop photo={section.photo} shade={section.key === 'home' ? 'home' : 'page'} />}
 
       {!busy && (
         <>

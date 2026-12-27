@@ -1,18 +1,13 @@
-import { SEASON_PHOTOS } from '../theme.js'
+import { PHOTOS } from '../theme.js'
 
 // Fixed layer rather than background-attachment: fixed, which is unreliable on
-// iOS Safari. Phones show the first photo full screen; wide screens show two
-// side by side, because the photos are portrait and blur when stretched.
-export default function Backdrop({ season = 'fall', dim = false }) {
-  const [first, second] = SEASON_PHOTOS[season]
+// iOS Safari. `shade` is how much navy sits over the photo: 'home' leaves the
+// top clear, 'page' suits white cards, 'scoring' suits text straight on it.
+export default function Backdrop({ photo = 'teeShot', shade = 'page' }) {
+  const { url, position } = PHOTOS[photo]
   return (
-    <div className={`backdrop${dim ? ' backdrop-dim' : ''}`} aria-hidden="true">
-      <Photo {...first} />
-      <Photo {...second} />
+    <div className={`backdrop backdrop-${shade}`} aria-hidden="true">
+      <div style={{ backgroundImage: `url(${url})`, backgroundPosition: position }} />
     </div>
   )
-}
-
-function Photo({ url, position }) {
-  return <div style={{ backgroundImage: `url(${url})`, backgroundPosition: position }} />
 }

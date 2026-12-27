@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -283,10 +284,10 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
 }
 
 const styles = {
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600 },
-  input: { width: '100%', padding: '0.75rem', fontSize: '1.1rem', marginTop: '0.25rem', boxSizing: 'border-box' },
-  hint: { color: colors.textMuted, fontSize: '0.9rem', margin: '0.5rem 0' },
-  error: { color: colors.error, margin: '0.5rem 0' },
+  label: shared.label,
+  input: shared.input,
+  hint: shared.muted,
+  error: shared.error,
   panel: {
     marginTop: '0.5rem',
     border: `1px solid ${colors.gray}`,
@@ -318,8 +319,8 @@ const styles = {
     fontSize: '1rem',
     color: colors.black,
   },
-  rowMain: { fontWeight: 600 },
-  rowSub: { fontSize: '0.8rem', color: colors.textMuted },
+  rowMain: shared.rowTitle,
+  rowSub: shared.rowSub,
   rowTag: {
     marginLeft: '0.4rem',
     fontSize: '0.7rem',
@@ -329,17 +330,7 @@ const styles = {
     background: colors.grayLight,
     color: colors.primary,
   },
-  linkBtn: {
-    display: 'block',
-    margin: '0.6rem 0.75rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    cursor: 'pointer',
-    padding: 0,
-    fontSize: '0.9rem',
-  },
+  linkBtn: { ...shared.textButton, display: 'block', margin: '0 0.9rem' },
   selectedBox: {
     marginTop: '1rem',
     display: 'flex',
@@ -352,13 +343,6 @@ const styles = {
     background: colors.grayLight,
   },
   selectedLabel: { fontSize: '0.7rem', fontWeight: 700, color: colors.primary, textTransform: 'uppercase', letterSpacing: '0.05em' },
-  selectedName: { fontWeight: 600 },
-  changeBtn: {
-    padding: '0.4rem 0.8rem',
-    background: 'white',
-    color: colors.primary,
-    border: `1px solid ${colors.primary}`,
-    borderRadius: '0.5rem',
-    cursor: 'pointer',
-  },
+  selectedName: shared.rowTitle,
+  changeBtn: { ...shared.small, background: colors.white },
 }

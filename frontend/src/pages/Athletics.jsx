@@ -34,7 +34,7 @@ export default function Athletics() {
 
   if (error) {
     return (
-      <div style={ui.page}>
+      <div style={styles.page}>
         <div style={ui.card}>
           <p style={ui.muted}>
             {error.status === 404
@@ -45,14 +45,14 @@ export default function Athletics() {
       </div>
     )
   }
-  if (!roster) return <div style={ui.page}><div style={ui.card}><p style={ui.muted}>Loading…</p></div></div>
+  if (!roster) return <div style={styles.page}><div style={ui.card}><p style={ui.muted}>Loading…</p></div></div>
   if (playerId) {
     return <PlayerProfile api={api} playerId={playerId} backLabel="All players" onBack={() => setPlayerId(null)} />
   }
 
   const count = (team) => roster.filter((p) => p.team === team).length
   return (
-    <div style={ui.page}>
+    <div style={styles.page}>
       <div style={{ ...ui.card, ...styles.hero }}>
         <img src="/branding/assumption-seal.png" alt="" style={styles.seal} />
         <div>
@@ -298,6 +298,7 @@ function Drills({ api }) {
 }
 
 const styles = {
+  page: { ...ui.page, padding: '0 0.75rem 2rem' },
   hero: { display: 'flex', alignItems: 'center', gap: '1rem', background: colors.primary },
   seal: { width: 64, height: 64, objectFit: 'contain' },
   eyebrow: { color: colors.gold, fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.1em' },

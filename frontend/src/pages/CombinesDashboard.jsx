@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
+import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -138,46 +139,20 @@ function benchmarkTierLabel(average, benchmarks) {
 }
 
 const styles = {
-  page: {
-    fontFamily: 'system-ui, sans-serif',
-    padding: '1.5rem',
-    maxWidth: 600,
-    margin: '1.5rem auto',
-    background: 'white',
-    borderRadius: '0.75rem',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-  },
-  subtitle: { color: colors.textMuted, marginTop: '-0.5rem', marginBottom: '1.5rem' },
-  sectionTitle: { marginTop: '1.5rem', marginBottom: '0.5rem' },
-  playerCard: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    background: colors.grayLight,
-    border: 'none',
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.6rem',
-    cursor: 'pointer',
-    fontWeight: 600,
-    color: colors.primary,
-    fontSize: '1rem',
-  },
-  combineCard: {
-    background: colors.grayLight,
-    borderRadius: '0.6rem',
-    padding: '1rem',
-    marginBottom: '0.75rem',
-  },
+  page: shared.page,
+  subtitle: shared.lead,
+  sectionTitle: shared.sectionTitle,
+  playerCard: { ...shared.link, fontWeight: 700 },
+  combineCard: shared.row,
   combineHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' },
-  combineName: { fontWeight: 600 },
+  combineName: shared.rowTitle,
   attempts: { fontSize: '0.8rem', color: colors.textMuted },
-  noAttempts: { color: '#999', fontSize: '0.85rem', margin: '0.5rem 0 0' },
+  noAttempts: shared.muted,
   scoreRow: { display: 'flex', gap: '1.5rem', marginTop: '0.75rem' },
   stat: { textAlign: 'center' },
-  statValue: { fontSize: '1.1rem', fontWeight: 'bold', color: colors.primary },
-  statLabel: { fontSize: '0.75rem', color: colors.textMuted },
-  benchmarkTier: { marginTop: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: '#004b87' },
+  statValue: { ...shared.statValue, fontSize: '1.3rem' },
+  statLabel: shared.statLabel,
+  benchmarkTier: { marginTop: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: colors.primary },
   benchmarkList: { display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' },
   benchmarkChip: {
     fontSize: '0.75rem',
@@ -187,16 +162,6 @@ const styles = {
     padding: '0.2rem 0.6rem',
     color: '#555',
   },
-  linkBtn: {
-    display: 'block',
-    marginBottom: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-    cursor: 'pointer',
-    padding: 0,
-  },
-  error: { color: colors.error },
+  linkBtn: shared.back,
+  error: shared.error,
 }
