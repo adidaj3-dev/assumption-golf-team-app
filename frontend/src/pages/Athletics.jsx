@@ -4,10 +4,12 @@ import { athleticsApi } from '../api.js'
 import PlayerProfile from '../components/PlayerProfile.jsx'
 import RosterGrid from '../components/RosterGrid.jsx'
 import { shortDate, toPar, ui } from '../components/profileStyles.js'
+import { finishText, formatDateRange } from '../scheduleApi.js'
 import { colors } from '../theme.js'
 
 const TABS = [
   ['players', 'Players'],
+  ['schedule', 'Tournaments'],
   ['standings', 'Standings'],
   ['lineups', 'Lineups'],
   ['events', 'Events'],
@@ -73,6 +75,7 @@ export default function Athletics() {
         ))}
       </div>
       {tab === 'players' && <RosterGrid players={roster} onOpen={(p) => setPlayerId(p.id)} />}
+      {tab === 'schedule' && <Schedule api={api} />}
       {tab === 'standings' && <Standings api={api} onOpen={setPlayerId} />}
       {tab === 'lineups' && <Lineups api={api} onOpen={setPlayerId} />}
       {tab === 'events' && <Events api={api} />}
@@ -117,6 +120,40 @@ function TeamPicker({ team, onChange }) {
         </button>
       ))}
     </div>
+  )
+}
+
+function Schedule({ api }) {
+  const [team, setTeam] = useState('men')
+  return (
+    <>
+      <TeamPicker team={team} onChange={setTeam} />
+      <Section api={api} path="/schedule/tournaments" title="Tournament results" empty="No tournaments yet.">
+        {(all) => {
+          const rows = all.filter((t) => t.team === team)
+          if (rows.length === 0) return <p style={ui.muted}>No tournaments yet.</p>
+          return rows.map((t) => (
+            <div key={t.id} style={ui.row}>
+              <span>
+                <span style={ui.rowTitle}>{t.name}</span>
+                <span style={{ ...ui.rowSub, display: 'block' }}>
+                  {[formatDateRange(t.start_date, t.end_date), t.course_name, t.location].filter(Boolean).join(' · ')}
+                </span>
+                {t.result_notes && <span style={{ ...ui.rowSub, display: 'block' }}>{t.result_notes}</span>}
+                <span style={styles.links}>
+                  {t.recap_url && <a href={t.recap_url} target="_blank" rel="noreferrer" style={styles.link}>Recap</a>}
+                  {t.results_url && <a href={t.results_url} target="_blank" rel="noreferrer" style={styles.link}>Full results</a>}
+                </span>
+              </span>
+              <span style={{ ...ui.rowValue, textAlign: 'right' }}>
+                {t.status === 'cancelled' ? 'Cancelled' : finishText(t) || '—'}
+                {t.team_to_par != null && <span style={{ ...ui.rowSub, display: 'block' }}>{toPar(t.team_to_par)}</span>}
+              </span>
+            </div>
+          ))
+        }}
+      </Section>
+    </>
   )
 }
 
@@ -167,9 +204,17 @@ function Lineups({ api, onOpen }) {
       {open && (
         <Section api={api} path={`/lineups/${open.id}`} title={open.name} empty="">
           {(lineup) => lineup.entries.length === 0 ? <p style={ui.muted}>No players picked yet.</p> : lineup.entries.map((e) => (
-            <button key={e.id} style={ui.row} onClick={() => onOpen(e.player_id)}>
-              <span><span style={styles.rank}>{e.slot}</span>{e.full_name}</span>
-              <span style={ui.rowValue}>{toPar(e.tournament_avg_to_par)}</span>
+            <button key={e.player_id} style={ui.row} onClick={() => onOpen(e.player_id)}>
+              <span>
+                <span style={styles.rank}>{e.slot}</span>{e.full_name}
+                <span style={{ ...ui.rowSub, display: 'block', marginLeft: '1.8rem' }}>{e.category}</span>
+              </span>
+              <span style={{ ...ui.rowValue, textAlign: 'right' }}>
+                {toPar(e.tournament_avg_to_par ?? e.qualifier_to_par)}
+                <span style={{ ...ui.rowSub, display: 'block' }}>
+                  {e.tournament_avg_to_par != null ? 'tournament average' : 'qualifier'}
+                </span>
+              </span>
             </button>
           ))}
         </Section>
@@ -240,7 +285,7 @@ function Drills({ api }) {
           <span>
             <span style={ui.rowTitle}>{d.title}</span>
             <span style={{ ...ui.rowSub, display: 'block' }}>
-              {[d.category.replace(/_/g, ' '), d.goal].filter(Boolean).join(' · ')}
+              {[d.category.replace(/_/g, ' '), d.problem ? `Fixes: ${d.problem}` : d.goal].filter(Boolean).join(' · ')}
             </span>
           </span>
           {d.video_url && (
@@ -258,5 +303,7 @@ const styles = {
   eyebrow: { color: colors.gold, fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.1em' },
   title: { color: colors.white, margin: '0.15rem 0', fontSize: '1.5rem' },
   sub: { color: 'rgba(255,255,255,0.8)', fontSize: '0.85rem' },
+  links: { display: 'flex', gap: '1rem' },
+  link: { color: colors.primary, fontSize: '0.85rem', fontWeight: 600 },
   rank: { display: 'inline-block', width: '1.8rem', color: colors.textMuted, fontWeight: 700 },
 }

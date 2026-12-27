@@ -467,7 +467,7 @@ def public_combine_standings(team: str):
 
 @public.get("/lineups")
 def public_lineups(team: str):
-    return main.list_lineups(team, VIEWER)
+    return [_pick(l, "id", "name", "course_name") for l in main.list_lineups(team, VIEWER)]
 
 
 @public.get("/lineups/{lineup_id}")
@@ -475,6 +475,16 @@ def public_lineup(lineup_id: UUID):
     if not main.supabase.table("lineup_events").select("id").eq("id", str(lineup_id)).limit(1).execute().data:
         raise HTTPException(404, "Lineup not found")
     return main.get_lineup(lineup_id, VIEWER)
+
+
+@public.get("/schedule/tournaments")
+def public_schedule_tournaments():
+    return [
+        _pick(t, "id", "team", "name", "host", "course_name", "location", "start_date", "end_date", "status",
+              "finish_position", "finish_tied", "field_size", "team_to_par", "team_strokes", "result_notes",
+              "recap_url", "results_url")
+        for t in main.list_schedule_tournaments(player=VIEWER)
+    ]
 
 
 @public.get("/events")
@@ -497,7 +507,7 @@ def public_event_leaderboard(event_id: UUID):
 @public.get("/drills")
 def public_drills():
     return [
-        _pick(d, "id", "title", "category", "level", "goal", "duration_minutes", "video_url")
+        _pick(d, "id", "title", "category", "level", "problem", "goal", "duration_minutes", "video_url")
         for d in main.list_drills(player=VIEWER)
     ]
 

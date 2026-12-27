@@ -78,7 +78,7 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
 `.devcontainer`, so **Code → Codespaces → Create codespace** installs everything automatically.
 
 1. **Database:** in your Supabase project's SQL Editor, run `backend/schema.sql`.
-   (Already have a database? Run the files in `backend/migrations/` instead.)
+   (Already have a database? Run the newest file in `backend/migrations/` instead.)
    Enable email sign-in, and give each player a row in `players` (set your own `role` to `coach`).
 2. **Backend:**
    ```bash
