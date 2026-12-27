@@ -78,5 +78,11 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
    # create frontend/.env.local with VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_BASE
    npm run dev                      # http://localhost:5173
    ```
+4. **Backend tests** (optional; no Supabase project needed):
+   ```bash
+   cd backend
+   pip install -r requirements-dev.txt
+   python -m pytest
+   ```
 
 Never commit `.env` files. The service key bypasses row-level security.
