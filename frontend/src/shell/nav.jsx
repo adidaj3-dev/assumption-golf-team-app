@@ -1,0 +1,109 @@
+import CoachDashboard from '../pages/CoachDashboard.jsx'
+import CourseSetup from '../pages/CourseSetup.jsx'
+import Lineup from '../pages/Lineup.jsx'
+import Practice from '../pages/Practice.jsx'
+import QualifierGroups from '../pages/QualifierGroups.jsx'
+import QualifierRound from '../pages/QualifierRound.jsx'
+import ScoreEntry from '../pages/ScoreEntry.jsx'
+import Standings from '../pages/Standings.jsx'
+import Stats from '../pages/Stats.jsx'
+import Tournaments from '../pages/Tournaments.jsx'
+import Home from './Home.jsx'
+import { ComingSoon, WinterHome } from './Placeholders.jsx'
+
+// Every section of the signed-in app. This list drives the sidebar, the phone
+// menu and the bottom bar, so a new section only needs an entry here.
+//
+//   render   gets { player, session, season, params, go, setBusy }
+//            season = { kind: 'fall' | 'spring' | 'winter', label, id, startDate, endDate }
+//            go('key', { name: 'value' }) opens a section; values arrive in its params
+//   seasons  where it shows (default: fall and spring)
+//   roles    who sees it (default: everyone)
+//   bottom   short label in the phone's bottom bar
+//   hidden   can be opened with go(), but is not listed in the menus
+const MAIN = ['fall', 'spring']
+const ALL = ['fall', 'spring', 'winter']
+
+export const SECTIONS = [
+  {
+    key: 'home', label: 'Home', icon: 'home', bottom: 'Home', seasons: ALL, bare: true,
+    render: (p) => (p.season.kind === 'winter' ? <WinterHome {...p} /> : <Home {...p} />),
+  },
+
+  {
+    key: 'individual', label: 'Individual Practice', icon: 'flag', group: 'Play',
+    render: (p) => <ScoreEntry {...p} start="individual" onExit={() => p.go('home')} />,
+  },
+  {
+    key: 'qualifier', label: 'Qualifier', icon: 'qualifier', group: 'Play',
+    render: (p) => (p.player.role === 'coach'
+      ? <QualifierGroups onBack={() => p.go('home')} />
+      : <QualifierRound onBack={() => p.go('home')} />),
+  },
+
+  {
+    key: 'schedule', label: 'Schedule', icon: 'calendar', bottom: 'Schedule', group: 'Season',
+    render: () => (
+      <ComingSoon title="Schedule">
+        Season dates, practices and tournament dates will be on one calendar here.
+      </ComingSoon>
+    ),
+  },
+  {
+    key: 'results', label: 'Tournament Results', icon: 'trophy', bottom: 'Results', group: 'Season',
+    render: (p) => (
+      <>
+        <button className="play-event" onClick={() => p.go('play-event')}>
+          Playing in a team event? Enter your score
+        </button>
+        <Tournaments player={p.player} seasonId={p.season.id} initialEventId={p.params.event} />
+      </>
+    ),
+  },
+  {
+    key: 'play-event', label: 'Team event', hidden: true,
+    render: (p) => (
+      <ScoreEntry {...p} start="event" eventId={p.params.event} onExit={() => p.go('results')} />
+    ),
+  },
+  {
+    key: 'standings', label: 'Standings', icon: 'list', group: 'Season',
+    render: (p) => <Standings player={p.player} />,
+  },
+
+  {
+    key: 'training', label: 'Combines & Drills', icon: 'target', group: 'Improve', seasons: ALL,
+    render: (p) => <Practice player={p.player} />,
+  },
+  {
+    key: 'stats', label: 'My Stats', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,
+    render: (p) => <Stats player={p.player} />,
+  },
+
+  {
+    key: 'team', label: 'Team & Live Rounds', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,
+    render: () => <CoachDashboard />,
+  },
+  {
+    key: 'lineup', label: 'Lineup', icon: 'list', group: 'Coach tools', roles: ['coach'],
+    render: (p) => <Lineup onBack={() => p.go('home')} />,
+  },
+  {
+    key: 'enter-round', label: 'Enter a Round for a Player', icon: 'pencil', group: 'Coach tools', roles: ['coach'],
+    render: (p) => <ScoreEntry {...p} start="for-player" onExit={() => p.go('home')} />,
+  },
+  {
+    key: 'add-course', label: 'Add a Course', icon: 'plus', group: 'Coach tools', roles: ['coach', 'captain'],
+    render: (p) => <CourseSetup onCreated={() => p.go('individual')} />,
+  },
+
+  {
+    key: 'resume', label: 'Resume round', hidden: true,
+    render: (p) => <ScoreEntry {...p} start="resume" roundId={p.params.round} onExit={() => p.go('home')} />,
+  },
+]
+
+export function sectionsFor(player, seasonKind) {
+  return SECTIONS.filter((s) =>
+    (s.seasons || MAIN).includes(seasonKind) && (!s.roles || s.roles.includes(player.role)))
+}

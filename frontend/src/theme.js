@@ -18,8 +18,8 @@ export const colors = {
 }
 
 export const fonts = {
-  heading: "'Georgia', 'Times New Roman', serif",
-  body: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+  heading: "'Archivo Variable', system-ui, sans-serif",
+  body: "'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",
 }
 
 // Real Assumption + NE10 assets (dropped into /public/branding).
@@ -30,6 +30,18 @@ export const NE10_CHAMPIONSHIP_URL = '/branding/ne10-championship.jpg'
 export const HERO_TEE_URL = '/branding/hero-tee-shot.jpg'
 export const HERO_PUTTING_URL = '/branding/hero-putting-green.jpg'
 export const GREYHOUNDS_SIGN_URL = '/branding/greyhounds-sign.jpg'
+
+// The photos behind the signed-in app, by season. The first one fills the
+// screen on a phone; wide screens show both. `position` keeps the player in
+// frame when the photo is cropped. (The two hero files are named the wrong way
+// round: "putting-green" is the tee shot.)
+const TEE_SHOT = { url: HERO_PUTTING_URL, position: '54% 30%' }
+const FAIRWAY = { url: HERO_TEE_URL, position: '88% 60%' }
+export const SEASON_PHOTOS = {
+  fall: [TEE_SHOT, FAIRWAY],
+  spring: [FAIRWAY, TEE_SHOT],
+  winter: [TEE_SHOT, FAIRWAY],
+}
 
 // A very light wash over a background photo so it reads as a subtle texture
 // behind white content instead of competing with the text sitting on top.

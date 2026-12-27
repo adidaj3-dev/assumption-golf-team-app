@@ -1,29 +1,24 @@
-import { Routes, Route } from 'react-router-dom'
-import ScoreEntry from './pages/ScoreEntry.jsx'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import SignedInApp from './shell/SignedInApp.jsx'
+import Backdrop from './shell/Backdrop.jsx'
 import Leaderboard from './pages/Leaderboard.jsx'
 import Header from './components/Header.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
-import { colors, fonts, HERO_TEE_URL, HERO_PUTTING_URL } from './theme.js'
+import { fonts } from './theme.js'
 
 export default function App() {
+  const isPublicPage = useLocation().pathname !== '/' // no-login links
+
   return (
     <div style={{ fontFamily: fonts.body, minHeight: '100vh', position: 'relative' }}>
-      {/* Fixed-position (not background-attachment: fixed — unreliable on iOS
-          Safari) photo backdrop filling the dead space around every page's
-          centered white card. Two hero shots, split left/right, under a
-          navy wash so nothing on top of it loses contrast. */}
-      <div style={styles.backdrop}>
-        <div style={{ ...styles.backdropHalf, backgroundImage: `url(${HERO_TEE_URL})` }} />
-        <div style={{ ...styles.backdropHalf, backgroundImage: `url(${HERO_PUTTING_URL})` }} />
-        <div style={styles.backdropWash} />
-      </div>
+      {isPublicPage && <Backdrop dim />}
 
       <div style={{ position: 'relative' }}>
-        <Header />
+        {isPublicPage && <Header />}
         <ErrorBoundary>
           <Routes>
             {/* Players use this, installed to their home screen */}
-            <Route path="/" element={<ScoreEntry />} />
+            <Route path="/" element={<SignedInApp />} />
 
             {/* Public, no-login family link, created from an event in the Tournaments tab */}
             <Route path="/t/:slug" element={<Leaderboard />} />
@@ -32,25 +27,4 @@ export default function App() {
       </div>
     </div>
   )
-}
-
-const styles = {
-  backdrop: {
-    position: 'fixed',
-    inset: 0,
-    zIndex: -1,
-    display: 'flex',
-    background: colors.primaryDark,
-  },
-  backdropHalf: {
-    flex: 1,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-    backgroundRepeat: 'no-repeat',
-  },
-  backdropWash: {
-    position: 'absolute',
-    inset: 0,
-    background: `linear-gradient(180deg, rgba(0,50,92,0.88), rgba(0,50,92,0.93))`,
-  },
 }
