@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 import main
+import roster_site
 
 router = APIRouter()
 
@@ -102,6 +103,7 @@ class ProfileIn(BaseModel):
     high_school: Optional[str] = None
     height: Optional[str] = None
     bio_url: Optional[str] = None
+    team: Optional[str] = None  # left as is when not sent
 
 
 def _unread_counts(viewer: dict, player_ids: list) -> dict:
@@ -149,11 +151,45 @@ def save_profile(player_id: UUID, body: ProfileIn, player=Depends(main.get_curre
     main._require_coach(player)
     _roster_player(player_id)
     data = {k: (v or "").strip() or None for k, v in body.model_dump().items()}
+    team = data.pop("team")
+    if team and team not in ("men", "women"):
+        raise HTTPException(400, "Team must be men or women")
     for field in ("headshot_url", "bio_url"):
         if data[field] and not data[field].lower().startswith("https://"):
             raise HTTPException(400, "Photo and bio links must start with https://")
     main.supabase.table("player_profiles").upsert({"player_id": str(player_id), **data}).execute()
+    if team:
+        main.supabase.table("players").update({"team": team}).eq("id", str(player_id)).execute()
     return get_profile(player_id, player)
+
+
+@router.post("/profiles/sync")
+def sync_from_athletics_site(player=Depends(main.get_current_player)):
+    """Fills in headshots and info from the official roster pages, and reports
+    anything that doesn't line up. Never adds, removes or moves a player."""
+    main._require_coach(player)
+    try:
+        site_players = roster_site.fetch_rosters()
+    except OSError:
+        raise HTTPException(502, "Couldn't reach the Assumption athletics site. Try again in a few minutes.")
+    if not site_players:
+        raise HTTPException(502, "The Assumption roster pages have changed and can't be read right now.")
+
+    roster = _roster_with_profiles()
+    pairs = roster_site.match_players(roster, site_players)
+    if pairs:
+        # Anything the site leaves blank keeps what the coach typed in.
+        main.supabase.table("player_profiles").upsert([
+            {"player_id": a["id"], **{f: s["info"][f] or a[f] for f in PROFILE_FIELDS}} for a, s in pairs
+        ]).execute()
+    matched_app = {a["id"] for a, _ in pairs}
+    matched_site = {(s["team"], s["name"]) for _, s in pairs}
+    return {
+        "updated": [{"app_name": a["full_name"], "site_name": s["name"]} for a, s in pairs],
+        "team_differs": [{"name": a["full_name"], "site_team": s["team"]} for a, s in pairs if a["team"] != s["team"]],
+        "not_on_site": [a["full_name"] for a in roster if a["id"] not in matched_app],
+        "not_in_app": [s["name"] for s in site_players if (s["team"], s["name"]) not in matched_site],
+    }
 
 
 # ---------------------------------------------------------------------------
