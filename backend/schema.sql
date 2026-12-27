@@ -561,6 +561,21 @@ alter table events add column if not exists result_summary text;
 alter table lineup_events add column if not exists schedule_tournament_id uuid
     references schedule_tournaments(id) on delete set null;
 
+-- Ties a tournament score to the tournament on the season schedule, and says
+-- which round it was. The unique index is what stops a round counting twice.
+alter table rounds add column if not exists schedule_tournament_id uuid
+    references schedule_tournaments(id) on delete cascade;
+alter table rounds add column if not exists tournament_round int check (tournament_round between 1 and 4);
+create unique index if not exists rounds_tournament_score_key
+    on rounds (schedule_tournament_id, player_id, tournament_round);
+
+-- When the athletics site was last checked for this tournament's scores,
+-- anything there the coach should look at, and whether the coach has saved
+-- the scores themselves (after which they're never filled in again).
+alter table schedule_tournaments add column if not exists scores_checked_at timestamptz;
+alter table schedule_tournaments add column if not exists scores_note text;
+alter table schedule_tournaments add column if not exists scores_by_coach boolean not null default false;
+
 -- Lineups filled from qualifier scores. The qualifier columns say which
 -- rounds count; cut_line is how many players travel (slots 1-5 start, the rest
 -- are individuals). While coach_set is false the backend works the lineup out
