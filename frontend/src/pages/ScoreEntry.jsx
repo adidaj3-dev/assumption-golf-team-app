@@ -1,6 +1,7 @@
 import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import CoursePicker from '../components/CoursePicker.jsx'
+import { Question, ScoringScreen, StrokePicker, TilePicker, YES_NO } from '../components/Scoring.jsx'
 import RoundSummary from './RoundSummary.jsx'
 import { shared } from '../ui.js'
 
@@ -12,26 +13,7 @@ function strokeOptions(par) {
   return range(2, 9) // par 5
 }
 
-// Classifies a stroke count relative to par, used to color-code the
-// strokes buttons (blue par, red birdie/eagle, gold ace, purple albatross).
-function scoreTier(strokes, par) {
-  if (strokes === 1) return 'ace'
-  const relative = strokes - par
-  if (relative === -3) return 'albatross'
-  if (relative === -2) return 'eagle'
-  if (relative === -1) return 'birdie'
-  if (relative === 0) return 'par'
-  return 'over' // bogey or worse
-}
-
-const TIER_COLORS = {
-  par: colors.primary,
-  birdie: '#c62828',
-  eagle: '#c62828',
-  albatross: '#6a1b9a',
-  ace: '#d4af37',
-  over: '#111111',
-}
+const PUTT_OPTIONS = [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 5 ? '5+' : `${n}` }))
 
 const TEAM_BALL_FORMATS = ['scramble_2', 'scramble_4', 'alt_shot', 'chapman']
 const ALL_PLAYABLE_FORMATS = [
@@ -393,85 +375,47 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
     }
 
     return (
-      <div style={styles.page}>
-        <div style={styles.topRow}>
-          {holeIndex > 0 && (
-            <button style={styles.smallBtn} onClick={goToPreviousHole}>← Back</button>
-          )}
-          <button style={styles.smallBtn} onClick={saveAndExit}>Save &amp; Exit</button>
-          {!isBeingMarkedByOther && (
-            <button style={styles.smallBtnDanger} onClick={endRoundEarly}>End Round</button>
-          )}
-        </div>
-
-        <div style={styles.playerCourseHeader}>
-          <div style={styles.playerNameHeader}>{activeTeamName || (forPlayer ? forPlayer.full_name : player.full_name)}</div>
-          <div style={styles.courseNameHeader}>{courseName}</div>
-        </div>
-
-        {isBeingMarkedByOther && (
-          <p style={styles.subtitleText}>Logging your own stats — a groupmate is keeping your official score.</p>
-        )}
-
-        <div style={styles.holeHeader}>
-          <div>
-            <h2 style={styles.holeNumber}>Hole {hole.hole_number}</h2>
-            <div style={styles.holeMeta}>
-              HDCP {hole.handicap}{hole.yardage ? ` · ${hole.yardage} yds` : ''}
-            </div>
-          </div>
-          <div style={styles.parBadge}>
-            <div style={styles.parBadgeNumber}>{hole.par}</div>
-            <div style={styles.parBadgeLabel}>PAR</div>
-          </div>
-        </div>
-
+      <ScoringScreen
+        player={activeTeamName || (forPlayer ? forPlayer.full_name : player.full_name)}
+        course={courseName}
+        hole={hole}
+        holeCount={holes.length}
+        note={isBeingMarkedByOther && 'Logging your own stats. A groupmate is keeping your official score.'}
+        onExit={saveAndExit}
+        exitExtra={!isBeingMarkedByOther && <button onClick={endRoundEarly}>End round</button>}
+        onBack={holeIndex > 0 ? goToPreviousHole : null}
+        error={error}
+        onNext={submitHole}
+        nextDisabled={!canSubmit}
+        nextLabel={holeIndex + 1 < holes.length ? 'Next hole' : isBeingMarkedByOther ? 'Save stats' : 'Finish round'}
+      >
         {!isBeingMarkedByOther && (
-          <>
-            <label style={styles.label}>Strokes</label>
-            <ButtonGroup
+          <Question label="Strokes">
+            <StrokePicker
               options={strokeOptions(hole.par)}
+              par={hole.par}
               value={form.strokes}
               onChange={(v) => setForm({ ...form, strokes: v })}
-              tierFn={(v) => scoreTier(v, hole.par)}
             />
-          </>
+          </Question>
         )}
 
         {!isMarkingSomeoneElse && !scoreOnly && (
           <>
-            <label style={styles.label}>Putts</label>
-            <ButtonGroup
-              options={[
-                { value: 0, label: '0' },
-                { value: 1, label: '1' },
-                { value: 2, label: '2' },
-                { value: 3, label: '3' },
-                { value: 4, label: '4' },
-                { value: 5, label: '4+' },
-              ]}
-              value={form.putts}
-              onChange={(v) => setForm({ ...form, putts: v })}
-            />
-
+            <Question label="Putts">
+              <TilePicker options={PUTT_OPTIONS} value={form.putts} onChange={(v) => setForm({ ...form, putts: v })} />
+            </Question>
             {hole.par !== 3 && (
-              <ToggleRow
-                label="Fairway hit"
-                value={form.fairway_hit}
-                onChange={(v) => setForm({ ...form, fairway_hit: v })}
-              />
+              <Question label="Fairway hit" inline>
+                <TilePicker options={YES_NO} value={form.fairway_hit} onChange={(v) => setForm({ ...form, fairway_hit: v })} />
+              </Question>
             )}
-
-            <ToggleRow label="Green in regulation" value={form.gir} onChange={(v) => setForm({ ...form, gir: v })} />
+            <Question label="Green in regulation" inline>
+              <TilePicker options={YES_NO} value={form.gir} onChange={(v) => setForm({ ...form, gir: v })} />
+            </Question>
           </>
         )}
-
-        {error && <p style={styles.error}>{error}</p>}
-
-        <button style={styles.button} onClick={submitHole} disabled={!canSubmit}>
-          {holeIndex + 1 < holes.length ? 'Next Hole' : isBeingMarkedByOther ? 'Save Stats' : 'Finish Round'}
-        </button>
-      </div>
+      </ScoringScreen>
     )
   }
 
@@ -738,56 +682,6 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
   )
 }
 
-const TIER_ICONS = {
-  ace: '★ ',
-  albatross: '◆ ',
-}
-
-const GLOW_TIERS = new Set(['ace', 'albatross']) // extra size + glow to stand out further
-
-function ButtonGroup({ options, value, onChange, tierFn }) {
-  return (
-    <div style={styles.buttonGroup}>
-      {options.map((opt) => {
-        const optValue = typeof opt === 'object' ? opt.value : opt
-        const optLabel = typeof opt === 'object' ? opt.label : opt
-        const tier = tierFn ? tierFn(optValue) : null
-        const isSelected = value === optValue
-        const tierColor = tier ? TIER_COLORS[tier] : null
-
-        // Unselected tiered button: solid color, white text.
-        // Selected tiered button: flips to white background, colored text —
-        // makes the chosen value obvious at a glance.
-        const tierColorStyle = tier
-          ? {
-              background: isSelected ? 'white' : tierColor,
-              color: isSelected ? tierColor : 'white',
-              borderColor: tierColor,
-              borderWidth: '2px',
-            }
-          : {}
-
-        return (
-          <button
-            key={optValue}
-            type="button"
-            style={{
-              ...styles.groupBtn,
-              ...(tier ? styles.groupBtnEmph : {}),
-              ...(tier && GLOW_TIERS.has(tier) ? styles.groupBtnGlow : {}),
-              ...tierColorStyle,
-              ...(isSelected && !tier ? styles.groupBtnActive : {}),
-            }}
-            onClick={() => onChange(optValue)}
-          >
-            {TIER_ICONS[tier] || ''}{optLabel}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 function ToggleRow({ label, value, onChange }) {
   return (
     <div style={styles.toggleRow}>
@@ -811,69 +705,13 @@ function ToggleRow({ label, value, onChange }) {
 }
 
 const styles = {
-  playerCourseHeader: { marginBottom: '0.75rem' },
-  playerNameHeader: shared.rowTitle,
-  courseNameHeader: shared.rowSub,
-  holeHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.5rem',
-  },
-  holeNumber: { margin: 0 },
-  holeMeta: { color: '#5a6672', fontSize: '0.9rem', marginTop: '0.15rem' },
-  parBadge: {
-    background: colors.primary,
-    color: 'white',
-    borderRadius: '0.6rem',
-    padding: '0.5rem 1.1rem',
-    textAlign: 'center',
-    minWidth: '3.5rem',
-  },
-  parBadgeNumber: { fontSize: '1.8rem', fontWeight: 'bold', lineHeight: 1 },
-  parBadgeLabel: { fontSize: '0.65rem', letterSpacing: '0.08em', marginTop: '0.1rem' },
   page: shared.page,
   label: shared.label,
   input: shared.input,
   button: shared.primary,
-  buttonGroup: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-    marginTop: '0.5rem',
-  },
-  groupBtn: { ...shared.small, minWidth: '2.9rem', padding: 0, minHeight: 50, fontSize: '1.15rem' },
-  groupBtnEmph: {
-    minWidth: '4rem',
-    padding: '1rem',
-    fontSize: '1.4rem',
-    fontWeight: 'bold',
-  },
-  groupBtnActive: {
-    background: colors.primary,
-    color: 'white',
-    borderColor: colors.primary,
-  },
-  // Extra size + glow for ace/albatross on top of the standard tier coloring
-  // computed inline in ButtonGroup.
-  groupBtnGlow: {
-    minWidth: '4.5rem',
-    padding: '1.1rem',
-    fontSize: '1.6rem',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-  },
   toggleRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' },
   toggleBtn: { ...shared.small, minWidth: '4rem', minHeight: 46, marginLeft: '0.5rem' },
   toggleActive: { background: colors.primary, color: 'white', borderColor: colors.primary },
-  topRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-    justifyContent: 'space-between',
-    marginBottom: '1rem',
-  },
-  smallBtn: shared.small,
-  smallBtnDanger: shared.smallDanger,
   subtitleText: shared.lead,
   roundTypeBtn: shared.link,
   roundTypeBtnPicked: { boxShadow: '0 0 0 3px #d4af37' },
