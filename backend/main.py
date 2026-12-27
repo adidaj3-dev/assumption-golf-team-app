@@ -231,8 +231,7 @@ class QualifyingFlagIn(BaseModel):
 
 @app.post("/courses")
 def create_course(course: CourseIn, player=Depends(get_current_player)):
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can create courses")
+    _require_coach(player)
     if len(course.holes) not in (9, 18):
         raise HTTPException(400, "Course must have 9 or 18 holes")
 
@@ -3531,8 +3530,8 @@ _public_leaderboard_cache: dict = {}  # event id -> (expires_at, payload)
 
 
 def _require_event_manager(player: dict):
-    if player["role"] not in ("coach", "captain"):
-        raise HTTPException(403, "Only coaches and captains can manage the family link")
+    if player["role"] != "coach":
+        raise HTTPException(403, "Only the coach can manage the family link")
 
 
 def _event_public_slug(event_id: UUID) -> Optional[str]:
@@ -3742,14 +3741,15 @@ def get_wolf_decisions(event_id: UUID, player=Depends(get_current_player)):
 
 
 # ---------------------------------------------------------------------------
-# Seasons, the real tournament schedule, and practices
+# Seasons, the real tournament schedule, and the team calendar
 #
-# Everyone signed in can read the calendar; only the coach changes it. Team
-# events (above) have no season of their own: they appear in whichever season
-# covers their date.
+# Everyone signed in can read the calendar. The coach changes all of it;
+# captains can add and edit calendar events (practices, travel, off days...),
+# but not seasons or tournaments. Team events (above) have no season of their
+# own: they appear in whichever season covers their date.
 # ---------------------------------------------------------------------------
 
-MAX_PRACTICES_PER_REPEAT = 150
+MAX_EVENTS_PER_REPEAT = 150
 
 
 class SeasonIn(BaseModel):
@@ -3784,26 +3784,30 @@ class TournamentResultIn(BaseModel):
     results_url: Optional[str] = Field(default=None, pattern=r"^https?://")
 
 
-class PracticeFields(BaseModel):
+class CalendarEventFields(BaseModel):
+    kind: Literal["practice", "practice_round", "weights", "travel", "off_day", "meeting", "other"] = "practice"
     team: Literal["men", "women", "all"] = "all"
-    title: str = Field(default="Practice", min_length=1)
+    title: str = Field(min_length=1)
     start_time: Optional[time_of_day] = None
     end_time: Optional[time_of_day] = None
     location: Optional[str] = None
     notes: Optional[str] = None
+    start_date: date
+    end_date: Optional[date] = None  # left out = one day
 
 
-class PracticeCreateIn(PracticeFields):
+class CalendarEventCreateIn(CalendarEventFields):
     season_id: UUID
-    practice_date: date
-    # Weekly repeat: every one of these weekdays (0 = Monday) from
-    # practice_date through repeat_until. Empty = just the one practice.
+    # Weekly repeat: every one of these weekdays (0 = Monday) from start_date
+    # through repeat_until. Empty = just the one event.
     weekdays: list[Annotated[int, Field(ge=0, le=6)]] = []
     repeat_until: Optional[date] = None
 
 
-class PracticeUpdateIn(PracticeFields):
-    practice_date: date
+class CalendarEventUpdateIn(CalendarEventFields):
+    # Also give the later ones in the same weekly set these details. Their
+    # dates stay as they are.
+    following: bool = False
 
 
 def _get_season(season_id) -> dict:
@@ -3871,17 +3875,13 @@ def update_season(season_id: UUID, body: SeasonIn, player=Depends(get_current_pl
     payload = _season_payload(body, season_id)
 
     start, end = payload["start_date"], payload["end_date"]
-    for table, first, last in (
-        ("schedule_tournaments", "start_date", "end_date"),
-        ("practices", "practice_date", "practice_date"),
-    ):
+    for table, what in (("schedule_tournaments", "A tournament"), ("calendar_events", "An event")):
         outside = (
             supabase.table(table).select("id").eq("season_id", str(season_id))
-            .or_(f"{first}.lt.{start},{last}.gt.{end}").limit(1).execute().data
+            .or_(f"start_date.lt.{start},end_date.gt.{end}").limit(1).execute().data
         )
         if outside:
-            what = "tournament" if table == "schedule_tournaments" else "practice"
-            raise HTTPException(400, f"A {what} already on the calendar falls outside those dates. Move or delete it first.")
+            raise HTTPException(400, f"{what} already on the calendar falls outside those dates. Move or delete it first.")
     return supabase.table("seasons").update(payload).eq("id", str(season_id)).execute().data[0]
 
 
@@ -3895,9 +3895,9 @@ def season_calendar(season_id: UUID, player=Depends(get_current_player)):
             supabase.table("schedule_tournaments").select("*")
             .eq("season_id", str(season_id)).order("start_date").order("team").execute().data
         ),
-        "practices": (
-            supabase.table("practices").select("*")
-            .eq("season_id", str(season_id)).order("practice_date").order("start_time").execute().data
+        "events": (
+            supabase.table("calendar_events").select("*")
+            .eq("season_id", str(season_id)).order("start_date").order("start_time").execute().data
         ),
         "team_events": (
             supabase.table("events").select("*, courses(name)")
@@ -4015,69 +4015,89 @@ def delete_schedule_tournament(tournament_id: UUID, player=Depends(get_current_p
     return {"deleted": True}
 
 
-def _check_practice_times(body: PracticeFields):
-    if body.start_time and body.end_time and body.end_time <= body.start_time:
-        raise HTTPException(400, "Practice has to end after it starts")
+def _require_calendar_editor(player: dict):
+    if player["role"] not in ("coach", "captain"):
+        raise HTTPException(403, "Only the coach and captains can change the calendar")
 
 
-@app.post("/practices")
-def create_practices(body: PracticeCreateIn, player=Depends(get_current_player)):
-    """Adds one practice, or a weekly set when weekdays are given."""
-    _require_coach(player)
-    _check_practice_times(body)
+def _check_event_times(body: CalendarEventFields, end: date):
+    if end < body.start_date:
+        raise HTTPException(400, "The event can't end before it starts")
+    if end == body.start_date and body.start_time and body.end_time and body.end_time <= body.start_time:
+        raise HTTPException(400, "The end time has to be after the start time")
 
-    days = [body.practice_date]
+
+@app.post("/calendar-events")
+def create_calendar_events(body: CalendarEventCreateIn, player=Depends(get_current_player)):
+    """Adds one event, or a weekly set of one-day events when weekdays are given."""
+    _require_calendar_editor(player)
+    season = _get_season(body.season_id)
+
     if body.weekdays:
-        if not body.repeat_until or body.repeat_until < body.practice_date:
+        _check_event_times(body, body.start_date)
+        if not body.repeat_until or body.repeat_until < body.start_date:
             raise HTTPException(400, "Pick an end date for the repeat, on or after the first date")
-        _check_in_season(_get_season(body.season_id), body.practice_date, body.repeat_until)
-        span = (body.repeat_until - body.practice_date).days
-        days = [body.practice_date + timedelta(days=n) for n in range(span + 1)]
-        days = [d for d in days if d.weekday() in body.weekdays]
-        if not days:
+        _check_in_season(season, body.start_date, body.repeat_until)
+        span = (body.repeat_until - body.start_date).days
+        days = [body.start_date + timedelta(days=n) for n in range(span + 1)]
+        dates = [(d, d) for d in days if d.weekday() in body.weekdays]
+        if not dates:
             raise HTTPException(400, "None of those weekdays fall between the two dates")
-        if len(days) > MAX_PRACTICES_PER_REPEAT:
-            raise HTTPException(400, f"That's {len(days)} practices. Add {MAX_PRACTICES_PER_REPEAT} or fewer at a time.")
+        if len(dates) > MAX_EVENTS_PER_REPEAT:
+            raise HTTPException(400, f"That's {len(dates)} events. Add {MAX_EVENTS_PER_REPEAT} or fewer at a time.")
     else:
-        _check_in_season(_get_season(body.season_id), body.practice_date)
+        end = body.end_date or body.start_date
+        _check_event_times(body, end)
+        _check_in_season(season, body.start_date, end)
+        dates = [(body.start_date, end)]
 
     shared = {
-        **body.model_dump(mode="json", exclude={"practice_date", "weekdays", "repeat_until"}),
-        "series_id": str(uuid4()) if len(days) > 1 else None,
+        **body.model_dump(mode="json", exclude={"start_date", "end_date", "weekdays", "repeat_until"}),
+        "series_id": str(uuid4()) if len(dates) > 1 else None,
         "created_by": player["id"],
     }
-    rows = [{**shared, "practice_date": d.isoformat()} for d in days]
-    return supabase.table("practices").insert(rows).execute().data
+    rows = [{**shared, "start_date": first.isoformat(), "end_date": last.isoformat()} for first, last in dates]
+    return supabase.table("calendar_events").insert(rows).execute().data
 
 
-def _get_practice(practice_id: UUID) -> dict:
-    rows = supabase.table("practices").select("*").eq("id", str(practice_id)).limit(1).execute().data
+def _get_calendar_event(event_id: UUID) -> dict:
+    rows = supabase.table("calendar_events").select("*").eq("id", str(event_id)).limit(1).execute().data
     if not rows:
-        raise HTTPException(404, "Practice not found")
+        raise HTTPException(404, "That event is no longer on the calendar")
     return rows[0]
 
 
-@app.put("/practices/{practice_id}")
-def update_practice(practice_id: UUID, body: PracticeUpdateIn, player=Depends(get_current_player)):
-    """Changes this one practice only, even if it was added as a weekly set."""
-    _require_coach(player)
-    _check_practice_times(body)
-    practice = _get_practice(practice_id)
-    _check_in_season(_get_season(practice["season_id"]), body.practice_date)
-    return supabase.table("practices").update(body.model_dump(mode="json")).eq("id", str(practice_id)).execute().data[0]
+@app.put("/calendar-events/{event_id}")
+def update_calendar_event(event_id: UUID, body: CalendarEventUpdateIn, player=Depends(get_current_player)):
+    _require_calendar_editor(player)
+    event = _get_calendar_event(event_id)
+    end = body.end_date or body.start_date
+    _check_event_times(body, end)
+    _check_in_season(_get_season(event["season_id"]), body.start_date, end)
+
+    details = body.model_dump(mode="json", exclude={"start_date", "end_date", "following"})
+    if body.following and event["series_id"]:
+        (
+            supabase.table("calendar_events").update(details)
+            .eq("series_id", event["series_id"]).gt("start_date", event["start_date"]).execute()
+        )
+    dates = {"start_date": body.start_date.isoformat(), "end_date": end.isoformat()}
+    return supabase.table("calendar_events").update({**details, **dates}).eq("id", str(event_id)).execute().data[0]
 
 
-@app.delete("/practices/{practice_id}")
-def delete_practice(practice_id: UUID, following: bool = False, player=Depends(get_current_player)):
-    """Removes one practice, or with following=true, it and every later one
-    from the same weekly set."""
-    _require_coach(player)
-    practice = _get_practice(practice_id)
-    query = supabase.table("practices").delete()
-    if following and practice["series_id"]:
-        query = query.eq("series_id", practice["series_id"]).gte("practice_date", practice["practice_date"])
+@app.delete("/calendar-events/{event_id}")
+def delete_calendar_event(event_id: UUID, following: bool = False, player=Depends(get_current_player)):
+    """Removes one event, or with following=true, it and every later one from
+    the same weekly set. Captains can only remove what they added."""
+    _require_calendar_editor(player)
+    event = _get_calendar_event(event_id)
+    if player["role"] != "coach" and event["created_by"] != player["id"]:
+        raise HTTPException(403, "Captains can only delete events they added. Ask the coach to delete this one.")
+    query = supabase.table("calendar_events").delete()
+    if following and event["series_id"]:
+        query = query.eq("series_id", event["series_id"]).gte("start_date", event["start_date"])
     else:
-        query = query.eq("id", str(practice_id))
+        query = query.eq("id", str(event_id))
     return {"deleted": len(query.execute().data)}
 
 

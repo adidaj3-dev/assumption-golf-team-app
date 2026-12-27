@@ -76,8 +76,8 @@ export const ui = {
 
   field: { display: 'block', marginTop: '0.9rem' },
   fieldLabel: { display: 'block', marginBottom: '0.3rem', fontWeight: 650 },
-  input: { ...shared.input, marginTop: 0 },
-  pair: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' },
+  input: { ...shared.input, marginTop: 0, minWidth: 0 },
+  pair: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' },
   actions: { display: 'flex', gap: '0.6rem', marginTop: '1.25rem' },
   primaryBtn: { ...shared.primary, flex: 1, width: 'auto', margin: 0 },
   secondaryBtn: { ...shared.secondary, flex: 1, width: 'auto', marginTop: 0 },

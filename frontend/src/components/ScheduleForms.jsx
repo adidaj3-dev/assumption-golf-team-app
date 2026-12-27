@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { colors } from '../theme.js'
-import { formatDay, send, toDate, todayIso } from '../scheduleApi.js'
+import { EVENT_KINDS, formatDay, send, toDate, todayIso } from '../scheduleApi.js'
 import { Choice, Field, FormActions, ui } from './scheduleUi.jsx'
 
-// Coach-only forms for the season calendar.
+// Forms for the season calendar. Captains only ever get the event form.
 
 function useSave(onSaved) {
   const [saving, setSaving] = useState(false)
@@ -141,63 +141,98 @@ export function ResultForm({ tournament, onSaved, onCancel }) {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const weekdayOf = (iso) => (toDate(iso).getDay() + 6) % 7
 
-export function PracticeForm({ season, practice, team, day, onSaved, onCancel }) {
-  const [form, setForm] = useState(() => practice || {
-    team: team || 'all', title: 'Practice', practice_date: defaultDay(season, day),
-    start_time: '', end_time: '', location: '', notes: '',
+export function EventForm({ season, event, player, team, day, onSaved, onCancel }) {
+  const [form, setForm] = useState(() => event || {
+    kind: 'practice', team: team || 'all', title: EVENT_KINDS.practice.label, start_date: defaultDay(season, day),
+    end_date: '', start_time: '', end_time: '', location: '', notes: '',
   })
   const [weekdays, setWeekdays] = useState([])
   const [repeatUntil, setRepeatUntil] = useState(season.end_date)
+  const [following, setFollowing] = useState(false)
   const { saving, error, save } = useSave(onSaved)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const repeats = weekdays.length > 0
+  const canDelete = event && (player.role === 'coach' || event.created_by === player.id)
 
-  function toggle(n) {
+  // The name follows the type until someone types their own.
+  function pickKind(kind) {
+    const untouched = !form.title.trim() || form.title === EVENT_KINDS[form.kind].label
+    setForm({ ...form, kind, title: untouched && kind !== 'other' ? EVENT_KINDS[kind].label : untouched ? '' : form.title })
+  }
+
+  // Moving a one-day event keeps it one day; a longer one never ends early.
+  function pickStart(e) {
+    const start = e.target.value
+    const oneDay = !form.end_date || form.end_date === form.start_date
+    setForm({ ...form, start_date: start, end_date: oneDay ? '' : form.end_date < start ? start : form.end_date })
+  }
+
+  function toggleDay(n) {
     setWeekdays((prev) => (prev.includes(n) ? prev.filter((d) => d !== n) : [...prev, n]))
   }
 
   function submit(e) {
     e.preventDefault()
     const body = {
+      kind: form.kind,
       team: form.team,
       title: form.title.trim(),
-      practice_date: form.practice_date,
+      start_date: form.start_date,
+      end_date: repeats ? null : form.end_date || null,
       start_time: form.start_time || null,
       end_time: form.end_time || null,
       location: textOrNull(form.location),
       notes: textOrNull(form.notes),
     }
-    save(() => (practice
-      ? send('PUT', `/practices/${practice.id}`, body)
-      : send('POST', '/practices', { ...body, season_id: season.id, weekdays, repeat_until: repeats ? repeatUntil : null })))
+    save(() => (event
+      ? send('PUT', `/calendar-events/${event.id}`, { ...body, following })
+      : send('POST', '/calendar-events', { ...body, season_id: season.id, weekdays, repeat_until: repeats ? repeatUntil : null })))
   }
 
-  async function remove(following) {
-    const question = following ? 'Delete this practice and every later one in the weekly set?' : 'Delete this practice?'
-    if (!window.confirm(question)) return
-    save(() => send('DELETE', `/practices/${practice.id}?following=${following}`))
+  function remove(all) {
+    const question = all ? `Delete this ${event.title} and every later one in the weekly set?` : `Delete ${event.title}?`
+    if (window.confirm(question)) save(() => send('DELETE', `/calendar-events/${event.id}?following=${all}`))
   }
 
-  const skipsFirstDay = repeats && form.practice_date && !weekdays.includes(weekdayOf(form.practice_date))
+  const skipsFirstDay = repeats && form.start_date && !weekdays.includes(weekdayOf(form.start_date))
 
   return (
     <form style={ui.page} onSubmit={submit}>
-      <h2>{practice ? 'Edit practice' : `Add ${season.name} practice`}</h2>
-      <Choice
-        label="Team"
-        options={[{ value: 'all', label: 'Both teams' }, ...TEAMS]}
-        value={form.team}
-        onChange={(v) => setForm({ ...form, team: v })}
-      />
+      <h2>{event ? 'Edit event' : 'Add an event'}</h2>
+      <div style={styles.kinds} role="group" aria-label="Type">
+        {Object.entries(EVENT_KINDS).map(([kind, k]) => (
+          <button
+            key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => pickKind(kind)}
+            style={{ ...styles.kind, ...(form.kind === kind ? { background: k.fill, color: k.ink, border: `1px solid ${k.ink}` } : {}) }}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
       <Field label="Name"><input style={ui.input} value={form.title} onChange={set('title')} required /></Field>
-      <Field label={repeats ? 'Starting' : 'Date'}>
-        <input type="date" style={ui.input} value={form.practice_date} min={season.start_date} max={season.end_date} onChange={set('practice_date')} required />
-      </Field>
+      <div style={ui.field}>
+        <Choice
+          label="Team"
+          options={[{ value: 'all', label: 'Both teams' }, ...TEAMS]}
+          value={form.team}
+          onChange={(v) => setForm({ ...form, team: v })}
+        />
+      </div>
+      <div style={repeats ? undefined : ui.pair}>
+        <Field label={repeats ? 'Starting' : 'First day'}>
+          <input type="date" style={ui.input} value={form.start_date} min={season.start_date} max={season.end_date} onChange={pickStart} required />
+        </Field>
+        {!repeats && (
+          <Field label="Last day">
+            <input type="date" style={ui.input} value={form.end_date || ''} min={form.start_date} max={season.end_date} onChange={set('end_date')} />
+          </Field>
+        )}
+      </div>
       <div style={ui.pair}>
         <Field label="Start time"><input type="time" style={ui.input} value={form.start_time || ''} onChange={set('start_time')} /></Field>
         <Field label="End time"><input type="time" style={ui.input} value={form.end_time || ''} onChange={set('end_time')} /></Field>
       </div>
-      {!practice && (
+      {!event && (
         <>
           <div style={ui.field}>
             <span style={ui.fieldLabel}>Repeat every week on</span>
@@ -208,7 +243,7 @@ export function PracticeForm({ season, practice, team, day, onSaved, onCancel })
                   type="button"
                   aria-pressed={weekdays.includes(n)}
                   style={{ ...styles.weekday, ...(weekdays.includes(n) ? styles.weekdayOn : {}) }}
-                  onClick={() => toggle(n)}
+                  onClick={() => toggleDay(n)}
                 >
                   {label}
                 </button>
@@ -217,24 +252,30 @@ export function PracticeForm({ season, practice, team, day, onSaved, onCancel })
           </div>
           {repeats && (
             <Field label="Until">
-              <input type="date" style={ui.input} value={repeatUntil} min={form.practice_date} max={season.end_date} onChange={(e) => setRepeatUntil(e.target.value)} required />
+              <input type="date" style={ui.input} value={repeatUntil} min={form.start_date} max={season.end_date} onChange={(e) => setRepeatUntil(e.target.value)} required />
             </Field>
           )}
           {skipsFirstDay && (
             <p style={ui.muted}>
-              {formatDay(form.practice_date)} isn't one of the days you picked, so the first practice will be later that week or the next.
+              {formatDay(form.start_date)} isn't one of the days you picked, so the first one will be on the next day that is.
             </p>
           )}
         </>
       )}
       <Field label="Location"><input style={ui.input} value={form.location || ''} onChange={set('location')} /></Field>
       <Field label="Notes for the team"><textarea rows={3} style={ui.input} value={form.notes || ''} onChange={set('notes')} /></Field>
+      {event?.series_id && (
+        <label style={styles.check}>
+          <input type="checkbox" style={styles.box} checked={following} onChange={(e) => setFollowing(e.target.checked)} />
+          Also change the later ones in this weekly set
+        </label>
+      )}
       {error && <p style={ui.error} role="alert">{error}</p>}
-      <FormActions saving={saving} saveLabel={practice ? 'Save changes' : repeats ? 'Add practices' : 'Add practice'} onCancel={onCancel} />
-      {practice && (
+      <FormActions saving={saving} saveLabel={event ? 'Save changes' : repeats ? 'Add events' : 'Add event'} onCancel={onCancel} />
+      {canDelete && (
         <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0 1.25rem' }}>
-          <button type="button" style={ui.dangerBtn} disabled={saving} onClick={() => remove(false)}>Delete this practice</button>
-          {practice.series_id && (
+          <button type="button" style={ui.dangerBtn} disabled={saving} onClick={() => remove(false)}>Delete this event</button>
+          {event.series_id && (
             <button type="button" style={ui.dangerBtn} disabled={saving} onClick={() => remove(true)}>Delete this and later ones</button>
           )}
         </div>
@@ -277,6 +318,10 @@ export function SeasonForm({ season, onSaved, onCancel }) {
 }
 
 const styles = {
+  kinds: { display: 'flex', flexWrap: 'wrap', gap: '0.4rem' },
+  kind: { minHeight: 44, padding: '0 0.85rem', border: `1px solid ${colors.gray}`, borderRadius: '0.7rem', background: colors.white, color: colors.primaryDark, fontSize: '0.92rem', fontWeight: 600 },
+  check: { display: 'flex', alignItems: 'center', gap: '0.6rem', minHeight: 44, marginTop: '0.9rem' },
+  box: { width: 20, height: 20 },
   weekdays: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.3rem' },
   weekday: {
     minHeight: 44,

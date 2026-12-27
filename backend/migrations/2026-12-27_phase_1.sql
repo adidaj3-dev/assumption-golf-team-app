@@ -112,10 +112,10 @@ revoke all on public.drills, public.drill_results, public.drill_assignments from
 alter table events add column if not exists public_slug text unique;
 
 -- ===========================================================================
--- 4. Seasons, tournament schedule and practices
+-- 4. Seasons, tournament schedule and calendar
 -- ===========================================================================
 
--- Seasons and the real schedule. Every tournament and practice belongs to one
+-- Seasons and the real schedule. Every tournament and calendar event belongs to one
 -- season. Fun team events (the events table) are matched to a season by date.
 create table if not exists seasons (
     id uuid primary key default gen_random_uuid(),
@@ -159,28 +159,50 @@ create table if not exists schedule_tournaments (
 );
 create index if not exists schedule_tournaments_season_idx on schedule_tournaments (season_id, start_date);
 
-create table if not exists practices (
+-- An earlier version of this file made a practices-only table. If it is there,
+-- keep its rows and turn it into the calendar table.
+do $$ begin
+    if to_regclass('public.practices') is not null and to_regclass('public.calendar_events') is null then
+        alter table practices rename to calendar_events;
+        alter table calendar_events rename column practice_date to start_date;
+        alter table calendar_events alter column title drop default;
+        alter table calendar_events add column end_date date;
+        update calendar_events set end_date = start_date;
+        alter table calendar_events alter column end_date set not null;
+        alter table calendar_events add check (end_date >= start_date);
+        alter table calendar_events add column kind text not null default 'practice'
+            check (kind in ('practice', 'practice_round', 'weights', 'travel', 'off_day', 'meeting', 'other'));
+        alter index practices_season_idx rename to calendar_events_season_idx;
+    end if;
+end $$;
+
+-- Everything on the calendar besides tournaments and team events.
+create table if not exists calendar_events (
     id uuid primary key default gen_random_uuid(),
     season_id uuid not null references seasons(id),
+    kind text not null default 'practice'
+        check (kind in ('practice', 'practice_round', 'weights', 'travel', 'off_day', 'meeting', 'other')),
     team text not null default 'all' check (team in ('men', 'women', 'all')),
-    title text not null default 'Practice',
-    practice_date date not null,
+    title text not null,
+    start_date date not null,
+    end_date date not null,
     start_time time,
     end_time time,
     location text,
     notes text,
-    series_id uuid,                          -- shared by practices created together as a weekly repeat
+    series_id uuid,                          -- shared by events created together as a weekly repeat
     created_by uuid references players(id) on delete set null,
-    created_at timestamptz default now()
+    created_at timestamptz default now(),
+    check (end_date >= start_date)
 );
-create index if not exists practices_season_idx on practices (season_id, practice_date);
+create index if not exists calendar_events_season_idx on calendar_events (season_id, start_date);
 
 -- No policies on purpose: the app reads and writes these through the backend.
 alter table seasons enable row level security;
 alter table schedule_tournaments enable row level security;
-alter table practices enable row level security;
-revoke all on seasons, schedule_tournaments, practices from anon, authenticated;
-grant all on seasons, schedule_tournaments, practices to service_role;
+alter table calendar_events enable row level security;
+revoke all on seasons, schedule_tournaments, calendar_events from anon, authenticated;
+grant all on seasons, schedule_tournaments, calendar_events to service_role;
 
 -- The posted result of a finished team event, e.g. "Team 2 wins at -6".
 alter table events add column if not exists result_summary text;
@@ -371,7 +393,7 @@ select item, ready from (
            and not has_table_privilege('authenticated', c.oid, 'insert, update, delete') as ready
     from unnest(array[
         'courses', 'holes', 'tournaments', 'rounds', 'hole_scores', 'combine_sessions', 'rounds_admin_view',
-        'drills', 'drill_results', 'drill_assignments', 'seasons', 'schedule_tournaments', 'practices',
+        'drills', 'drill_results', 'drill_assignments', 'seasons', 'schedule_tournaments', 'calendar_events',
         'player_profiles', 'player_videos', 'player_notes', 'player_inbox_reads', 'athletics_link'
     ]) t(name)
     join pg_class c on c.oid = to_regclass('public.' || t.name)

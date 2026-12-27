@@ -43,9 +43,11 @@ scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
 "Greyhound Cup." Teams can be auto-generated. The coach sets each one up for a day; it then
 shows on every player's calendar, where they open it to enter scores.
 
-**Seasons:** Fall and Spring each have their own dates and one calendar for the men's and women's
-practices, tournaments and team events. The coach adds practices one at a time or as a weekly
-repeat, and posts tournament results that everyone sees for the whole year.
+**Seasons:** Fall and Spring each have their own dates and one month calendar for the men's and
+women's tournaments, team events, practices, practice rounds, weight training, travel, off days and
+meetings. Players see it read-only under Schedule. The coach sets it up under Edit Calendar, one
+event at a time or as a weekly repeat; captains can add and edit events there, but not tournaments
+or season dates. The coach posts tournament results, which everyone sees for the whole year.
 
 **For families:** one public, no-login live leaderboard link per team event. Open the event in
 the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off there any time.

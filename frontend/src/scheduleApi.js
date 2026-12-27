@@ -79,6 +79,23 @@ export const hasResult = (t) =>
 
 export const TEAM_LABELS = { men: 'Men', women: 'Women', all: 'Both teams' }
 
+// Everything that can be on the calendar, with its colors. Tournaments and
+// team events have their own forms; the rest are plain calendar events.
+export const EVENT_KINDS = {
+  practice: { label: 'Practice', fill: '#cfe2f3', ink: '#00325c' },
+  practice_round: { label: 'Practice Round', fill: '#c9e8cf', ink: '#174a23' },
+  weights: { label: 'Weight Training', fill: '#ffdcc2', ink: '#6b3200' },
+  travel: { label: 'Travel', fill: '#e2d7f5', ink: '#41286b' },
+  off_day: { label: 'Off Day', fill: '#66727d', ink: '#ffffff' },
+  meeting: { label: 'Team Meeting', fill: '#c9ecec', ink: '#0b4a4a' },
+  other: { label: 'Other', fill: '#dfe4e9', ink: '#26323c' },
+}
+export const KINDS = {
+  tournament: { label: 'Tournament', fill: '#004b87', ink: '#ffffff' },
+  team_event: { label: 'Team Event', fill: '#e3bd45', ink: '#2b2100' },
+  ...EVENT_KINDS,
+}
+
 export const FORMAT_LABELS = {
   stroke_individual: 'Stroke Play — Individual',
   stroke_team: 'Stroke Play — Team',

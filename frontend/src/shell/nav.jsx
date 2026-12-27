@@ -49,6 +49,7 @@ export const SECTIONS = [
       <SeasonCalendar
         player={p.player} seasonId={p.season.id}
         onOpenEvent={(ev) => p.go('results', { event: ev.id })}
+        onEdit={['coach', 'captain'].includes(p.player.role) ? (month) => p.go('edit-calendar', { month }) : null}
       />
     ),
   },
@@ -86,6 +87,15 @@ export const SECTIONS = [
   },
 
   {
+    key: 'edit-calendar', label: 'Edit Calendar', icon: 'calendar', group: 'Coach tools', roles: ['coach', 'captain'],
+    render: (p) => (
+      <SeasonCalendar
+        editing player={p.player} seasonId={p.season.id} initialMonth={p.params.month}
+        onOpenEvent={(ev) => p.go('results', { event: ev.id })}
+      />
+    ),
+  },
+  {
     key: 'team', label: 'Team & Live Rounds', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,
     render: () => <CoachDashboard />,
   },
@@ -98,7 +108,7 @@ export const SECTIONS = [
     render: (p) => <ScoreEntry {...p} start="for-player" onExit={() => p.go('home')} />,
   },
   {
-    key: 'add-course', label: 'Add a Course', icon: 'plus', group: 'Coach tools', roles: ['coach', 'captain'],
+    key: 'add-course', label: 'Add a Course', icon: 'plus', group: 'Coach tools', roles: ['coach'],
     render: (p) => <CourseSetup onCreated={() => p.go('individual')} />,
   },
 

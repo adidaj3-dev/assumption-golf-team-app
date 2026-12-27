@@ -482,7 +482,7 @@ alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;
 
--- Seasons and the real schedule. Every tournament and practice belongs to one
+-- Seasons and the real schedule. Every tournament and calendar event belongs to one
 -- season. Fun team events (the events table) are matched to a season by date.
 create table if not exists seasons (
     id uuid primary key default gen_random_uuid(),
@@ -526,28 +526,33 @@ create table if not exists schedule_tournaments (
 );
 create index if not exists schedule_tournaments_season_idx on schedule_tournaments (season_id, start_date);
 
-create table if not exists practices (
+-- Everything on the calendar besides tournaments and team events.
+create table if not exists calendar_events (
     id uuid primary key default gen_random_uuid(),
     season_id uuid not null references seasons(id),
+    kind text not null default 'practice'
+        check (kind in ('practice', 'practice_round', 'weights', 'travel', 'off_day', 'meeting', 'other')),
     team text not null default 'all' check (team in ('men', 'women', 'all')),
-    title text not null default 'Practice',
-    practice_date date not null,
+    title text not null,
+    start_date date not null,
+    end_date date not null,
     start_time time,
     end_time time,
     location text,
     notes text,
-    series_id uuid,                          -- shared by practices created together as a weekly repeat
+    series_id uuid,                          -- shared by events created together as a weekly repeat
     created_by uuid references players(id) on delete set null,
-    created_at timestamptz default now()
+    created_at timestamptz default now(),
+    check (end_date >= start_date)
 );
-create index if not exists practices_season_idx on practices (season_id, practice_date);
+create index if not exists calendar_events_season_idx on calendar_events (season_id, start_date);
 
 -- No policies on purpose: the app reads and writes these through the backend.
 alter table seasons enable row level security;
 alter table schedule_tournaments enable row level security;
-alter table practices enable row level security;
-revoke all on seasons, schedule_tournaments, practices from anon, authenticated;
-grant all on seasons, schedule_tournaments, practices to service_role;
+alter table calendar_events enable row level security;
+revoke all on seasons, schedule_tournaments, calendar_events from anon, authenticated;
+grant all on seasons, schedule_tournaments, calendar_events to service_role;
 
 -- The posted result of a finished team event, e.g. "Team 2 wins at -6".
 alter table events add column if not exists result_summary text;
