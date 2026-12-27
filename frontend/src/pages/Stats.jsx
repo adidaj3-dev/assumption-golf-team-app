@@ -131,7 +131,7 @@ export default function Stats({ player }) {
             <StatCard label="Tournament Avg" value={formatToPar(stats.tournament_avg_to_par)} />
             <StatCard label="GIR %" value={stats.gir_pct != null ? `${stats.gir_pct}%` : '—'} />
             <StatCard label="Fairways %" value={stats.fairway_pct != null ? `${stats.fairway_pct}%` : '—'} />
-            <StatCard label="Putts / Round (avg)" value={stats.putts_per_round} />
+            <StatCard label="Putts / Round (avg)" value={stats.putts_per_round ?? '—'} />
           </div>
 
           {stats.last_round && (

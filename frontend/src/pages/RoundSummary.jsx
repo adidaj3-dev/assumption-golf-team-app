@@ -6,8 +6,8 @@ export default function RoundSummary({ summary, isTurn, onContinue }) {
       <div style={styles.grid}>
         <StatCard label="Score" value={formatToPar(summary.score_to_par)} />
         <StatCard label="Strokes" value={summary.total_strokes} />
-        <StatCard label="Putts" value={summary.putts} />
-        <StatCard label="GIR" value={`${summary.gir_count}/${summary.holes_played}`} />
+        <StatCard label="Putts" value={summary.putts ?? '—'} />
+        <StatCard label="GIR" value={summary.gir_total ? `${summary.gir_count}/${summary.gir_total}` : '—'} />
         {summary.fairway_count !== null && (
           <StatCard label="Fairways" value={`${summary.fairway_count} (${summary.fairway_pct}%)`} />
         )}

@@ -69,6 +69,38 @@ def get_current_player(authorization: Optional[str] = Header(None)) -> dict:
     return player.data
 
 
+# Supabase returns at most this many rows per request (its default "Max rows"
+# setting) and silently drops the rest. Don't lower that setting below this.
+PAGE_SIZE = 1000
+
+# Ids go in the request URL, which has a length limit. 50 full rounds is 900
+# holes, so a batch of rounds normally fits in one page.
+ID_BATCH_SIZE = 50
+
+
+def _fetch_all(build_query) -> list:
+    """Every row of a query, however many there are. `build_query` returns a
+    fresh query each call, and must end its ordering with a unique column
+    (id) — otherwise rows can repeat or go missing between pages."""
+    rows = []
+    while True:
+        page = build_query().range(len(rows), len(rows) + PAGE_SIZE - 1).execute().data
+        rows.extend(page)
+        if len(page) < PAGE_SIZE:
+            return rows
+
+
+def _fetch_all_by_ids(table: str, columns: str, id_column: str, ids: list) -> list:
+    """Every row of `table` whose `id_column` is one of `ids`."""
+    rows = []
+    for i in range(0, len(ids), ID_BATCH_SIZE):
+        batch = ids[i:i + ID_BATCH_SIZE]
+        rows.extend(_fetch_all(
+            lambda: supabase.table(table).select(columns).in_(id_column, batch).order("id")
+        ))
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
@@ -727,8 +759,9 @@ def round_summary(round_id: UUID, player=Depends(get_current_player)):
 
     total_strokes = sum(s["strokes"] for s in scores)
     total_par = sum(s["holes"]["par"] for s in scores)
-    putts_total = sum(s["putts"] for s in scores if s["putts"] is not None)
-    girs_hit = sum(1 for s in scores if s["gir"])
+    hole_putts = [s["putts"] for s in scores if s["putts"] is not None]
+    gir_scores = [s for s in scores if s["gir"] is not None]
+    girs_hit = sum(1 for s in gir_scores if s["gir"])
     fairway_scores = [s for s in scores if s["fairway_hit"] is not None]
     fairways_hit = sum(1 for s in fairway_scores if s["fairway_hit"])
 
@@ -736,9 +769,10 @@ def round_summary(round_id: UUID, player=Depends(get_current_player)):
         "holes_played": len(scores),
         "total_strokes": total_strokes,
         "score_to_par": total_strokes - total_par,
-        "putts": putts_total,
+        "putts": sum(hole_putts) if hole_putts else None,
         "gir_count": girs_hit,
-        "gir_pct": round(100 * girs_hit / len(scores), 1),
+        "gir_total": len(gir_scores),
+        "gir_pct": round(100 * girs_hit / len(gir_scores), 1) if gir_scores else None,
         "fairway_count": fairways_hit,
         "fairway_pct": round(100 * fairways_hit / len(fairway_scores), 1) if fairway_scores else None,
         "completed": round_row["completed_at"] is not None,
@@ -753,24 +787,25 @@ def player_rounds(player_id: UUID, player=Depends(get_current_player)):
     first, with a quick summary of each — used for the coach's per-player
     round history view.
 
-    Batched into 3 queries total (rounds, all hole_scores, all course holes)
+    Batched into a few queries (rounds, all hole_scores, all course holes)
     instead of 2 extra round-trips PER round — the old version was doing
     dozens of sequential Supabase calls for a player with a full season of
     rounds, which was a big part of the app feeling slow."""
     # Any signed-in teammate can view any player's stats/rounds — small-team
     # transparency, not just coach-only.
 
-    rounds = (
-        supabase.table("rounds")
-        .select(
-            "id, started_at, completed_at, round_type, course_id, event_id, event_team_id, "
-            "marked_by, is_qualifying, lineup_entry_id, summary_course_name, summary_par, "
-            "summary_strokes, courses(name)"
+    rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select(
+                "id, started_at, completed_at, round_type, course_id, event_id, event_team_id, "
+                "marked_by, is_qualifying, lineup_entry_id, summary_course_name, summary_par, "
+                "summary_strokes, courses(name)"
+            )
+            .eq("player_id", str(player_id))
+            .order("started_at", desc=True)
+            .order("id")
         )
-        .eq("player_id", str(player_id))
-        .order("started_at", desc=True)
-        .execute()
-        .data
     )
 
     if not rounds:
@@ -779,22 +814,12 @@ def player_rounds(player_id: UUID, player=Depends(get_current_player)):
     hole_based_ids = [r["id"] for r in rounds if r["summary_strokes"] is None]
     course_ids = list({r["course_id"] for r in rounds if r["course_id"]})
 
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, holes(par)")
-        .in_("round_id", hole_based_ids)
-        .execute()
-        .data
-        if hole_based_ids else []
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, holes(par)", "round_id", hole_based_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
 
-    all_holes = (
-        supabase.table("holes").select("course_id").in_("course_id", course_ids).execute().data
-        if course_ids else []
-    )
+    all_holes = _fetch_all_by_ids("holes", "course_id", "course_id", course_ids)
     hole_count_by_course = {}
     for h in all_holes:
         hole_count_by_course[h["course_id"]] = hole_count_by_course.get(h["course_id"], 0) + 1
@@ -1508,6 +1533,9 @@ def _fold_rounds_into_stats(rounds_for_player: list, scores_by_round: dict) -> d
         round_type='qualifier' OR manually flagged is_qualifying by the
         coach (tournament/lineup rounds are auto-flagged this way).
       - tournament_avg_to_par: only rounds tied to a lineup entry.
+      - gir_pct / fairway_pct / putts_per_round: only holes (or, for putts,
+        rounds) where that stat was recorded. A blank means "not logged",
+        never a miss — nobody logs stats on a qualifier, for example.
     `rounds_for_player` must be sorted newest-first and include the
     is_qualifying/lineup_entry_id/summary_* columns."""
     if not rounds_for_player:
@@ -1516,7 +1544,7 @@ def _fold_rounds_into_stats(rounds_for_player: list, scores_by_round: dict) -> d
     total_score_to_par = 0
     fairways_hit = fairways_total = 0
     girs_hit = girs_total = 0
-    putts_total = 0
+    putts_total = putts_rounds = 0
     rounds_counted = 0
     qualifying_to_par = []
     tournament_to_par = []
@@ -1525,8 +1553,9 @@ def _fold_rounds_into_stats(rounds_for_player: list, scores_by_round: dict) -> d
         is_summary = r.get("summary_strokes") is not None
         if is_summary:
             to_par = r["summary_strokes"] - (r.get("summary_par") or 0)
-            if r.get("summary_putts"):
+            if r.get("summary_putts") is not None:
                 putts_total += r["summary_putts"]
+                putts_rounds += 1
             if r.get("summary_fairways_total"):
                 fairways_total += r["summary_fairways_total"]
                 fairways_hit += r.get("summary_fairways_hit") or 0
@@ -1539,20 +1568,21 @@ def _fold_rounds_into_stats(rounds_for_player: list, scores_by_round: dict) -> d
             scores = scores_by_round.get(r["id"], [])
             if not scores:
                 continue
-            round_putts = 0
             for s in scores:
-                if s["gir"]:
-                    girs_hit += 1
-                girs_total += 1
+                if s["gir"] is not None:
+                    girs_total += 1
+                    if s["gir"]:
+                        girs_hit += 1
                 if s["fairway_hit"] is not None:
                     fairways_total += 1
                     if s["fairway_hit"]:
                         fairways_hit += 1
-                if s["putts"]:
-                    round_putts += s["putts"]
+            hole_putts = [s["putts"] for s in scores if s["putts"] is not None]
+            if hole_putts:
+                putts_total += sum(hole_putts)
+                putts_rounds += 1
             to_par = sum(s["strokes"] for s in scores) - sum(s["holes"]["par"] for s in scores)
             total_score_to_par += to_par
-            putts_total += round_putts
             rounds_counted += 1
 
         if r.get("round_type") == "qualifier" or r.get("is_qualifying"):
@@ -1597,7 +1627,7 @@ def _fold_rounds_into_stats(rounds_for_player: list, scores_by_round: dict) -> d
         "tournament_avg_to_par": round(sum(tournament_to_par) / len(tournament_to_par), 2) if tournament_to_par else None,
         "gir_pct": round(100 * girs_hit / girs_total, 1) if girs_total else None,
         "fairway_pct": round(100 * fairways_hit / fairways_total, 1) if fairways_total else None,
-        "putts_per_round": round(putts_total / rounds_counted, 2),
+        "putts_per_round": round(putts_total / putts_rounds, 2) if putts_rounds else None,
         "last_round": last_round,
     }
 
@@ -1612,27 +1642,21 @@ _ROUND_STATS_COLUMNS = (
 def _compute_player_stats(player_id: str) -> dict:
     """Shared stats logic — used by both the player's own stats screen and
     the coach's team overview, so both stay consistent."""
-    completed_rounds = (
-        supabase.table("rounds")
-        .select(_ROUND_STATS_COLUMNS)
-        .eq("player_id", player_id)
-        .not_.is_("completed_at", "null")
-        .order("completed_at", desc=True)
-        .execute()
-        .data
+    completed_rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select(_ROUND_STATS_COLUMNS)
+            .eq("player_id", player_id)
+            .not_.is_("completed_at", "null")
+            .order("completed_at", desc=True)
+            .order("id")
+        )
     )
     if not completed_rounds:
         return {"rounds_played": 0, "last_round": None}
 
     hole_based_ids = [r["id"] for r in completed_rounds if r["summary_strokes"] is None]
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, putts, fairway_hit, gir, holes(hole_number, par)")
-        .in_("round_id", hole_based_ids)
-        .execute()
-        .data
-        if hole_based_ids else []
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, putts, fairway_hit, gir, holes(hole_number, par)", "round_id", hole_based_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
@@ -1649,21 +1673,22 @@ def player_stats(player_id: UUID, player=Depends(get_current_player)):
 
 def _compute_bulk_stats(player_ids: list[str]) -> dict:
     """Same output as calling _compute_player_stats() once per player, but in
-    3 queries total instead of 3 queries PER player — this is what the coach's
+    a few batched queries instead of 3 queries PER player — this is what the coach's
     Team tab loads every time it opens, so for a full roster the old version
     meant dozens of sequential round-trips to Supabase. This was the single
     biggest cause of the app feeling slow."""
     if not player_ids:
         return {}
 
-    completed_rounds = (
-        supabase.table("rounds")
-        .select(f"player_id, {_ROUND_STATS_COLUMNS}")
-        .in_("player_id", player_ids)
-        .not_.is_("completed_at", "null")
-        .order("completed_at", desc=True)
-        .execute()
-        .data
+    completed_rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select(f"player_id, {_ROUND_STATS_COLUMNS}")
+            .in_("player_id", player_ids)
+            .not_.is_("completed_at", "null")
+            .order("completed_at", desc=True)
+            .order("id")
+        )
     )
 
     by_player = {}
@@ -1671,14 +1696,7 @@ def _compute_bulk_stats(player_ids: list[str]) -> dict:
         by_player.setdefault(r["player_id"], []).append(r)
 
     hole_based_ids = [r["id"] for r in completed_rounds if r["summary_strokes"] is None]
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, putts, fairway_hit, gir, holes(hole_number, par)")
-        .in_("round_id", hole_based_ids)
-        .execute()
-        .data
-        if hole_based_ids else []
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, putts, fairway_hit, gir, holes(hole_number, par)", "round_id", hole_based_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
@@ -2164,15 +2182,16 @@ def live_rounds(player=Depends(get_current_player)):
     if player["role"] != "coach":
         raise HTTPException(403, "Coach access only")
 
-    rounds = (
-        supabase.table("rounds")
-        .select(
-            "id, started_at, round_type, marked_by, marker_signed_at, player_signed_at, "
-            "players!player_id(full_name), courses(name)"
+    rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select(
+                "id, started_at, round_type, marked_by, marker_signed_at, player_signed_at, "
+                "players!player_id(full_name), courses(name)"
+            )
+            .is_("completed_at", "null")
+            .order("id")
         )
-        .is_("completed_at", "null")
-        .execute()
-        .data
     )
 
     if not rounds:
@@ -2185,13 +2204,7 @@ def live_rounds(player=Depends(get_current_player)):
     )
 
     round_ids = [r["id"] for r in rounds]
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, holes(hole_number, par)")
-        .in_("round_id", round_ids)
-        .execute()
-        .data
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, holes(hole_number, par)", "round_id", round_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
@@ -2296,12 +2309,13 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
     # Any signed-in teammate can view any player's stats/rounds — small-team
     # transparency, not just coach-only.
 
-    sessions = (
-        supabase.table("combine_sessions")
-        .select("combine_type, total_points, completed_at")
-        .eq("player_id", str(player_id))
-        .execute()
-        .data
+    sessions = _fetch_all(
+        lambda: (
+            supabase.table("combine_sessions")
+            .select("combine_type, total_points, completed_at")
+            .eq("player_id", str(player_id))
+            .order("id")
+        )
     )
 
     by_type = {}
@@ -2388,20 +2402,21 @@ def _standings_avg(player_id: str, round_type: str = "team") -> Optional[float]:
 
 def _compute_standings_avgs(player_ids: list[str], round_type: str = "team") -> dict:
     """Same result as calling _standings_avg() once per player, but batched
-    into 3 queries total instead of 1 + 2-per-round for every roster
+    into a few queries instead of 1 + 2-per-round for every roster
     player — this is what the Standings page loads for an entire team at
     once, so the old per-player loop was a lot of sequential round-trips."""
     if not player_ids:
         return {}
 
-    rounds = (
-        supabase.table("rounds")
-        .select("id, player_id, course_id")
-        .in_("player_id", player_ids)
-        .eq("round_type", round_type)
-        .not_.is_("completed_at", "null")
-        .execute()
-        .data
+    rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select("id, player_id, course_id")
+            .in_("player_id", player_ids)
+            .eq("round_type", round_type)
+            .not_.is_("completed_at", "null")
+            .order("id")
+        )
     )
     if not rounds:
         return {pid: None for pid in player_ids}
@@ -2409,21 +2424,12 @@ def _compute_standings_avgs(player_ids: list[str], round_type: str = "team") -> 
     round_ids = [r["id"] for r in rounds]
     course_ids = list({r["course_id"] for r in rounds if r["course_id"]})
 
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, holes(par)")
-        .in_("round_id", round_ids)
-        .execute()
-        .data
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, holes(par)", "round_id", round_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
 
-    all_holes = (
-        supabase.table("holes").select("course_id").in_("course_id", course_ids).execute().data
-        if course_ids else []
-    )
+    all_holes = _fetch_all_by_ids("holes", "course_id", "course_id", course_ids)
     hole_count_by_course = {}
     for h in all_holes:
         hole_count_by_course[h["course_id"]] = hole_count_by_course.get(h["course_id"], 0) + 1
@@ -2494,13 +2500,14 @@ def _compute_round_leaderboard_avgs(player_ids: list[str], mode: str) -> dict:
     if not player_ids:
         return {}
 
-    rounds = (
-        supabase.table("rounds")
-        .select("id, player_id, course_id, round_type, is_qualifying, summary_strokes, summary_par")
-        .in_("player_id", player_ids)
-        .not_.is_("completed_at", "null")
-        .execute()
-        .data
+    rounds = _fetch_all(
+        lambda: (
+            supabase.table("rounds")
+            .select("id, player_id, course_id, round_type, is_qualifying, summary_strokes, summary_par")
+            .in_("player_id", player_ids)
+            .not_.is_("completed_at", "null")
+            .order("id")
+        )
     )
     if mode == "qualifier":
         rounds = [r for r in rounds if r["round_type"] == "qualifier" or r["is_qualifying"]]
@@ -2511,22 +2518,12 @@ def _compute_round_leaderboard_avgs(player_ids: list[str], mode: str) -> dict:
     round_ids = [r["id"] for r in hole_based]
     course_ids = list({r["course_id"] for r in hole_based if r["course_id"]})
 
-    all_scores = (
-        supabase.table("hole_scores")
-        .select("round_id, strokes, holes(par)")
-        .in_("round_id", round_ids)
-        .execute()
-        .data
-        if round_ids else []
-    )
+    all_scores = _fetch_all_by_ids("hole_scores", "round_id, strokes, holes(par)", "round_id", round_ids)
     scores_by_round = {}
     for s in all_scores:
         scores_by_round.setdefault(s["round_id"], []).append(s)
 
-    all_holes = (
-        supabase.table("holes").select("course_id").in_("course_id", course_ids).execute().data
-        if course_ids else []
-    )
+    all_holes = _fetch_all_by_ids("holes", "course_id", "course_id", course_ids)
     hole_count_by_course = {}
     for h in all_holes:
         hole_count_by_course[h["course_id"]] = hole_count_by_course.get(h["course_id"], 0) + 1
@@ -2618,16 +2615,17 @@ def _combine_standings_score(player_id: str) -> Optional[float]:
 
 def _compute_combine_standings_scores(player_ids: list[str]) -> dict:
     """Batched version of calling _combine_standings_score() once per
-    player — 1 query total instead of 1 per roster player."""
+    player — batched instead of 1 query per roster player."""
     if not player_ids:
         return {}
 
-    sessions = (
-        supabase.table("combine_sessions")
-        .select("player_id, combine_type, total_points")
-        .in_("player_id", player_ids)
-        .execute()
-        .data
+    sessions = _fetch_all(
+        lambda: (
+            supabase.table("combine_sessions")
+            .select("player_id, combine_type, total_points")
+            .in_("player_id", player_ids)
+            .order("id")
+        )
     )
 
     percentages_by_player = {}
@@ -3505,13 +3503,14 @@ def get_drill(drill_id: UUID, player=Depends(get_current_player)):
         raise HTTPException(404, "Drill not found")
     drill = drill[0]
 
-    results = (
-        supabase.table("drill_results")
-        .select("id, player_id, value, notes, created_at")
-        .eq("drill_id", str(drill_id))
-        .order("created_at", desc=True)
-        .execute()
-        .data
+    results = _fetch_all(
+        lambda: (
+            supabase.table("drill_results")
+            .select("id, player_id, value, notes, created_at")
+            .eq("drill_id", str(drill_id))
+            .order("created_at", desc=True)
+            .order("id")
+        )
     )
     mine = [r for r in results if r["player_id"] == player["id"]]
     drill["my_results"] = mine[:15]
