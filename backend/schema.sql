@@ -419,6 +419,7 @@ create table drills (
     title text not null,
     category text not null,
     level text not null,
+    problem text,                            -- the specific fault or weakness the drill is for
     goal text,
     setup text,
     equipment text,
@@ -460,6 +461,8 @@ create table drill_assignments (
     check ((player_id is not null) <> (team is not null))   -- exactly one target
 );
 
+-- Only the backend uses these tables, so browser logins get no access.
+revoke all on drills, drill_results, drill_assignments from anon, authenticated;
 alter table drills enable row level security;
 alter table drill_results enable row level security;
 alter table drill_assignments enable row level security;

@@ -35,6 +35,9 @@ want to see where they stand. This app puts all of it in one place.
 **Practice combines:** 13 built-in tests across driver, irons, wedges, short game, and
 putting, each with scoring rules and benchmark ranges (e.g. Division I and tour level).
 
+**Drill library:** 74 advanced drills in 10 sections. Each one names the specific problem it fixes,
+what it should accomplish, and links to a video of that drill.
+
 **Team events:** 12 formats for intrasquad competition, including stroke play, best ball,
 scrambles, alternate shot, Chapman, skins, Stableford, Wolf, and the team's own
 "Greyhound Cup." Teams can be auto-generated.

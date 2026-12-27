@@ -48,7 +48,7 @@ const LEVELS = [
 const LEVEL_LABEL = { ...Object.fromEntries(LEVELS), all: 'All levels' }
 
 const EMPTY_DRILL = {
-  title: '', category: 'putting', level: 'intermediate', goal: '', setup: '', equipment: '',
+  title: '', category: 'putting', level: 'intermediate', problem: '', goal: '', setup: '', equipment: '',
   instructions: '', scoring: '', targets: '', coach_notes: '', duration_minutes: '', video_url: '',
   metric_label: '', higher_is_better: true, is_test: false, published: true,
 }
@@ -57,7 +57,11 @@ const EMPTY_DRILL = {
 function embedUrl(url) {
   if (!url) return null
   const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`
+  if (yt) {
+    // Links like ...&t=325s open at the right drill in a longer video.
+    const start = url.match(/[?&](?:t|start)=(\d+)s?(?:&|$)/)
+    return `https://www.youtube.com/embed/${yt[1]}${start ? `?start=${start[1]}` : ''}`
+  }
   const vm = url.match(/vimeo\.com\/(\d+)/)
   if (vm) return `https://player.vimeo.com/video/${vm[1]}`
   return null
@@ -162,7 +166,7 @@ export default function Drills({ player }) {
     setError(null)
     try {
       const r = await api('/drills/load-starter-library', { method: 'POST' })
-      setNotice(r.added > 0 ? `Added ${r.added} starter drills.` : 'The starter library is already loaded.')
+      setNotice(r.added > 0 ? `Added ${r.added} drills.` : 'The drill library is already loaded.')
       loadList()
     } catch (err) {
       setError(err.message)
@@ -194,7 +198,10 @@ export default function Drills({ player }) {
             </select>
           </Field>
         </div>
-        <Field label="Goal — what is this drill for?"><textarea style={styles.textarea} rows={2} value={form.goal} onChange={set('goal')} /></Field>
+        <Field label="Problem it fixes — so players only use it when it's their problem">
+          <textarea style={styles.textarea} rows={2} value={form.problem} onChange={set('problem')} placeholder="e.g. Iron shots hit fat: the club reaches the turf before the ball" />
+        </Field>
+        <Field label="What it should accomplish"><textarea style={styles.textarea} rows={2} value={form.goal} onChange={set('goal')} /></Field>
         <Field label="Setup"><textarea style={styles.textarea} rows={2} value={form.setup} onChange={set('setup')} /></Field>
         <Field label="Equipment"><input style={styles.input} value={form.equipment} onChange={set('equipment')} /></Field>
         <Field label="Instructions — one step per line">
@@ -286,7 +293,7 @@ export default function Drills({ player }) {
 
       <input
         style={styles.input}
-        placeholder="Search drills"
+        placeholder="Search a problem, like hook or 3-putt"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -315,7 +322,7 @@ export default function Drills({ player }) {
           <p>No drills match.</p>
           {isCoach && !category && !level && !search && !testsOnly && (
             <button style={styles.button} onClick={loadStarter} disabled={busy}>
-              {busy ? 'Loading…' : 'Load the starter drill library'}
+              {busy ? 'Loading…' : 'Load the drill library'}
             </button>
           )}
         </div>
@@ -334,13 +341,15 @@ export default function Drills({ player }) {
             {!d.published && <span style={{ ...styles.pill, ...styles.pillHidden }}>Hidden</span>}
             {d.duration_minutes && <span style={styles.rowSub}>{d.duration_minutes} min</span>}
           </div>
-          {d.goal && <div style={styles.drillGoal}>{d.goal}</div>}
+          {d.problem
+            ? <div style={styles.drillGoal}><strong style={styles.fixesLabel}>Fixes:</strong> {d.problem}</div>
+            : d.goal && <div style={styles.drillGoal}>{d.goal}</div>}
         </button>
       ))}
 
       {isCoach && drills && drills.length > 0 && !category && !level && !search && !testsOnly && (
         <button style={styles.linkBtn} onClick={loadStarter} disabled={busy}>
-          Add any missing starter drills
+          Add any missing library drills
         </button>
       )}
     </div>
@@ -402,6 +411,14 @@ function DrillDetail({ drill, isCoach, player, onEdit, onDelete, onAssign, onRel
         </div>
       )}
 
+      {drill.problem && (
+        <div style={styles.problemBox}>
+          <div style={styles.sectionLabel}>Use this drill if</div>
+          <div>{drill.problem}</div>
+          <div style={{ ...styles.rowSub, marginTop: '0.4rem' }}>Not your problem? Pick a different drill, or ask Coach first.</div>
+        </div>
+      )}
+
       {drill.video_url && (
         <div style={{ marginTop: '1rem' }}>
           {embed ? (
@@ -426,7 +443,7 @@ function DrillDetail({ drill, isCoach, player, onEdit, onDelete, onAssign, onRel
         </div>
       )}
 
-      <Section label="Goal">{drill.goal}</Section>
+      <Section label="What it should accomplish">{drill.goal}</Section>
       <Section label="Setup">{drill.setup}</Section>
       <Section label="Equipment">{drill.equipment}</Section>
       <div style={styles.section}>
@@ -678,6 +695,8 @@ const styles = {
   drillTitle: { fontWeight: 700, color: colors.primary },
   videoDot: { color: colors.primary, fontSize: '0.8rem' },
   drillMeta: { display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', marginTop: '0.4rem' },
+  fixesLabel: { color: colors.primary },
+  problemBox: { marginTop: '1rem', background: '#fff8e1', border: `1px solid ${colors.gold}`, borderRadius: '0.6rem', padding: '0.8rem 1rem' },
   drillGoal: { fontSize: '0.85rem', color: colors.textMuted, marginTop: '0.4rem' },
   pill: { fontSize: '0.7rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '0.8rem', background: 'white', color: colors.primary, border: `1px solid ${colors.gray}` },
   pillTest: { background: colors.primary, color: 'white', borderColor: colors.primary },
