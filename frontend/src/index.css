@@ -7,9 +7,11 @@ body {
 }
 
 h1, h2, h3 {
-  font-family: 'Georgia', 'Times New Roman', serif;
-  color: #004b87;
-  letter-spacing: 0.01em;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-stretch: 88%;
+  font-weight: 750;
+  color: #00325c;
+  line-height: 1.15;
   margin-top: 0;
 }
 
