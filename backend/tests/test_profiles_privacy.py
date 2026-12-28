@@ -82,10 +82,16 @@ def _public_routes():
     return routes
 
 
+# The only things anyone can change without a login: book open bay time, and
+# cancel that same booking (sim.py checks the key).
+WRITES = {("POST", PUBLIC + "/sim/bay"), ("POST", PUBLIC + "/sim/bay/{booking_id}/cancel")}
+
+
 def test_link_is_read_only_and_never_offers_notes_or_videos():
     for route in _public_routes():
         assert route.path.startswith(PUBLIC + "/")
-        assert route.methods == {"GET"}, route.path
+        [method] = route.methods
+        assert method == "GET" or (method, route.path) in WRITES, route.path
         assert "note" not in route.path and "video" not in route.path
 
 
@@ -94,7 +100,10 @@ def test_every_page_behind_the_link_refuses_a_wrong_or_turned_off_link(monkeypat
     client = TestClient(main.app)
     for route in _public_routes():
         path = route.path.replace("{token}", "wrong")
-        for name in ("player_id", "round_id", "lineup_id", "event_id"):
+        for name in ("player_id", "round_id", "lineup_id", "event_id", "tournament_id", "booking_id"):
             path = path.replace("{%s}" % name, SOME_ID)
-        response = client.get(path, params={"team": "men", "round_type": "individual"})
+        response = client.request(
+            *route.methods, path, params={"team": "men", "round_type": "individual", "start": "2027-01-11"},
+            json={"start": "2027-01-11T09:00", "end": "2027-01-11T10:00", "name": "Pat", "key": "k"},
+        )
         assert (response.status_code, response.json()["detail"]) == (404, "This link isn't active"), path

@@ -125,8 +125,9 @@ function AthleticsLink() {
     <div style={ui.card}>
       <h3 style={ui.h3}>Athletic department link</h3>
       <p style={{ ...ui.muted, marginBottom: '0.8rem' }}>
-        No login. Anyone who has it can look at every player's profile, rounds and stats, but can't change anything.
-        Notes and swing videos are never included.
+        No login. Anyone who has it can look at every player's profile, rounds and stats, and the sim bay schedule.
+        Once you open bay booking, they can also book open bay time under their name. They can't change anything
+        else, and notes and swing videos are never included.
       </p>
       {token && (
         <>

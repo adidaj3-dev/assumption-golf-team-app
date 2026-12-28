@@ -47,8 +47,12 @@ export async function api(path, { method = 'GET', body } = {}) {
   })
 }
 
-// The same read calls through the athletic department link: no sign-in, GET
-// only. Paths match the signed-in ones so both can share components.
+// The same calls through the athletic department link, with no sign-in. The
+// server only answers reads there, plus booking open bay time. Paths match the
+// signed-in ones so both can share components.
 export function athleticsApi(token) {
-  return (path) => request(`/public/athletics/${encodeURIComponent(token)}${path}`)
+  return (path, { method = 'GET', body } = {}) => request(`/public/athletics/${encodeURIComponent(token)}${path}`, {
+    method,
+    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
 }

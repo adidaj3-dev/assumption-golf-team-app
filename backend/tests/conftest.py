@@ -80,12 +80,13 @@ class FakeSupabase:
         return httpx.Response(200, json=rows)
 
     def _insert(self, name, request):
-        """Inserts rows; with on_conflict, updates the ones already there."""
+        """Inserts rows; an upsert updates the ones already there."""
         sent = json.loads(request.content)
-        keys = request.url.params.get("on_conflict", "").split(",")
+        is_upsert = "merge-duplicates" in request.headers.get("prefer", "")
+        keys = request.url.params.get("on_conflict", "id" if is_upsert else "").split(",")
         table, result = self.tables.setdefault(name, []), []
         for new in sent if isinstance(sent, list) else [sent]:
-            row = next((r for r in table if keys != [""] and all(r.get(k) == new[k] for k in keys)), None)
+            row = next((r for r in table if keys != [""] and all(r.get(k) == new.get(k) for k in keys)), None)
             if row is None:
                 row = {"id": str(uuid4())}
                 table.append(row)
@@ -104,8 +105,8 @@ class FakeSupabase:
             return str(actual) == wanted
         if operator == "neq":
             return str(actual) != wanted
-        if operator in ("gte", "lt"):  # ISO timestamps in one time zone sort as text
-            return actual >= wanted if operator == "gte" else actual < wanted
+        if operator in ("gte", "gt", "lt", "lte"):  # ISO timestamps in one time zone sort as text
+            return {"gte": actual >= wanted, "gt": actual > wanted, "lt": actual < wanted, "lte": actual <= wanted}[operator]
         if operator == "in":
             return str(actual) in [v.strip('"') for v in wanted.strip("()").split(",")]
         raise NotImplementedError(f"fake database doesn't know the filter {condition!r}")
