@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { combinePoints, combineShots, greenHit, playerStats, summarize } from '../src/golf.js'
-import { makeBackup, parseBackup } from '../src/store.js'
+import { combinePoints, combineShots, greenHit, handicap, playerStats, summarize } from '../src/golf.js'
+import { fromLibrary } from '../src/library.js'
+import { EMPTY, merge, outgoing } from '../src/store.js'
 
 const COMBINES = JSON.parse(readFileSync(new URL('../src/combines.json', import.meta.url)))
 const round = (pars, scores, day = '2026-06-01') => ({
@@ -60,10 +61,55 @@ test('a ladder distance needs every putt', () => {
   assert.equal(combinePoints(ladder, results), ladder.max_points - 1)
 })
 
-test('a backup restores what was saved, and bad files are refused', () => {
-  const data = { name: 'Sam', courses: [], rounds: [round([4], [hole(4, 2, true)])], combines: [], drillLogs: [], backedUpAt: null }
-  assert.deepEqual(parseBackup(makeBackup(data)), data)
-  assert.throws(() => parseBackup('hello'), /not a backup/)
-  assert.throws(() => parseBackup('{"rounds":[]}'), /not a backup/)
-  assert.throws(() => parseBackup(makeBackup({ ...data, rounds: [{ id: 'x' }] })), /damaged/)
+test('scrambling, three-putts and the extra stats count only holes where they were logged', () => {
+  const stats = playerStats([round([4, 4, 4, 3], [
+    { ...hole(4, 1, false), miss: 'left', club: 'Driver', firstPutt: '6-10', sand: true, penalties: 0 }, // missed green, saved par
+    { ...hole(6, 3, false), miss: 'right', club: 'Driver', firstPutt: '6-10', penalties: 1 }, // missed green
+    { ...hole(4, 2, true), club: 'Iron' }, // hit green
+    hole(4), // nothing logged
+  ])])
+  assert.deepEqual(stats.scrambling, { pct: 50, of: 2 })
+  assert.equal(stats.threePutts, 6)
+  assert.deepEqual(stats.direction, [['Left', 33], ['Fairway', 33], ['Right', 33]])
+  assert.deepEqual(stats.clubs, [{ club: 'Driver', pct: 0, of: 2 }, { club: 'Iron', pct: 100, of: 1 }])
+  assert.deepEqual(stats.firstPutts, [{ length: '6-10', of: 2, made: 50, three: 50 }])
+  assert.deepEqual(stats.sand, { pct: 100, of: 1 })
+  assert.equal(stats.penalties, 4.5) // blank holes count as none
+})
+
+test('the handicap estimate follows the published table', () => {
+  const rated = (score, n) => ({ ...round(fill(18, () => 4), fill(18, (_, i) => hole(i < score - 72 ? 5 : 4)), `2026-05-${String(n).padStart(2, '0')}`), rating: 72, slope: 113 })
+  assert.deepEqual(handicap([rated(80, 1), rated(82, 2)]), { rated: 2, index: null })
+  assert.deepEqual(handicap([rated(80, 1), rated(82, 2), rated(84, 3)]), { rated: 3, index: 6 }) // lowest, less 2
+  assert.equal(handicap(fill(20, (_, i) => rated(i < 8 ? 78 : 88, i + 1))).index, 6) // best 8 of 20
+  const blowUp = rated(72, 1)
+  blowUp.scores[0] = hole(15)
+  assert.equal(handicap([blowUp, blowUp, blowUp]).index, 3) // 15 counts as 9, so 5 over, less 2
+})
+
+test('syncing sends changes, takes in others, and never loses an edit made meanwhile', () => {
+  const [a, b] = [round([4], [hole(4)], '2026-06-01'), round([4], [hole(5)], '2026-06-02')]
+  const start = { ...EMPTY, rounds: [a, b], dirty: { [a.id]: 'rounds', [b.id]: 'rounds', gone: 'courses' } }
+  const sent = outgoing(start)
+  assert.deepEqual(sent.map((i) => [i.id, !!i.deleted]), [[a.id, false], [b.id, false], ['gone', true]])
+
+  const edited = { ...a, scores: [hole(3)] } // changed while the request was away
+  const other = round([4], [hole(6)], '2026-06-03')
+  const echo = [...sent.slice(0, 2), { id: other.id, kind: 'rounds', data: other }, { id: 'settings', kind: 'settings', data: { name: 'Sam', trackers: { club: true } } }]
+  const next = merge({ ...start, rounds: [edited, b] }, sent, { items: echo, cursor: 9 })
+  assert.deepEqual(next.dirty, { [a.id]: 'rounds' })
+  assert.deepEqual(next.rounds.find((r) => r.id === a.id), edited)
+  assert.equal(next.rounds.length, 3)
+  assert.deepEqual([next.name, next.trackers, next.cursor], ['Sam', { club: true }, 9])
+
+  const removed = merge(next, [], { items: [{ id: b.id, kind: 'rounds', deleted: true }], cursor: 10 })
+  assert.equal(removed.rounds.some((r) => r.id === b.id), false)
+})
+
+test('a library course is copied in hole order, and a partial one is refused', () => {
+  const holes = fill(18, (_, i) => ({ hole_number: 18 - i, par: i === 17 ? 5 : 4, yardage: i ? 400 : null }))
+  const course = fromLibrary({ id: 'abc', name: 'Test', holes, course_rating: '71.2', slope_rating: 128 })
+  assert.deepEqual([course.id, course.rating, course.slope], ['lib-abc', 71.2, 128])
+  assert.deepEqual([course.holes[0], course.holes[17]], [{ par: 5, yards: 400 }, { par: 4, yards: null }])
+  assert.throws(() => fromLibrary({ id: 'x', name: 'Half', holes: holes.slice(0, 7) }))
 })

@@ -1,45 +1,20 @@
 import { useSyncExternalStore } from 'react'
+import { callServer } from './api.js'
 
-// Everything is kept on this device. There is no account and no server.
+// The phone's own copy comes first, so scoring works with no signal. Changes
+// wait in `dirty` until the server has them.
 const KEY = 'solo-golf-v1'
-const EMPTY = { name: '', courses: [], rounds: [], combines: [], drillLogs: [], backedUpAt: null }
-
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
-const wholeOrNull = (v) => v == null || Number.isInteger(v)
-const validHoles = (holes) =>
-  Array.isArray(holes) && holes.length > 0 && holes.every((h) => isObject(h) && [3, 4, 5, 6].includes(h.par) && wholeOrNull(h.yards))
-const validDate = (d) => typeof d === 'string' && !Number.isNaN(Date.parse(d))
-
-const CHECKS = {
-  courses: (c) => typeof c.name === 'string' && validHoles(c.holes),
-  rounds: (r) =>
-    typeof r.courseName === 'string' && validDate(r.startedAt) && (r.completedAt == null || validDate(r.completedAt)) &&
-    validHoles(r.holes) && Array.isArray(r.scores) && r.scores.length === r.holes.length &&
-    r.scores.every((s) => s === null || (isObject(s) && Number.isInteger(s.strokes) && s.strokes > 0 && wholeOrNull(s.putts))),
-  combines: (c) => typeof c.slug === 'string' && Number.isFinite(c.points) && validDate(c.at),
-  drillLogs: (l) => typeof l.drillId === 'string' && Number.isFinite(l.value) && validDate(l.at),
+export const LISTS = ['rounds', 'courses', 'combines', 'drillLogs']
+export const EMPTY = {
+  code: '', role: '', name: '', trackers: {}, rounds: [], courses: [], combines: [], drillLogs: [],
+  dirty: {}, // id -> kind, for everything the server does not have yet
+  cursor: 0, // how far through the server's changes this phone has read
 }
 
-// Reads a backup file. Throws rather than let a wrong or damaged file replace
-// good data.
-export function parseBackup(text) {
-  let raw
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    throw new Error('That file is not a backup from this app.')
-  }
-  if (!isObject(raw) || raw.app !== KEY || !isObject(raw.data)) throw new Error('That file is not a backup from this app.')
-  const { data } = raw
-  for (const [list, check] of Object.entries(CHECKS)) {
-    if (!Array.isArray(data[list]) || !data[list].every((x) => isObject(x) && typeof x.id === 'string' && check(x))) {
-      throw new Error('That backup is damaged, so nothing was changed.')
-    }
-  }
-  return { ...EMPTY, ...data, name: String(data.name || '') }
-}
-
-export const makeBackup = (data) => JSON.stringify({ app: KEY, savedAt: new Date().toISOString(), data })
+let state = null
+let session = { unread: 0, courseSearch: false, saveFailed: false, rejected: false, offline: false }
+const listeners = new Set()
+const announce = () => listeners.forEach((fn) => fn())
 
 function load() {
   try {
@@ -49,47 +24,155 @@ function load() {
   }
 }
 
-let state = null
-let saveFailed = false
-const listeners = new Set()
-const announce = () => listeners.forEach((fn) => fn())
-
 export function getState() {
   if (!state) state = load()
   return state
 }
 
-export function update(change) {
-  state = { ...getState(), ...change(getState()) }
+function setSession(change) {
+  session = { ...session, ...change }
+  announce()
+}
+
+function commit(next) {
+  state = next
+  let saveFailed = false
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
-    saveFailed = false
   } catch {
     saveFailed = true
   }
-  announce()
+  setSession({ saveFailed })
 }
 
 function subscribe(fn) {
   listeners.add(fn)
-  // A second tab changed the data: read it again, so neither overwrites the other.
-  const onStorage = (e) => {
-    if (e.key === KEY) {
-      state = load()
-      fn()
+  return () => listeners.delete(fn)
+}
+export const useStore = () => useSyncExternalStore(subscribe, getState)
+export const useSession = () => useSyncExternalStore(subscribe, () => session)
+
+// ------------------------------------------------------------------- changes
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+
+function change(kind, id, next) {
+  const now = getState()
+  if (now.role !== 'player') return // the coach only looks
+  commit({ ...now, ...next, dirty: { ...now.dirty, [id]: kind } })
+  syncSoon()
+}
+
+export function put(kind, item) {
+  const list = getState()[kind]
+  const known = list.some((x) => x.id === item.id)
+  change(kind, item.id, { [kind]: known ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item] })
+}
+export const remove = (kind, id) => change(kind, id, { [kind]: getState()[kind].filter((x) => x.id !== id) })
+export const saveSettings = (settings) => change('settings', 'settings', settings)
+
+// ---------------------------------------------------------------------- sync
+const settingsOf = (s) => ({ name: s.name, trackers: s.trackers })
+const localItem = (s, kind, id) => (kind === 'settings' ? settingsOf(s) : s[kind].find((x) => x.id === id))
+
+export function outgoing(s) {
+  return Object.entries(s.dirty).slice(0, 200).map(([id, kind]) => {
+    const data = localItem(s, kind, id)
+    return data ? { id, kind, data } : { id, kind, deleted: true }
+  })
+}
+
+// Folds the server's answer into the phone's copy. Anything changed here while
+// the request was away stays dirty and is not overwritten.
+export function merge(s, sent, answer) {
+  const dirty = { ...s.dirty }
+  for (const item of sent) {
+    const now = localItem(s, item.kind, item.id)
+    const same = item.kind === 'settings' ? JSON.stringify(now) === JSON.stringify(item.data) : now === item.data
+    if (same) delete dirty[item.id]
+  }
+  const next = { ...s, dirty, cursor: answer.cursor }
+  const incoming = answer.items.filter((i) => !(i.id in dirty))
+  for (const kind of LISTS) {
+    const changed = new Map(incoming.filter((i) => i.kind === kind).map((i) => [i.id, i]))
+    if (changed.size) {
+      next[kind] = [...s[kind].filter((x) => !changed.has(x.id)), ...[...changed.values()].filter((i) => !i.deleted).map((i) => i.data)]
     }
   }
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(fn)
-    window.removeEventListener('storage', onStorage)
+  const settings = incoming.find((i) => i.kind === 'settings' && !i.deleted)
+  if (settings) Object.assign(next, { name: settings.data.name || '', trackers: settings.data.trackers || {} })
+  return next
+}
+
+let running = false
+let again = false
+let timer = null
+export function syncSoon() {
+  clearTimeout(timer)
+  timer = setTimeout(syncNow, 700)
+}
+
+export async function syncNow() {
+  const { code } = getState()
+  if (!code) return
+  if (running) {
+    again = true
+    return
+  }
+  running = true
+  try {
+    let more = true
+    while (more) {
+      const sent = outgoing(getState())
+      const answer = await callServer(code, 'sync', { items: sent, since: getState().cursor })
+      if (getState().code !== code) return // signed out meanwhile
+      commit(merge(getState(), sent, answer))
+      more = answer.more || Object.keys(getState().dirty).length > 0
+    }
+    const { unread, courseSearch } = await callServer(code, 'me')
+    setSession({ unread, courseSearch, rejected: false, offline: false })
+  } catch (err) {
+    setSession(err.status === 401 ? { rejected: true } : { offline: true })
+  } finally {
+    running = false
+    if (again) {
+      again = false
+      syncSoon()
+    }
   }
 }
 
-export const useStore = () => useSyncExternalStore(subscribe, getState)
-export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed)
+export const markRead = () => { if (session.unread) setSession({ unread: 0 }) }
+export const server = (action, body) => callServer(getState().code, action, body)
 
-export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-export const put = (list, item) =>
-  update((s) => ({ [list]: s[list].some((x) => x.id === item.id) ? s[list].map((x) => (x.id === item.id ? item : x)) : [...s[list], item] }))
-export const remove = (list, id) => update((s) => ({ [list]: s[list].filter((x) => x.id !== id) }))
+export async function signIn(code) {
+  const { role, unread, courseSearch } = await callServer(code, 'me')
+  const before = getState()
+  // Rounds scored on this phone before codes existed go up with the player.
+  const keep = role === 'player' && !before.code ? before : EMPTY
+  const dirty = Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
+  const answer = await callServer(code, 'sync', { since: 0 })
+  commit(merge({ ...EMPTY, ...keep, code, role, dirty, cursor: 0 }, [], answer))
+  // A name typed here before is only needed if the server has none.
+  if (role === 'player' && getState().name && !answer.items.some((i) => i.kind === 'settings')) saveSettings({})
+  setSession({ unread, courseSearch, rejected: false, offline: false })
+  syncNow()
+}
+
+export function signOut() {
+  commit(EMPTY)
+  setSession({ unread: 0, rejected: false })
+}
+
+export function startSync() {
+  window.addEventListener('online', syncNow)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow() })
+  // Another tab changed the data: read it again, so neither overwrites the other.
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) {
+      state = load()
+      announce()
+    }
+  })
+  setInterval(() => { if (!document.hidden) syncNow() }, 60000)
+  syncNow()
+}

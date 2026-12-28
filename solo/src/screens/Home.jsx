@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
-import { firstOpenHole, formatToPar, newestFirst, playerStats, summarize } from '../golf.js'
-import { makeBackup, parseBackup, update, useStore } from '../store.js'
-import { Icon, Page, plural, shortDate } from '../ui.jsx'
+import { useState } from 'react'
+import { firstOpenHole, formatToPar, handicap, newestFirst, playerStats, summarize, TRACKERS } from '../golf.js'
+import { saveSettings, signIn, signOut, syncNow, useSession, useStore } from '../store.js'
+import { Icon, Page, plural, Row, shortDate } from '../ui.jsx'
 
 const installed = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 const isIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -9,14 +9,50 @@ const isIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
 function InstallSteps() {
   if (installed()) return null
   return (
-    <div className="install">
-      <strong>Put it on your home screen first</strong>
-      {isIPhone() ? (
-        <p>In Safari, tap Share, then Add to Home Screen, and open it from there. Rounds saved in Safari do not move to the home screen app on their own.</p>
-      ) : (
-        <p>In your browser's menu, tap Add to Home screen or Install app. It then opens like any other app and works without a signal.</p>
-      )}
-    </div>
+    <p className="note">
+      <strong>Put it on your home screen. </strong>
+      {isIPhone() ? 'In Safari, tap Share, then Add to Home Screen. Open it from there and enter your code.' : "In your browser's menu, tap Add to Home screen or Install app."}
+    </p>
+  )
+}
+
+export function SignIn() {
+  const { code: saved } = useStore()
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await signIn(code)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="home">
+      <div className="art" aria-hidden="true" />
+      <header>
+        <h1>High Roller Golf</h1>
+        <p>{saved ? 'Your code has changed. Enter the new one to carry on.' : 'A private club. Enter your code to come in.'}</p>
+      </header>
+      <InstallSteps />
+      <form onSubmit={submit}>
+        <label>Access code
+          <input
+            className="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX"
+            autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+          />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy || !code.trim()}>{busy ? 'Checking' : 'Enter'}</button>
+      </form>
+    </main>
   )
 }
 
@@ -24,139 +60,101 @@ export function Welcome() {
   const [name, setName] = useState('')
   return (
     <main className="home">
-      <header><h1>Your golf, all in one place</h1><p>Keep score, see your stats and practice with a purpose.</p></header>
-      <InstallSteps />
-      <form className="card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) update(() => ({ name: name.trim() })) }}>
-        <label>Your first name
+      <div className="art" aria-hidden="true" />
+      <header><h1>You're in</h1><p>What should we call you?</p></header>
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
+        <label>First name
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />
         </label>
         <button className="primary" disabled={!name.trim()}>Get started</button>
       </form>
-      <Restore className="on-dark" label="I have a backup file" />
     </main>
   )
 }
 
 export function Home() {
-  const { name, rounds } = useStore()
+  const { name, rounds, role } = useStore()
+  const { unread } = useSession()
   const stats = playerStats(rounds)
-  const open = newestFirst(rounds).find((r) => !r.completedAt)
+  const { index } = handicap(rounds)
+  const open = role === 'player' && newestFirst(rounds).find((r) => !r.completedAt)
   const last = newestFirst(rounds).find((r) => r.completedAt)
   const lead = stats.eighteen || stats.nine
   const facts = [
     lead && [lead.average, `${stats.eighteen ? '18' : '9'}-hole average`],
+    index != null && [index, 'Handicap est.'],
+    stats.greensPct != null && [`${stats.greensPct}%`, 'Greens'],
     stats.puttsPer18 != null && [stats.puttsPer18, 'Putts per 18'],
-    stats.greensPct != null && [`${stats.greensPct}%`, 'Greens hit'],
-  ].filter(Boolean)
+  ].filter(Boolean).slice(0, 3)
 
   return (
     <main className="home">
+      <div className="art" aria-hidden="true" />
+      <a className="settings-link" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
       <header>
-        <h1>{name}'s golf</h1>
+        <h1>{name || 'New player'}</h1>
         {facts.length > 0
-          ? <dl className="home-facts">{facts.map(([value, label]) => <div key={label}><dd>{value}</dd><dt>{label}</dt></div>)}</dl>
-          : <p>Play your first round and your numbers show up here.</p>}
+          ? <dl className="facts">{facts.map(([value, label]) => <div key={label}><dd>{value}</dd><dt>{label}</dt></div>)}</dl>
+          : <p>{role === 'coach' ? 'No finished rounds yet.' : 'Play your first round and your numbers light up here.'}</p>}
       </header>
 
-      {open && (
-        <a className="band band-live" href={`#/play/${open.id}`}>
-          <span className="band-text">
-            <strong>Finish your round</strong>
-            <small>{open.courseName}, {firstOpenHole(open) === -1 ? 'all holes entered' : `on hole ${firstOpenHole(open) + 1}`}</small>
-          </span>
+      {open ? (
+        <a className="play live" href={`#/play/${open.id}`}>
+          <span><strong>Finish your round</strong><small>{open.courseName}, {firstOpenHole(open) === -1 ? 'all holes entered' : `hole ${open.holes[firstOpenHole(open)].number}`}</small></span>
           <Icon name="arrow" />
         </a>
+      ) : role === 'player' && (
+        <a className="play" href="#/start"><span><strong>Play a round</strong></span><Icon name="arrow" /></a>
       )}
-      <Band to="/start" icon="flag" title="Play a round" note="Score it hole by hole" />
-      <Band to="/practice" icon="target" title="Practice" note="Scored tests and 74 drills with video" />
-      {last && <Band to={`/round/${last.id}`} icon="list" title="Last round" note={`${last.courseName}, ${shortDate(last.startedAt)}`} end={formatToPar(summarize(last).toPar)} />}
+      <div className="rows">
+        {open && <Row href="/start" icon="flag" title="Play a new round" />}
+        <Row href="/practice" icon="target" title="Practice" sub="13 scored tests, 74 video drills" />
+        <Row href="/videos" icon="video" title="Swing videos" sub="Upload a swing and get notes on it" />
+        {unread > 0 && <Row href="/messages" icon="chat" title={plural(unread, 'new message')} live />}
+        {last && <Row href={`/round/${last.id}`} icon="list" title="Last round" sub={`${last.courseName}, ${shortDate(last.startedAt)}`} end={formatToPar(summarize(last).toPar)} />}
+      </div>
     </main>
   )
 }
 
-function Band({ to, icon, title, note, end }) {
-  return (
-    <a className="band" href={`#${to}`}>
-      <span className="band-icon"><Icon name={icon} size={26} /></span>
-      <span className="band-text"><strong>{title}</strong><small>{note}</small></span>
-      {end && <span className="row-end">{end}</span>}
-      <Icon name="arrow" />
-    </a>
-  )
-}
-
-function Restore({ className = 'secondary', label }) {
-  const store = useStore()
-  const input = useRef(null)
-  const [message, setMessage] = useState(null)
-
-  async function onFile(e) {
-    const file = e.target.files[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      const data = parseBackup(await file.text())
-      const summary = `${plural(data.rounds.length, 'round')} and ${plural(data.combines.length + data.drillLogs.length, 'practice result')}`
-      if (store.name && !window.confirm(`Replace everything on this device with this backup? It has ${summary}.`)) return
-      update(() => data)
-      setMessage(`Restored ${summary}.`)
-    } catch (err) {
-      setMessage(err.message)
-    }
-  }
-
-  return (
-    <>
-      <input ref={input} type="file" accept=".json,application/json" hidden onChange={onFile} />
-      <button type="button" className={className} onClick={() => input.current.click()}>{label}</button>
-      {message && <p className="message" role="status">{message}</p>}
-    </>
-  )
-}
-
 export function Settings() {
-  const store = useStore()
-  const [name, setName] = useState(store.name)
-  const [message, setMessage] = useState(null)
+  const { name: savedName, trackers, role, dirty } = useStore()
+  const { offline } = useSession()
+  const [name, setName] = useState(savedName)
+  const waiting = Object.keys(dirty).length
 
-  async function backUp() {
-    setMessage(null)
-    const fileName = `high-roller-backup-${new Date().toLocaleDateString('en-CA')}.json`
-    const file = new File([makeBackup(store)], fileName, { type: 'application/json' })
-    try {
-      // The share sheet is the only dependable way to save a file from an
-      // iPhone home screen app.
-      if (isIPhone() && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] })
-      } else {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(file)
-        link.download = fileName
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 60000)
-      }
-      update(() => ({ backedUpAt: new Date().toISOString() }))
-    } catch (err) {
-      if (err.name !== 'AbortError') setMessage('The backup could not be saved. Try again.')
-    }
+  function leave() {
+    const warning = waiting ? `${plural(waiting, 'change')} on this phone ${waiting === 1 ? 'has' : 'have'} not been saved online and will be lost. ` : ''
+    if (window.confirm(`${warning}Sign out? You will need your code to get back in.`)) signOut()
   }
 
   return (
-    <Page title="Settings">
-      <InstallSteps />
-      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { update(() => ({ name: name.trim() })); setMessage('Name saved.') } }}>
-        <label>Your first name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />
-        </label>
-        <button className="secondary" disabled={!name.trim() || name.trim() === store.name}>Save name</button>
-      </form>
-
+    <Page title="Settings" back="/home">
+      {role === 'player' && (
+        <>
+          <InstallSteps />
+          <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
+            <label>First name
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />
+            </label>
+            {name.trim() && name.trim() !== savedName && <button className="secondary">Save name</button>}
+          </form>
+          <h2>Extra stats</h2>
+          <p className="muted">Turn on what you want to log on each hole. Strokes, putts and fairways are always there.</p>
+          {TRACKERS.map(([key, title, about]) => (
+            <label className="switch" key={key}>
+              <span><strong>{title}</strong><small>{about}</small></span>
+              <input type="checkbox" role="switch" checked={!!trackers[key]} onChange={(e) => saveSettings({ trackers: { ...trackers, [key]: e.target.checked } })} />
+            </label>
+          ))}
+        </>
+      )}
       <h2>Your data</h2>
-      <p>Rounds and practice are kept only on this device. Save a backup now and then, and before you change phones. Your golf cannot be recovered without one.</p>
-      <p className="muted">{store.backedUpAt ? `Last backup: ${shortDate(store.backedUpAt)}` : 'No backup saved yet.'}</p>
-      <button className="primary" onClick={backUp}>Save a backup</button>
-      <Restore label="Restore a backup" />
-      {message && <p className="message" role="status">{message}</p>}
+      <p>{role === 'coach'
+        ? "You can see the player's golf but not change it."
+        : waiting ? `${plural(waiting, 'change')} waiting to save online. ${offline ? 'That happens when you have a signal.' : ''}` : 'Everything is saved online and on this phone.'}</p>
+      {waiting > 0 && <button className="secondary" onClick={syncNow}>Try now</button>}
+      <button className="danger" onClick={leave}>Sign out</button>
     </Page>
   )
 }
