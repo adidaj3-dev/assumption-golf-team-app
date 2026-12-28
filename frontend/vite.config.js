@@ -23,11 +23,11 @@ export default defineConfig({
         background_color: '#004b87',
         theme_color: '#004b87',
         icons: [
-          // Generated from the real Assumption seal (frontend/public/branding/assumption-seal.png),
-          // padded onto the brand-blue background — see the image-processing step
-          // in git history if these ever need to be regenerated.
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
+          // Drawn in frontend/app-icon.svg. Give the files a new name when the
+          // icon changes, so phones don't keep a cached copy of the old one.
+          { src: '/app-icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/app-icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/app-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       }
     })
