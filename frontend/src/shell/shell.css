@@ -49,7 +49,8 @@
     mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent);
   }
   .shell:has(.backdrop-page .backdrop-wide) .content { padding-top: 46vw; }
-  .backdrop-text:has(.backdrop-group)::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.25) 0, transparent 5rem); }
+  .shell:has(.backdrop-text .backdrop-wide) .on-photo { padding-top: 42vw !important; }
+  .backdrop-text:has(.backdrop-group, .backdrop-wide)::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.25) 0, transparent 5rem); }
   .shell:has(.backdrop-group) .on-photo { padding-top: calc(66vw - 4rem) !important; }
   .shell:has(.backdrop-page .backdrop-group) .content { padding-top: calc(66vw - 4rem); }
 }

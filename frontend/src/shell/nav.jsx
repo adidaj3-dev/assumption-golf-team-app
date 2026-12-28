@@ -25,9 +25,11 @@ import WinterHome from './WinterHome.jsx'
 //            go('key', { name: 'value' }) opens a section; values arrive in its params
 //   seasons  where it shows (default: fall and spring)
 //   roles    who sees it (default: everyone)
-//   photo    the picture behind it, from PHOTOS in theme.js
-//            onTeam('men' | 'women') swaps in womensPhoto when a page shows the women
-//   womensPhoto  used on the women's side and for women players
+//   photo    the picture behind it, from PHOTOS in theme.js. With a menPhoto too, it is
+//            the one for both teams at once (the coach's mixed pages)
+//            onTeam('men' | 'women') tells the shell whose photo to show; 'all' for neither
+//   menPhoto, womenPhoto  each side's own, also used for that team's players
+//   boards   { name: { men, women } } photos for a page's sub-screens, shown by onTeam(team, name)
 //   shade    how the photo is darkened, see Backdrop.jsx
 //   bottom   short label in the phone's bottom bar
 //   hidden   can be opened with go(), but is not listed in the menus
@@ -42,31 +44,31 @@ export const SECTIONS = [
   },
 
   {
-    key: 'bay', label: 'Bay Schedule', photo: 'mensSim', womensPhoto: 'womensSim', icon: 'calendar', bottom: 'Bay', group: 'Winter', seasons: WINTER,
+    key: 'bay', label: 'Bay Schedule', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'calendar', bottom: 'Bay', group: 'Winter', seasons: WINTER,
     render: (p) => <BaySchedule player={p.player} go={p.go} />,
   },
   {
-    key: 'sim-tournament', label: 'Weekly Tournament', photo: 'mensTeam', womensPhoto: 'womensTeam', icon: 'trophy', bottom: 'Tournament', group: 'Winter', seasons: WINTER,
+    key: 'sim-tournament', label: 'Weekly Tournament', photo: 'mensTeam', womenPhoto: 'womensTeam', icon: 'trophy', bottom: 'Tournament', group: 'Winter', seasons: WINTER,
     render: (p) => <WinterTournaments player={p.player} tournamentId={p.params.tournament} go={p.go} onTeam={p.onTeam} />,
   },
   {
-    key: 'sim-combines', label: 'Weekly Combines', photo: 'mensSim', womensPhoto: 'womensSim', icon: 'target', group: 'Winter', seasons: WINTER,
+    key: 'sim-combines', label: 'Weekly Combines', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'target', group: 'Winter', seasons: WINTER,
     render: (p) => <WinterCombines player={p.player} go={p.go} onTeam={p.onTeam} />,
   },
 
   {
-    key: 'individual', label: 'Individual Practice', photo: 'yardageBook', womensPhoto: 'womensBunker', icon: 'flag', group: 'Play',
+    key: 'individual', label: 'Individual Practice', photo: 'yardageBook', womenPhoto: 'womensBunker', icon: 'flag', group: 'Play',
     render: (p) => <ScoreEntry {...p} start="individual" onExit={() => p.go('home')} />,
   },
   {
-    key: 'qualifier', label: 'Qualifier', photo: 'teeShot', womensPhoto: 'womensDrive', icon: 'qualifier', group: 'Play',
+    key: 'qualifier', label: 'Qualifier', photo: 'puttingGreen', menPhoto: 'teeShot', womenPhoto: 'womensDrive', icon: 'qualifier', group: 'Play',
     render: (p) => (p.player.role === 'coach'
       ? <QualifierGroups onBack={() => p.go('home')} />
       : <QualifierRound onBack={() => p.go('home')} setBusy={p.setBusy} />),
   },
 
   {
-    key: 'schedule', label: 'Schedule', photo: 'puttingGreen', icon: 'calendar', bottom: 'Schedule', group: 'Season',
+    key: 'schedule', label: 'Schedule', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensFinishFull', icon: 'calendar', bottom: 'Schedule', group: 'Season',
     render: (p) => (
       <SeasonCalendar
         player={p.player} seasonId={p.season.id} onTeam={p.onTeam}
@@ -76,7 +78,7 @@ export const SECTIONS = [
     ),
   },
   {
-    key: 'results', label: 'Tournament Results', photo: 'mensTeam', womensPhoto: 'womensTeam', shade: 'text', icon: 'trophy', bottom: 'Results', group: 'Season',
+    key: 'results', label: 'Tournament Results', photo: 'puttingGreen', menPhoto: 'mensTeam', womenPhoto: 'womensTeam', shade: 'text', icon: 'trophy', bottom: 'Results', group: 'Season',
     render: (p) => (
       <Tournaments
         player={p.player} seasonId={p.season.id} initialEventId={p.params.event} onTeam={p.onTeam}
@@ -85,26 +87,31 @@ export const SECTIONS = [
     ),
   },
   {
-    key: 'play-event', label: 'Team event', photo: 'carryingBag', womensPhoto: 'womensBunker', hidden: true,
+    key: 'play-event', label: 'Team event', photo: 'puttingGreen', menPhoto: 'carryingBag', womenPhoto: 'womensBunker', hidden: true,
     render: (p) => (
       <ScoreEntry {...p} start="event" eventId={p.params.event} onExit={() => p.go('results')} />
     ),
   },
   {
-    key: 'standings', label: 'Standings', photo: 'mensTeam', womensPhoto: 'womensTeam', shade: 'text', icon: 'list', group: 'Season',
+    key: 'standings', label: 'Standings', photo: 'mensTeam', womenPhoto: 'womensTeam', shade: 'text', icon: 'list', group: 'Season',
+    boards: {
+      individual: { men: 'readingPutt', women: 'womensDrive' },
+      qualifier: { men: 'teeShot', women: 'womensBunker' },
+      combine: { men: 'mensWarmup', women: 'womensFinish' },
+    },
     render: (p) => <Standings player={p.player} onTeam={p.onTeam} />,
   },
 
   {
-    key: 'training', label: 'Combines & Drills', photo: 'mensRange', womensPhoto: 'followThrough', icon: 'target', group: 'Improve', seasons: ALL,
-    render: (p) => <Practice player={p.player} combine={p.params.combine} />,
+    key: 'training', label: 'Combines & Drills', photo: 'puttingGreen', menPhoto: 'mensWarmup', womenPhoto: 'womensFinish', icon: 'target', group: 'Improve', seasons: ALL,
+    render: (p) => <Practice player={p.player} combine={p.params.combine} onTeam={p.onTeam} />,
   },
   {
-    key: 'stats', label: 'My Stats', photo: 'readingPutt', womensPhoto: 'fullSwing', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,
+    key: 'stats', label: 'My Stats', photo: 'puttingGreen', menPhoto: 'readingPutt', womenPhoto: 'fullSwing', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,
     render: (p) => <Stats player={p.player} />,
   },
   {
-    key: 'profiles', label: 'Player Profiles', photo: 'mensTeam', womensPhoto: 'womensTeam', icon: 'people', group: 'Improve', seasons: ALL,
+    key: 'profiles', label: 'Player Profiles', photo: 'puttingGreen', menPhoto: 'mensTeam', womenPhoto: 'womensTeam', icon: 'people', group: 'Improve', seasons: ALL,
     render: (p) => <Profiles player={p.player} onTeam={p.onTeam} />,
   },
 
@@ -113,7 +120,7 @@ export const SECTIONS = [
     render: () => <WinterSettings />,
   },
   {
-    key: 'edit-calendar', label: 'Edit Calendar', photo: 'puttingGreen', icon: 'calendar', group: 'Coach tools', roles: ['coach', 'captain'],
+    key: 'edit-calendar', label: 'Edit Calendar', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensFinishFull', icon: 'calendar', group: 'Coach tools', roles: ['coach', 'captain'],
     render: (p) => (
       <SeasonCalendar
         editing player={p.player} seasonId={p.season.id} initialMonth={p.params.month} onTeam={p.onTeam}
@@ -122,15 +129,15 @@ export const SECTIONS = [
     ),
   },
   {
-    key: 'team', label: 'Team & Live Rounds', photo: 'mensRange', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,
-    render: () => <CoachDashboard />,
+    key: 'team', label: 'Team & Live Rounds', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,
+    render: (p) => <CoachDashboard onTeam={p.onTeam} />,
   },
   {
-    key: 'lineup', label: 'Lineup', photo: 'mensRange', womensPhoto: 'womensDrive', icon: 'list', group: 'Coach tools', roles: ['coach'],
+    key: 'lineup', label: 'Lineup', photo: 'mensRange', womenPhoto: 'womensDrive', icon: 'list', group: 'Coach tools', roles: ['coach'],
     render: (p) => <Lineup onBack={() => p.go('home')} onTeam={p.onTeam} />,
   },
   {
-    key: 'enter-round', label: 'Enter a Round for a Player', icon: 'pencil', group: 'Coach tools', roles: ['coach'],
+    key: 'enter-round', label: 'Enter a Round for a Player', photo: 'puttingGreen', menPhoto: 'teeShot', womenPhoto: 'womensDrive', icon: 'pencil', group: 'Coach tools', roles: ['coach'],
     render: (p) => <ScoreEntry {...p} start="for-player" onExit={() => p.go('home')} />,
   },
   {
@@ -139,7 +146,7 @@ export const SECTIONS = [
   },
 
   {
-    key: 'resume', label: 'Resume round', photo: 'yardageBook', womensPhoto: 'womensBunker', hidden: true,
+    key: 'resume', label: 'Resume round', photo: 'yardageBook', womenPhoto: 'womensBunker', hidden: true,
     render: (p) => <ScoreEntry {...p} start="resume" roundId={p.params.round} onExit={() => p.go('home')} />,
   },
 ]

@@ -24,7 +24,7 @@ def add_round(db, player_id=PLAYER, course_id=COURSE, number=0, holes=18, stroke
         "id": round_id, "player_id": player_id, "course_id": course_id, "round_type": "team",
         "started_at": when, "completed_at": when if completed else None, "is_qualifying": False,
         "lineup_entry_id": None, "event_id": None, "event_team_id": None, "marked_by": None,
-        "courses": {"name": "Home"}, "players": {"full_name": "Player One"},
+        "courses": {"name": "Home"}, "players": {"full_name": "Player One", "team": "men"},
         "summary_strokes": None, "summary_par": None, "summary_putts": None, "summary_course_name": None,
         "summary_gir_hit": None, "summary_gir_total": None,
         "summary_fairways_hit": None, "summary_fairways_total": None, **columns,

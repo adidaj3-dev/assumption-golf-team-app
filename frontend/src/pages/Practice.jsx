@@ -22,7 +22,7 @@ async function authedFetch(path, options = {}) {
 }
 
 // `combine` opens straight on one combine, for the player themselves.
-function Combines({ player, combine }) {
+function Combines({ player, combine, onTeam }) {
   const [view, setView] = useState('selectPlayer') // 'selectPlayer', 'list', 'rules', 'entry', 'result'
   const [teamPlayers, setTeamPlayers] = useState(null)
   const [targetPlayer, setTargetPlayer] = useState(null)
@@ -46,6 +46,7 @@ function Combines({ player, combine }) {
 
   function pickTargetPlayer(p) {
     setTargetPlayer(p)
+    if (player.role === 'coach') onTeam?.(p.team || 'all')
     setView('list')
   }
 
@@ -357,7 +358,7 @@ const styles = {
 
 
 // The Practice tab: scored Combines and the Drill library, side by side.
-export default function Practice({ player, combine }) {
+export default function Practice({ player, combine, onTeam }) {
   const [section, setSection] = useState('combines')
   return (
     <>
@@ -375,7 +376,7 @@ export default function Practice({ player, combine }) {
           Drills
         </button>
       </div>
-      {section === 'combines' ? <Combines player={player} combine={combine} /> : <Drills player={player} />}
+      {section === 'combines' ? <Combines player={player} combine={combine} onTeam={onTeam} /> : <Drills player={player} />}
     </>
   )
 }
