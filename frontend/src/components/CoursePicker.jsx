@@ -27,9 +27,25 @@ async function api(path, options = {}) {
   return res.json()
 }
 
+// Every tee box is saved as its own course row. Shows them as one course each,
+// in the order given; tapping one with several tees asks which.
+function byCourse(rows) {
+  const groups = new Map()
+  for (const c of rows) {
+    const key = c.external_id || c.id
+    if (!groups.has(key)) {
+      const suffix = c.tee_name ? ` · ${c.tee_name} (${c.gender === 'female' ? 'Women' : 'Men'})` : ''
+      const label = suffix && c.name.endsWith(suffix) ? c.name.slice(0, -suffix.length) : c.name
+      groups.set(key, { key, label, city: c.city, state: c.state, rows: [] })
+    }
+    groups.get(key).rows.push(c)
+  }
+  return [...groups.values()]
+}
+
 // Searchable course picker. Type a name; saved courses show first, then the
 // national course database. Picking an online course asks which tee box, then
-// copies it into the app's own database so it's a saved course from then on.
+// copies the course with every tee into the app's own database.
 //
 //   value      currently selected course id ('' if none)
 //   savedCourses  [{id, name}] already in the app — shown before you type
@@ -127,9 +143,21 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
     }
   }
 
+  function openSaved(group) {
+    if (group.rows.length === 1) {
+      choose({ id: group.rows[0].id, name: group.rows[0].name })
+      return
+    }
+    const tees = group.rows.map((c) => ({ ...c, local_course_id: c.id, local_name: c.name }))
+    // Men's tees first, longest first.
+    tees.sort((a, b) => (a.gender === 'female') - (b.gender === 'female') || (b.course_rating || 0) - (a.course_rating || 0))
+    setError(null)
+    setOpenCourse({ external_id: group.rows[0].external_id, label: group.label, tees })
+  }
+
   async function pickTee(tee) {
     if (tee.local_course_id) {
-      choose({ id: tee.local_course_id, name: `${openCourse.label} · ${tee.tee_name}` })
+      choose({ id: tee.local_course_id, name: tee.local_name || `${openCourse.label} · ${tee.tee_name}` })
       return
     }
     setError(null)
@@ -168,7 +196,8 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
 
   // Newest first, so a course you just added is right at the top.
   const recentFirst = [...savedCourses].sort((a, b) => (b.created_at || '9').localeCompare(a.created_at || '9'))
-  const showSaved = results ? results.saved : showAll ? recentFirst : recentFirst.slice(0, 8)
+  const groups = byCourse(results ? results.saved : recentFirst)
+  const showSaved = results || showAll ? groups : groups.slice(0, 8)
   const showSavedHeading = !openCourse && showSaved.length > 0
 
   return (
@@ -218,15 +247,19 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
           {showSavedHeading && (
             <div style={styles.panel}>
               <div style={styles.panelTitle}>{results ? 'Saved courses' : 'Your courses (newest first)'}</div>
-              {showSaved.map((c) => (
-                <button key={c.id} type="button" style={styles.row} onClick={() => choose({ id: c.id, name: c.name })}>
-                  <span style={styles.rowMain}>{c.name}</span>
-                  {(c.city || c.state) && <span style={styles.rowSub}>{[c.city, c.state].filter(Boolean).join(', ')}</span>}
+              {showSaved.map((g) => (
+                <button key={g.key} type="button" style={styles.row} onClick={() => openSaved(g)}>
+                  <span style={styles.rowMain}>{g.rows.length === 1 ? g.rows[0].name : g.label}</span>
+                  {(g.city || g.rows.length > 1) && (
+                    <span style={styles.rowSub}>
+                      {[[g.city, g.state].filter(Boolean).join(', '), g.rows.length > 1 && `${g.rows.length} tees`].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </button>
               ))}
-              {!results && savedCourses.length > 8 && (
+              {!results && groups.length > 8 && (
                 <button type="button" style={styles.linkBtn} onClick={() => setShowAll(!showAll)}>
-                  {showAll ? 'Show fewer' : `Show all ${savedCourses.length} saved courses`}
+                  {showAll ? 'Show fewer' : `Show all ${groups.length} saved courses`}
                 </button>
               )}
             </div>
