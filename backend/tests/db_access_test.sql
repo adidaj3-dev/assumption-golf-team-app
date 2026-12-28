@@ -57,6 +57,17 @@ from unnest(array['players', 'rounds', 'hole_scores', 'combine_sessions']) t;
 select pg_temp.expect('anon cannot delete from ' || t, pg_temp.try('anon', null, 'delete from ' || t), 'denied')
 from unnest(array['courses', 'holes', 'tournaments', 'rounds', 'hole_scores', 'combine_sessions', 'rounds_admin_view']) t;
 
+select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_temp.try(who, null, format(verb, t)), 'denied')
+from unnest(array['sim_settings', 'bay_bookings', 'sim_combines', 'sim_tournaments', 'sim_rounds']) t,
+     unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
+
+-- The one sim bay
+insert into bay_bookings (starts_at, ends_at) values ('2027-01-12 18:00-05', '2027-01-12 20:00-05'), ('2027-01-12 20:00-05', '2027-01-12 21:00-05');
+do $$ begin
+    insert into bay_bookings (starts_at, ends_at) values ('2027-01-12 19:59-05', '2027-01-12 20:01-05');
+    raise exception 'FAIL: the bay was double-booked';
+exception when exclusion_violation then null; end $$;
+
 -- Player
 select pg_temp.expect('player reads own ' || t, pg_temp.try('authenticated', :'ann', 'select 1 from ' || t), '1')
 from unnest(array['players', 'rounds', 'hole_scores', 'combine_sessions']) t;

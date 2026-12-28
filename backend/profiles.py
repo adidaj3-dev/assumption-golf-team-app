@@ -9,13 +9,13 @@ are looked up through `main.` at call time for that reason.
 Two rules everything here follows:
   1. Notes and swing videos are private to the player and the coach. Not
      teammates, not captains, and never the athletic department link.
-  2. The athletic department link is an explicit list of read-only pages
-     (see "Athletic department link" below). New features are invisible to
-     it until someone adds them there on purpose.
+  2. The athletic department link is an explicit list of pages, read-only
+     apart from booking open bay time (see "Athletic department link" below).
+     New features are invisible to it until someone adds them there on purpose.
 """
 import os
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID, uuid4
 
@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 import main
 import roster_site
+import sim
 
 router = APIRouter()
 
@@ -430,8 +431,10 @@ def turn_off_athletics_link(player=Depends(main.get_current_player)):
 # ---------------------------------------------------------------------------
 # Athletic department link: what it can see
 #
-# GET only, checked against the token on every request. Each page picks out
-# the fields it returns. Do not add notes, videos, or anything that writes.
+# Checked against the token on every request. Each page picks out the fields
+# it returns. Everything is GET except booking open bay time, which the coach
+# asked for, and cancelling that same booking. Do not add notes, videos, or
+# anything else that writes.
 # ---------------------------------------------------------------------------
 
 # Passed to the app's own page functions. Matches no player and has no role
@@ -546,6 +549,42 @@ def public_drills():
         _pick(d, "id", "title", "category", "level", "problem", "goal", "duration_minutes", "video_url")
         for d in main.list_drills(player=VIEWER)
     ]
+
+
+@public.get("/players/{player_id}/season-averages")
+def public_season_averages(player_id: UUID):
+    return sim.player_season_averages(player_id, VIEWER)
+
+
+@public.get("/sim/bay")
+def public_bay(start: date, days: int = 7):
+    sim._check_days(days)
+    return sim._bay_week(start, days, None)
+
+
+@public.post("/sim/bay")
+def public_book_bay(body: sim.GuestBookingIn):
+    return sim.book_as_guest(body)
+
+
+@public.post("/sim/bay/{booking_id}/cancel")
+def public_cancel_bay(booking_id: UUID, body: sim.GuestCancelIn):
+    return sim.cancel_as_guest(booking_id, body)
+
+
+@public.get("/sim/standings")
+def public_sim_standings():
+    return sim.sim_standings(VIEWER)
+
+
+@public.get("/sim/tournaments")
+def public_sim_tournaments():
+    return sim.list_sim_tournaments(None, VIEWER)
+
+
+@public.get("/sim/tournaments/{tournament_id}")
+def public_sim_tournament(tournament_id: UUID):
+    return sim.get_sim_tournament(tournament_id, VIEWER)
 
 
 router.include_router(public)

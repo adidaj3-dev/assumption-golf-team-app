@@ -33,7 +33,7 @@ const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' 
 
 export function TournamentForm({ season, tournament, team, day, onSaved, onCancel }) {
   const [form, setForm] = useState(() => tournament || {
-    team: team === 'women' ? 'women' : 'men', name: '', host: '', course_name: '', course_par: '',
+    team: team === 'women' ? 'women' : 'men', name: '', host: '', course_name: '', course_par: '', course_rating: '',
     location: '', start_date: defaultDay(season, day), end_date: '', status: 'scheduled', notes: '',
   })
   const { saving, error, save } = useSave(onSaved)
@@ -48,6 +48,7 @@ export function TournamentForm({ season, tournament, team, day, onSaved, onCance
       host: textOrNull(form.host),
       course_name: textOrNull(form.course_name),
       course_par: numberOrNull(form.course_par),
+      course_rating: numberOrNull(form.course_rating),
       location: textOrNull(form.location),
       start_date: form.start_date,
       end_date: form.end_date || null,
@@ -77,7 +78,10 @@ export function TournamentForm({ season, tournament, team, day, onSaved, onCance
         <Field label="City"><input style={ui.input} value={form.location || ''} onChange={set('location')} /></Field>
         <Field label="Course par"><input type="number" inputMode="numeric" min="27" max="80" style={ui.input} value={form.course_par ?? ''} onChange={set('course_par')} /></Field>
       </div>
-      <Field label="Host school"><input style={ui.input} value={form.host || ''} onChange={set('host')} /></Field>
+      <div style={ui.pair}>
+        <Field label="Host school"><input style={ui.input} value={form.host || ''} onChange={set('host')} /></Field>
+        <Field label="Course rating"><input type="number" inputMode="decimal" min="50" max="90" step="0.1" style={ui.input} value={form.course_rating ?? ''} onChange={set('course_rating')} placeholder="Optional" /></Field>
+      </div>
       <Field label="Notes for the team"><textarea rows={3} style={ui.input} value={form.notes || ''} onChange={set('notes')} /></Field>
       {tournament && (
         <Field label="Status">
@@ -284,8 +288,8 @@ export function EventForm({ season, event, player, team, day, onSaved, onCancel 
   )
 }
 
-export function SeasonForm({ season, onSaved, onCancel }) {
-  const [form, setForm] = useState(season || { kind: 'fall', name: '', start_date: '', end_date: '' })
+export function SeasonForm({ season, kind = 'fall', onSaved, onCancel }) {
+  const [form, setForm] = useState(season || { kind, name: '', start_date: '', end_date: '' })
   const { saving, error, save } = useSave(onSaved)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
@@ -301,7 +305,7 @@ export function SeasonForm({ season, onSaved, onCancel }) {
       {!season && (
         <Choice
           label="Season"
-          options={[{ value: 'fall', label: 'Fall' }, { value: 'spring', label: 'Spring' }]}
+          options={[{ value: 'fall', label: 'Fall' }, { value: 'winter', label: 'Winter' }, { value: 'spring', label: 'Spring' }]}
           value={form.kind}
           onChange={(v) => setForm({ ...form, kind: v })}
         />

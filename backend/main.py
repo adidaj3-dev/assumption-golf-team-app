@@ -3818,6 +3818,7 @@ class ScheduleTournamentIn(BaseModel):
     host: Optional[str] = None
     course_name: Optional[str] = None
     course_par: Optional[int] = None
+    course_rating: Optional[float] = Field(default=None, ge=50, le=90)
     location: Optional[str] = None
     start_date: date
     end_date: Optional[date] = None  # left out = a one-day tournament
@@ -3927,7 +3928,9 @@ def update_season(season_id: UUID, body: SeasonIn, player=Depends(get_current_pl
     payload = _season_payload(body, season_id)
 
     start, end = payload["start_date"], payload["end_date"]
-    for table, what in (("schedule_tournaments", "A tournament"), ("calendar_events", "An event")):
+    for table, what in (
+        ("schedule_tournaments", "A tournament"), ("calendar_events", "An event"), ("sim_tournaments", "A sim tournament"),
+    ):
         outside = (
             supabase.table(table).select("id").eq("season_id", str(season_id))
             .or_(f"start_date.lt.{start},end_date.gt.{end}").limit(1).execute().data
@@ -4447,6 +4450,10 @@ def load_starter_library(player=Depends(get_current_player)):
 
 # Player profiles, private notes, swing videos and the athletic department
 # link. Included last because profiles.py uses the functions defined above.
+import sim  # noqa: E402
+
+app.include_router(sim.router)
+
 import profiles  # noqa: E402
 
 app.include_router(profiles.router)

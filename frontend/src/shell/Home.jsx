@@ -58,7 +58,7 @@ export default function Home({ player, season, go }) {
   )
 }
 
-function Band({ icon, title, note, live, onClick }) {
+export function Band({ icon, title, note, live, onClick }) {
   return (
     <button className={`band${live ? ' band-live' : ''}`} onClick={onClick}>
       <span className="band-icon"><Icon name={icon} size={26} /></span>

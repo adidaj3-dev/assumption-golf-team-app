@@ -21,7 +21,8 @@ async function authedFetch(path, options = {}) {
   return res.json()
 }
 
-function Combines({ player }) {
+// `combine` opens straight on one combine, for the player themselves.
+function Combines({ player, combine }) {
   const [view, setView] = useState('selectPlayer') // 'selectPlayer', 'list', 'rules', 'entry', 'result'
   const [teamPlayers, setTeamPlayers] = useState(null)
   const [targetPlayer, setTargetPlayer] = useState(null)
@@ -33,7 +34,14 @@ function Combines({ player }) {
 
   useEffect(() => {
     authedFetch('/team/players').then(setTeamPlayers).catch((err) => setError(err.message))
-    authedFetch('/combines').then(setCombines).catch((err) => setError(err.message))
+    authedFetch('/combines').then((all) => {
+      setCombines(all)
+      const wanted = all.find((c) => c.slug === combine)
+      if (wanted) {
+        setTargetPlayer(player)
+        openRules(wanted)
+      }
+    }).catch((err) => setError(err.message))
   }, [])
 
   function pickTargetPlayer(p) {
@@ -349,7 +357,7 @@ const styles = {
 
 
 // The Practice tab: scored Combines and the Drill library, side by side.
-export default function Practice({ player }) {
+export default function Practice({ player, combine }) {
   const [section, setSection] = useState('combines')
   return (
     <>
@@ -367,7 +375,7 @@ export default function Practice({ player }) {
           Drills
         </button>
       </div>
-      {section === 'combines' ? <Combines player={player} /> : <Drills player={player} />}
+      {section === 'combines' ? <Combines player={player} combine={combine} /> : <Drills player={player} />}
     </>
   )
 }
