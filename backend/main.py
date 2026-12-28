@@ -250,8 +250,12 @@ def create_course(course: CourseIn, player=Depends(get_current_player)):
 @app.get("/courses")
 def list_courses():
     """Lists all courses — used to populate the course picker before starting a round."""
-    courses = supabase.table("courses").select("id, name, created_at").order("name").execute().data
-    return courses
+    # Every tee box is its own row, so this passes Supabase's 1,000-row page quickly.
+    return _fetch_all(
+        lambda: supabase.table("courses")
+        .select("id, name, created_at, external_id, tee_name, gender, city, state, course_rating, slope_rating")
+        .order("name").order("id")
+    )
 
 
 @app.get("/courses/{course_id}")
@@ -387,10 +391,10 @@ def course_search(q: str, online: bool = False, player=Depends(get_current_playe
         return {"saved": [], "online": [], "online_enabled": bool(GOLF_COURSE_API_KEY), "online_error": None}
     saved = (
         supabase.table("courses")
-        .select("id, name, city, state, tee_name, course_rating, slope_rating")
+        .select("id, name, external_id, gender, city, state, tee_name, course_rating, slope_rating")
         .ilike("name", f"%{q}%")
         .order("name")
-        .limit(15)
+        .limit(200)  # one row per tee box, and one course can have more than 20
         .execute()
         .data
     )
@@ -434,61 +438,67 @@ class CourseImportIn(BaseModel):
 
 @app.post("/course-import")
 def course_import(body: CourseImportIn, player=Depends(get_current_player)):
-    """Copies one tee box of an online course into our own database (once)."""
+    """Copies an online course, with every tee box, into our own database and
+    returns the tee that was picked. Tees already saved are left alone, so
+    picking a missing tee also completes a course saved with only some."""
     gender = "female" if body.gender.lower().startswith("f") else "male"
+    picked = (body.tee_name, gender)
 
-    def existing():
+    def saved_tees():
         rows = (
-            supabase.table("courses")
-            .select("id, name")
-            .eq("external_id", body.external_id)
-            .eq("tee_name", body.tee_name)
-            .eq("gender", gender)
-            .execute()
-            .data
+            supabase.table("courses").select("id, name, tee_name, gender").eq("external_id", body.external_id).execute().data
         )
-        return rows[0] if rows else None
+        return {(r["tee_name"], r["gender"]): {"id": r["id"], "name": r["name"]} for r in rows}
 
-    found = existing()
-    if found:
-        return found
+    saved = saved_tees()
+    if picked in saved:
+        return saved[picked]
 
     course = _fetch_online_course(body.external_id)
-    tee = next((t for t in _normalized_tees(course) if t["tee_name"] == body.tee_name and t["gender"] == gender), None)
-    if not tee:
+    tees = _normalized_tees(course)
+    if not any((t["tee_name"], t["gender"]) == picked for t in tees):
         raise HTTPException(404, "That tee box wasn't found for this course.")
+    tees.sort(key=lambda t: (t["tee_name"], t["gender"]) != picked)  # the picked tee first
 
     club, cname = course.get("club_name"), course.get("course_name")
     base = club or cname or "Course"
     if cname and club and cname != club:
         base = f"{club} — {cname}"
     loc = course.get("location") or {}
-    try:
-        row = supabase.table("courses").insert({
-            "name": f"{base} · {tee['tee_name']} ({'Women' if gender == 'female' else 'Men'})",
-            "created_by": player["id"],
-            "external_id": body.external_id,
-            "tee_name": tee["tee_name"],
-            "gender": gender,
-            "club_name": club,
-            "city": loc.get("city"),
-            "state": loc.get("state"),
-            "country": loc.get("country"),
-            "course_rating": tee["course_rating"],
-            "slope_rating": tee["slope_rating"],
-        }).execute().data[0]
-    except Exception:
-        # Two people importing the same tee at once — the unique index lets one win.
-        found = existing()
-        if found:
-            return found
-        raise
-    try:
-        supabase.table("holes").insert(_holes_payload(row["id"], tee["tee_name"], tee["holes"])).execute()
-    except Exception:
-        supabase.table("courses").delete().eq("id", row["id"]).execute()
-        raise
-    return {"id": row["id"], "name": row["name"]}
+
+    for tee in tees:
+        key = (tee["tee_name"], tee["gender"])
+        if key in saved:
+            continue
+        row = None
+        try:
+            row = supabase.table("courses").insert({
+                "name": f"{base} · {tee['tee_name']} ({'Women' if tee['gender'] == 'female' else 'Men'})",
+                "created_by": player["id"],
+                "external_id": body.external_id,
+                "tee_name": tee["tee_name"],
+                "gender": tee["gender"],
+                "club_name": club,
+                "city": loc.get("city"),
+                "state": loc.get("state"),
+                "country": loc.get("country"),
+                "course_rating": tee["course_rating"],
+                "slope_rating": tee["slope_rating"],
+            }).execute().data[0]
+            supabase.table("holes").insert(_holes_payload(row["id"], tee["tee_name"], tee["holes"])).execute()
+            saved[key] = {"id": row["id"], "name": row["name"]}
+        except Exception:
+            if row:
+                supabase.table("courses").delete().eq("id", row["id"]).execute()  # no half-saved tees
+            if key != picked:
+                logging.getLogger("uvicorn.error").warning("Couldn't save tee %s of course %s", key, body.external_id)
+                continue  # the picked tee is what the player is waiting for
+            # Two people importing the same tee at once — the unique index lets one win.
+            found = saved_tees().get(picked)
+            if row or not found:
+                raise
+            saved[picked] = found
+    return saved[picked]
 
 
 # ---------------------------------------------------------------------------
