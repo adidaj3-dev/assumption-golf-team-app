@@ -49,6 +49,12 @@ meetings. Players see it read-only under Schedule. The coach sets it up under Ed
 event at a time or as a weekly repeat; captains can add and edit events there, but not tournaments
 or season dates. The coach posts tournament results, which everyone sees for the whole year.
 
+**Winter / Sim:** the coach sets the sim bay's schedule, then opens booking so players and
+administrators can take the open time. Each team has weekly combines and a weekly sim tournament,
+with running leaderboards for the men and women. Sim scores become outdoor scores by adding strokes
+the coach can change (4 for men and 2 for women to start), and the app checks those numbers against
+fall tournament scores. Each player's winter average opens their spring, counting as 3 rounds.
+
 **Tournament scores:** once a tournament is over and the school posts its recap on
 assumptiongreyhounds.com, each player's rounds fill in on their own and count in their stats and
 rankings. The coach can review, fix or type them in from the tournament's page. Scoreboard's terms
@@ -61,8 +67,8 @@ the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off
 player and the coach and swing videos uploaded from the range. Only that player and the coach can
 see the notes and videos.
 
-**For the athletic department:** one no-login, view-only link to every player's profile, rounds
-and standings. The coach creates, replaces or turns it off from Player Profiles.
+**For the athletic department:** one no-login link to every player's profile, rounds and standings,
+view-only except for booking open time in the sim bay. The coach creates, replaces or turns it off from Player Profiles.
 
 ## Built with
 

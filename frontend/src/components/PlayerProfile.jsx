@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Scorecard from '../pages/Scorecard.jsx'
 import { Headshot } from './RosterGrid.jsx'
 import PlayerNotes from './PlayerNotes.jsx'
+import SeasonAverages from './SeasonAverages.jsx'
 import PlayerVideos from './PlayerVideos.jsx'
 import { colors } from '../theme.js'
 import { shared } from '../ui.js'
@@ -91,7 +92,12 @@ export default function PlayerProfile({ api, playerId, isCoach = false, onBack, 
             ))}
           </div>
 
-          {tab === 'stats' && <StatsTab api={api} playerId={playerId} />}
+          {tab === 'stats' && (
+            <>
+              <SeasonAverages api={api} playerId={playerId} style={ui.card} />
+              <StatsTab api={api} playerId={playerId} />
+            </>
+          )}
           {tab === 'rounds' && <RoundsTab api={api} playerId={playerId} onOpen={setRoundId} />}
           {tab === 'combines' && <CombinesTab api={api} playerId={playerId} />}
           {tab === 'notes' && <PlayerNotes api={api} playerId={playerId} isCoach={isCoach} />}
@@ -127,7 +133,7 @@ function StatsTab({ api, playerId }) {
   return (
     <>
       <div style={ui.card}>
-        <h3 style={ui.h3}>Season averages</h3>
+        <h3 style={ui.h3}>All rounds</h3>
         <div style={styles.statGrid}>
           <Stat label="Scoring" value={toPar(s.scoring_avg_to_par)} />
           <Stat label="Qualifying" value={toPar(s.qualifying_avg_to_par)} />

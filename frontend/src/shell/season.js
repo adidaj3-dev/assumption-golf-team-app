@@ -9,10 +9,10 @@ export const SEASONS = [
 
 const STORAGE_KEY = 'season'
 
-// Used until the season dates load. Winter is only a placeholder for now, so
-// the app never opens on it by itself.
+// Used until the season dates load.
 function seasonForDate(date) {
-  return date.getMonth() >= 6 && date.getMonth() <= 10 ? 'fall' : 'spring'
+  const month = date.getMonth() + 1
+  return month >= 7 && month <= 10 ? 'fall' : month >= 11 || month <= 2 ? 'winter' : 'spring'
 }
 
 function savedChoice() {
@@ -32,7 +32,7 @@ export function useSeasonState(signedIn) {
   }, [signedIn])
 
   return useMemo(() => {
-    const current = rows.find((r) => r.is_current && r.kind !== 'winter')
+    const current = rows.find((r) => r.is_current)
     const kind = chosen || current?.kind || seasonForDate(new Date())
     const ofKind = rows
       .filter((r) => r.kind === kind)

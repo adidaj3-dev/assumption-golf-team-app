@@ -4,6 +4,8 @@ import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
 import TeamRoster from './TeamRoster.jsx'
 import CombinesDashboard from './CombinesDashboard.jsx'
+import { api } from '../api.js'
+import SeasonAverages from '../components/SeasonAverages.jsx'
 import { shared } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
@@ -119,6 +121,7 @@ export default function Stats({ player }) {
   return (
     <div style={styles.page}>
       <h2>My Stats</h2>
+      <SeasonAverages api={api} playerId={player.id} style={{ margin: '1rem 0 1.75rem' }} />
 
       {!stats.rounds_played ? (
         <p>No completed rounds yet — finish a round to see your stats here.</p>

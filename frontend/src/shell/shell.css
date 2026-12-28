@@ -158,9 +158,6 @@
 .resume { justify-content: space-between; min-height: 4rem; padding-left: 1.1rem; background: var(--season); }
 .resume small { color: #00203e; }
 
-.winter-plan { margin: 0; }
-.winter-plan ul { margin: 0; padding-left: 1.1rem; }
-.winter-plan li { margin-top: 0.5rem; }
 
 /* Bottom bar (phones) */
 .bottombar {

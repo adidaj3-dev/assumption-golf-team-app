@@ -1,3 +1,4 @@
+import BaySchedule from '../pages/BaySchedule.jsx'
 import CoachDashboard from '../pages/CoachDashboard.jsx'
 import CourseSetup from '../pages/CourseSetup.jsx'
 import Lineup from '../pages/Lineup.jsx'
@@ -10,8 +11,11 @@ import SeasonCalendar from '../pages/SeasonCalendar.jsx'
 import Standings from '../pages/Standings.jsx'
 import Stats from '../pages/Stats.jsx'
 import Tournaments from '../pages/Tournaments.jsx'
+import WinterCombines from '../pages/WinterCombines.jsx'
+import WinterSettings from '../pages/WinterSettings.jsx'
+import WinterTournaments from '../pages/WinterTournaments.jsx'
 import Home from './Home.jsx'
-import { WinterHome } from './Placeholders.jsx'
+import WinterHome from './WinterHome.jsx'
 
 // Every section of the signed-in app. This list drives the sidebar, the phone
 // menu and the bottom bar, so a new section only needs an entry here.
@@ -28,12 +32,26 @@ import { WinterHome } from './Placeholders.jsx'
 //   bottom   short label in the phone's bottom bar
 //   hidden   can be opened with go(), but is not listed in the menus
 const MAIN = ['fall', 'spring']
+const WINTER = ['winter']
 const ALL = ['fall', 'spring', 'winter']
 
 export const SECTIONS = [
   {
     key: 'home', label: 'Home', photo: 'campus', shade: 'home', icon: 'home', bottom: 'Home', seasons: ALL,
     render: (p) => (p.season.kind === 'winter' ? <WinterHome {...p} /> : <Home {...p} />),
+  },
+
+  {
+    key: 'bay', label: 'Bay Schedule', photo: 'fullSwing', icon: 'calendar', bottom: 'Bay', group: 'Winter', seasons: WINTER,
+    render: (p) => <BaySchedule player={p.player} go={p.go} />,
+  },
+  {
+    key: 'sim-tournament', label: 'Weekly Tournament', photo: 'teamWin', icon: 'trophy', bottom: 'Tournament', group: 'Winter', seasons: WINTER,
+    render: (p) => <WinterTournaments player={p.player} tournamentId={p.params.tournament} go={p.go} />,
+  },
+  {
+    key: 'sim-combines', label: 'Weekly Combines', photo: 'followThrough', icon: 'target', group: 'Winter', seasons: WINTER,
+    render: (p) => <WinterCombines player={p.player} go={p.go} />,
   },
 
   {
@@ -79,7 +97,7 @@ export const SECTIONS = [
 
   {
     key: 'training', label: 'Combines & Drills', photo: 'followThrough', icon: 'target', group: 'Improve', seasons: ALL,
-    render: (p) => <Practice player={p.player} />,
+    render: (p) => <Practice player={p.player} combine={p.params.combine} />,
   },
   {
     key: 'stats', label: 'My Stats', photo: 'readingPutt', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,
@@ -90,6 +108,10 @@ export const SECTIONS = [
     render: (p) => <Profiles player={p.player} />,
   },
 
+  {
+    key: 'winter-settings', label: 'Winter Settings', photo: 'fullSwing', icon: 'pencil', group: 'Coach tools', roles: ['coach'], seasons: WINTER,
+    render: () => <WinterSettings />,
+  },
   {
     key: 'edit-calendar', label: 'Edit Calendar', photo: 'carryingBag', icon: 'calendar', group: 'Coach tools', roles: ['coach', 'captain'],
     render: (p) => (
