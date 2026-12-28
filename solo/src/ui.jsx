@@ -5,15 +5,17 @@ const PATHS = {
   chart: 'M4 20h16M7 20v-6M12 20V5M17 20v-9',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+  chat: 'M4 5h16v11H10l-4.5 4V16H4z',
+  video: 'M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5',
   back: 'M19 12H5M11 6l-6 6 6 6',
-  arrow: 'M5 12h14M13 6l6 6-6 6',
+  arrow: 'M9 6l6 6-6 6',
 }
 
 export function Icon({ name, size = 22 }) {
   return (
     <svg
       width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
     >
       <path d={PATHS[name]} />
     </svg>
@@ -39,9 +41,10 @@ export function Page({ title, back, action, children }) {
   )
 }
 
-export function Row({ href, title, sub, end }) {
+export function Row({ href, icon, title, sub, end, live }) {
   return (
-    <a className="row" href={`#${href}`}>
+    <a className={live ? 'row live' : 'row'} href={`#${href}`}>
+      {icon && <span className="row-icon"><Icon name={icon} /></span>}
       <span className="row-text"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
       {end != null && <span className="row-end">{end}</span>}
       <Icon name="arrow" size={18} />
@@ -63,6 +66,14 @@ export function Choices({ label, options, value, onChange }) {
       {options.map(([v, text]) => (
         <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
       ))}
+    </div>
+  )
+}
+
+export function Tabs({ items, current }) {
+  return (
+    <div className="choices">
+      {items.map(([path, text]) => <a key={path} href={`#${path}`} aria-current={path === current ? 'page' : undefined}>{text}</a>)}
     </div>
   )
 }

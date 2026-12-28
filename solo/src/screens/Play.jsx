@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { firstOpenHole, formatToPar, greenHit, range, scoreName, summarize } from '../golf.js'
+import { CLUBS, firstOpenHole, formatToPar, greenHit, PUTT_LENGTHS, range, scoreName, summarize } from '../golf.js'
 import { put, remove, useStore } from '../store.js'
 import { Icon, Page, Stats, swap } from '../ui.jsx'
 
@@ -9,7 +9,8 @@ const FEWEST = 9 // score buttons shown before "More"
 // Hole-by-hole scoring. With editHole (counted from 1) it fixes that one hole
 // of a finished round and goes back to the scorecard.
 export default function Play({ id, editHole }) {
-  const round = useStore().rounds.find((r) => r.id === id)
+  const { rounds, trackers } = useStore()
+  const round = rounds.find((r) => r.id === id)
   const [index, setIndex] = useState(() => {
     if (!round) return 0
     if (editHole) return Math.min(Math.max(Number(editHole) || 1, 1), round.holes.length) - 1
@@ -28,8 +29,7 @@ export default function Play({ id, editHole }) {
 
   function withHole() {
     if (!form.strokes) return round
-    const score = { strokes: form.strokes, putts: form.putts, fairway: hole.par === 3 ? null : form.fairway }
-    return { ...round, scores: round.scores.map((s, i) => (i === index ? score : s)) }
+    return { ...round, scores: round.scores.map((s, i) => (i === index ? form : s)) }
   }
 
   function show(i, from) {
@@ -102,6 +102,7 @@ export default function Play({ id, editHole }) {
   const showAll = more || form.strokes > FEWEST
   // At least one stroke gets the ball to the green, so putts stay under strokes.
   const tooMany = (putts) => form.strokes != null && putts >= form.strokes
+  const set = (change) => setForm({ ...form, ...change })
   const pickStrokes = (strokes) => setForm({ ...form, strokes, putts: form.putts != null && form.putts >= strokes ? null : form.putts })
   const green = greenHit(form.strokes ? form : null, hole.par)
 
@@ -135,12 +136,27 @@ export default function Play({ id, editHole }) {
         ))}
       </Question>
 
-      {hole.par > 3 && (
-        <Question label="Fairway hit" columns={2} inline>
-          {[[true, 'Yes'], [false, 'No']].map(([value, text]) => (
-            <button key={text} aria-pressed={form.fairway === value} onClick={() => setForm({ ...form, fairway: form.fairway === value ? null : value })}>{text}</button>
-          ))}
-        </Question>
+      {trackers.firstPutt && form.putts > 0 && (
+        <Pick label="First putt, feet" value={form.firstPutt} options={PUTT_LENGTHS.map((l) => [l, l])} onChange={(firstPutt) => set({ firstPutt })} />
+      )}
+
+      {hole.par > 3 && (trackers.direction ? (
+        <Pick
+          label="Fairway" value={form.fairway ? 'hit' : form.miss} options={[['left', 'Left'], ['hit', 'Hit'], ['right', 'Right']]}
+          onChange={(v) => set({ fairway: v == null ? null : v === 'hit', miss: v === 'hit' ? null : v })}
+        />
+      ) : (
+        <Pick inline label="Fairway hit" value={form.fairway} options={[[true, 'Yes'], [false, 'No']]} onChange={(fairway) => set({ fairway, miss: null })} />
+      ))}
+
+      {trackers.club && hole.par > 3 && (
+        <Pick label="Club off the tee" value={form.club} options={CLUBS.map((c) => [c, c])} onChange={(club) => set({ club })} />
+      )}
+      {trackers.sand && (
+        <Pick label="Greenside bunker" hint="Leave blank if you were not in one" value={form.sand} options={[[true, 'Up and down'], [false, 'Not saved']]} onChange={(sand) => set({ sand })} />
+      )}
+      {trackers.penalties && (
+        <Pick label="Penalty strokes" hint="Leave blank if none" value={form.penalties} options={[1, 2, 3, 4].map((n) => [n, n])} onChange={(penalties) => set({ penalties })} />
       )}
 
       <p className="green-note" aria-live="polite">
@@ -155,10 +171,21 @@ export default function Play({ id, editHole }) {
   )
 }
 
-function Question({ label, columns, inline, children }) {
+// One choice, or none: tapping the chosen one again clears it.
+function Pick({ label, hint, inline, value, options, onChange }) {
+  return (
+    <Question label={label} hint={hint} columns={options.length} inline={inline}>
+      {options.map(([v, text]) => (
+        <button key={String(v)} aria-pressed={value === v} onClick={() => onChange(value === v ? null : v)}>{text}</button>
+      ))}
+    </Question>
+  )
+}
+
+function Question({ label, hint, columns, inline, children }) {
   return (
     <section className={inline ? 'question inline' : 'question'} role="group" aria-label={label}>
-      <h2>{label}</h2>
+      <h2>{label}{hint && <small>{hint}</small>}</h2>
       <div className="tiles" style={{ '--columns': columns }}>{children}</div>
     </section>
   )

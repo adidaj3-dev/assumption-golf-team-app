@@ -3,7 +3,7 @@ import COMBINES from '../combines.json'
 import DRILLS from '../drills.json'
 import { combinePoints, combineShots, combineUnit } from '../golf.js'
 import { newId, put, remove, useStore } from '../store.js'
-import { Choices, Page, Row, shortDate } from '../ui.jsx'
+import { Choices, Page, Row, shortDate, Tabs } from '../ui.jsx'
 
 const CATEGORIES = [
   ['putting', 'Putting'], ['short_game', 'Short game'], ['wedges', 'Wedges'], ['irons', 'Irons'], ['driving', 'Driving'],
@@ -18,10 +18,7 @@ export function Practice({ tab }) {
   const drills = tab === 'drills'
   return (
     <Page title="Practice">
-      <div className="choices">
-        <a href="#/practice" aria-current={!drills ? 'page' : undefined}>Scored tests</a>
-        <a href="#/practice/drills" aria-current={drills ? 'page' : undefined}>Drills</a>
-      </div>
+      <Tabs items={[['/practice', 'Scored tests'], ['/practice/drills', 'Drills']]} current={drills ? '/practice/drills' : '/practice'} />
       {drills ? <DrillList /> : <CombineList />}
     </Page>
   )
@@ -42,7 +39,8 @@ function CombineList() {
 
 export function Combine({ slug }) {
   const combine = COMBINES.find((c) => c.slug === slug)
-  const history = newest(useStore().combines.filter((c) => c.slug === slug))
+  const { combines, role } = useStore()
+  const history = newest(combines.filter((c) => c.slug === slug))
   const [results, setResults] = useState(null) // null until started
   const [saved, setSaved] = useState(null)
   if (!combine) return <Page title="Test not found" back="/practice" />
@@ -91,14 +89,14 @@ export function Combine({ slug }) {
       <h2>Scoring</h2>
       {unit === 'completed'
         ? <p>A distance counts only when you make every putt from it.</p>
-        : <table className="mix"><tbody>{combine.results.map((r) => <tr key={r.code}><th scope="row">{r.label}</th><td>{r.points}</td></tr>)}</tbody></table>}
+        : <table className="list"><tbody>{combine.results.map((r) => <tr key={r.code}><th scope="row">{r.label}</th><td>{r.points}</td></tr>)}</tbody></table>}
       {combine.benchmarks.length > 0 && (
         <>
           <h2>How good players score</h2>
-          <table className="mix"><tbody>{combine.benchmarks.map((b) => <tr key={b.level}><th scope="row">{{ D1: 'College, Division I', D2: 'College, Division II', PGA: 'PGA Tour' }[b.level] || b.level}</th><td>{b.range}</td></tr>)}</tbody></table>
+          <table className="list"><tbody>{combine.benchmarks.map((b) => <tr key={b.level}><th scope="row">{{ D1: 'College, Division I', D2: 'College, Division II', PGA: 'PGA Tour' }[b.level] || b.level}</th><td>{b.range}</td></tr>)}</tbody></table>
         </>
       )}
-      <button className="primary" onClick={() => { setSaved(null); setResults(shots.map(() => null)); scrollTop() }}>Start</button>
+      {role === 'player' && <button className="primary" onClick={() => { setSaved(null); setResults(shots.map(() => null)); scrollTop() }}>Start</button>}
       <History list="combines" items={history.map((h) => ({ ...h, value: h.points }))} />
     </Page>
   )
@@ -139,7 +137,8 @@ function embedUrl(url) {
 
 export function Drill({ id }) {
   const drill = DRILLS.find((d) => d.id === id)
-  const history = newest(useStore().drillLogs.filter((l) => l.drillId === id))
+  const { drillLogs, role } = useStore()
+  const history = newest(drillLogs.filter((l) => l.drillId === id))
   const [value, setValue] = useState('')
   if (!drill) return <Page title="Drill not found" back="/practice/drills" />
 
@@ -165,7 +164,7 @@ export function Drill({ id }) {
       {(drill.scoring || drill.targets) && <h2>Scoring</h2>}
       {drill.scoring && <p>{drill.scoring}</p>}
       {drill.targets && <p><strong>Target:</strong> {drill.targets}</p>}
-      {drill.metric_label && (
+      {drill.metric_label && role === 'player' && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -186,17 +185,18 @@ export function Drill({ id }) {
 }
 
 function History({ list, items, best = Math.max(...items.map((i) => i.value)) }) {
+  const { role } = useStore()
   if (!items.length) return null
   return (
     <>
       <h2>Your results</h2>
       <p>Best: <strong>{best}</strong></p>
-      <table className="mix">
+      <table className="list">
         <tbody>
           {items.map((i) => (
             <tr key={i.id}>
               <th scope="row">{shortDate(i.at)}</th><td>{i.value}</td>
-              <td><button className="text" aria-label={`Delete result from ${shortDate(i.at)}`} onClick={() => { if (window.confirm('Delete this result?')) remove(list, i.id) }}>Delete</button></td>
+              {role === 'player' && <td><button className="text" aria-label={`Delete result from ${shortDate(i.at)}`} onClick={() => { if (window.confirm('Delete this result?')) remove(list, i.id) }}>Delete</button></td>}
             </tr>
           ))}
         </tbody>

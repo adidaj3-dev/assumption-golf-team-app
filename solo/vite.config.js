@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: 'High Roller Golf',
         start_url: '/',
         display: 'standalone',
-        background_color: '#150f2e',
-        theme_color: '#150f2e',
+        background_color: '#07060d',
+        theme_color: '#07060d',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
