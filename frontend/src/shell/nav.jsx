@@ -16,12 +16,15 @@ import { WinterHome } from './Placeholders.jsx'
 // Every section of the signed-in app. This list drives the sidebar, the phone
 // menu and the bottom bar, so a new section only needs an entry here.
 //
-//   render   gets { player, session, season, params, go, setBusy }
+//   render   gets { player, session, season, params, go, setBusy, onTeam }
 //            season = { kind: 'fall' | 'spring' | 'winter', label, id, startDate, endDate }
 //            go('key', { name: 'value' }) opens a section; values arrive in its params
 //   seasons  where it shows (default: fall and spring)
 //   roles    who sees it (default: everyone)
 //   photo    the picture behind it, from PHOTOS in theme.js
+//            onTeam('men' | 'women') swaps in womensPhoto when a page shows the women
+//   womensPhoto  used on the women's side and for women players
+//   shade    how the photo is darkened, see Backdrop.jsx
 //   bottom   short label in the phone's bottom bar
 //   hidden   can be opened with go(), but is not listed in the menus
 const MAIN = ['fall', 'spring']
@@ -29,7 +32,7 @@ const ALL = ['fall', 'spring', 'winter']
 
 export const SECTIONS = [
   {
-    key: 'home', label: 'Home', photo: 'campus', icon: 'home', bottom: 'Home', seasons: ALL,
+    key: 'home', label: 'Home', photo: 'campus', shade: 'home', icon: 'home', bottom: 'Home', seasons: ALL,
     render: (p) => (p.season.kind === 'winter' ? <WinterHome {...p} /> : <Home {...p} />),
   },
 
@@ -48,17 +51,17 @@ export const SECTIONS = [
     key: 'schedule', label: 'Schedule', photo: 'carryingBag', icon: 'calendar', bottom: 'Schedule', group: 'Season',
     render: (p) => (
       <SeasonCalendar
-        player={p.player} seasonId={p.season.id}
+        player={p.player} seasonId={p.season.id} onTeam={p.onTeam}
         onOpenEvent={(ev) => p.go('results', { event: ev.id })}
         onEdit={['coach', 'captain'].includes(p.player.role) ? (month) => p.go('edit-calendar', { month }) : null}
       />
     ),
   },
   {
-    key: 'results', label: 'Tournament Results', photo: 'teamWin', icon: 'trophy', bottom: 'Results', group: 'Season',
+    key: 'results', label: 'Tournament Results', photo: 'teamWin', shade: 'text', icon: 'trophy', bottom: 'Results', group: 'Season',
     render: (p) => (
       <Tournaments
-        player={p.player} seasonId={p.season.id} initialEventId={p.params.event}
+        player={p.player} seasonId={p.season.id} initialEventId={p.params.event} onTeam={p.onTeam}
         onPlayEvent={(ev) => p.go('play-event', { event: ev.id })}
       />
     ),
@@ -70,8 +73,8 @@ export const SECTIONS = [
     ),
   },
   {
-    key: 'standings', label: 'Standings', photo: 'fullSwing', icon: 'list', group: 'Season',
-    render: (p) => <Standings player={p.player} />,
+    key: 'standings', label: 'Standings', photo: 'teamWin', shade: 'text', icon: 'list', group: 'Season',
+    render: (p) => <Standings player={p.player} onTeam={p.onTeam} />,
   },
 
   {
@@ -91,7 +94,7 @@ export const SECTIONS = [
     key: 'edit-calendar', label: 'Edit Calendar', photo: 'carryingBag', icon: 'calendar', group: 'Coach tools', roles: ['coach', 'captain'],
     render: (p) => (
       <SeasonCalendar
-        editing player={p.player} seasonId={p.season.id} initialMonth={p.params.month}
+        editing player={p.player} seasonId={p.season.id} initialMonth={p.params.month} onTeam={p.onTeam}
         onOpenEvent={(ev) => p.go('results', { event: ev.id })}
       />
     ),
@@ -102,7 +105,7 @@ export const SECTIONS = [
   },
   {
     key: 'lineup', label: 'Lineup', photo: 'carryingBag', icon: 'list', group: 'Coach tools', roles: ['coach'],
-    render: (p) => <Lineup onBack={() => p.go('home')} />,
+    render: (p) => <Lineup onBack={() => p.go('home')} onTeam={p.onTeam} />,
   },
   {
     key: 'enter-round', label: 'Enter a Round for a Player', icon: 'pencil', group: 'Coach tools', roles: ['coach'],

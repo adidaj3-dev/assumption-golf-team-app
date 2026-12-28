@@ -72,10 +72,16 @@ function Shell({ session, player }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false) // mid-round: hide the menus so nothing interrupts scoring
 
+  const [viewing, setViewing] = useState({}) // which team the open section is showing
+
   const sections = sectionsFor(player, season.kind)
   const listed = sections.filter((s) => !s.hidden)
   const { go: wanted, ...params } = Object.fromEntries(query)
   const section = sections.find((s) => s.key === wanted) || SECTIONS[0]
+
+  const onTeam = useCallback((team) => setViewing({ section: section.key, team }), [section.key])
+  const viewed = viewing.section === section.key && viewing.team !== 'all' && viewing.team
+  const photo = (viewed || player.team) === 'women' ? section.womensPhoto || section.photo : section.photo
 
   const go = useCallback((key, extra = {}) => {
     setMenuOpen(false)
@@ -105,7 +111,7 @@ function Shell({ session, player }) {
     <div className={`shell season-${season.kind}${busy ? ' shell-busy' : ''}`}>
       {busy
         ? <Backdrop photo="yardageBook" shade="scoring" />
-        : <Backdrop photo={section.photo} shade={section.key === 'home' ? 'home' : 'page'} />}
+        : <Backdrop photo={photo} shade={section.shade} />}
 
       {!busy && (
         <>
@@ -151,7 +157,7 @@ function Shell({ session, player }) {
 
       <main className="content">
         <ErrorBoundary key={location.key}>
-          {section.render({ player, session, season, params, go, setBusy })}
+          {section.render({ player, session, season, params, go, setBusy, onTeam })}
         </ErrorBoundary>
       </main>
 

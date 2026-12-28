@@ -10,7 +10,7 @@ const TABS = [{ value: 'year', label: 'Tournaments' }, { value: 'events', label:
 
 // Every real tournament of the school year with its result, plus the team
 // events the coach sets up. onPlayEvent opens score entry for a team event.
-export default function Tournaments({ player, seasonId, initialEventId, onPlayEvent }) {
+export default function Tournaments({ player, seasonId, initialEventId, onPlayEvent, onTeam }) {
   const isCoach = player.role === 'coach'
   const { seasons, season, error: seasonError } = useSeason(seasonId)
   const [tab, setTab] = useState('year')
@@ -23,6 +23,9 @@ export default function Tournaments({ player, seasonId, initialEventId, onPlayEv
   const [error, setError] = useState(null)
 
   useEffect(() => { load() }, [])
+  // The backdrop follows the team on screen.
+  const shownTeam = open?.tournament?.team || team
+  useEffect(() => { onTeam?.(shownTeam) }, [shownTeam, onTeam])
 
   function load() {
     authedFetch('/schedule/tournaments').then(setTournaments).catch((err) => setError(err.message))
@@ -56,11 +59,11 @@ export default function Tournaments({ player, seasonId, initialEventId, onPlayEv
   }
 
   const problem = error || seasonError
-  if (problem) return <div style={ui.page}><p style={ui.error}>{problem}</p></div>
-  if (!seasons || !tournaments || !events) return <div style={ui.page}><p style={ui.muted}>Loading…</p></div>
+  if (problem) return <div className="on-photo" style={ui.page}><p style={ui.error}>{problem}</p></div>
+  if (!seasons || !tournaments || !events) return <div className="on-photo" style={ui.page}><p style={ui.muted}>Loading…</p></div>
 
   return (
-    <div style={ui.page}>
+    <div className="on-photo" style={ui.page}>
       <h2 style={ui.heading}>Tournaments</h2>
       <Choice label="Show" options={TABS} value={tab} onChange={setTab} />
       {tab === 'year' ? (

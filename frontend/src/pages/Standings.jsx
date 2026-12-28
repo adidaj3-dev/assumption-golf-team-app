@@ -3,7 +3,8 @@ import { supabase } from '../supabaseClient.js'
 import Lineup from './Lineup.jsx'
 import { LineupBoard, QualifierResults } from '../components/LineupBoard.jsx'
 import { colors } from '../theme.js'
-import { shared } from '../ui.js'
+import { Choice } from '../components/scheduleUi.jsx'
+import { shared, tone } from '../ui.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -11,23 +12,21 @@ const SECTIONS = [
   {
     key: 'individual',
     title: 'Individual Standings',
-    subtitle: 'Season scoring average across every completed round, any type — the all-in combined average.',
+    subtitle: 'Scoring average across every completed round',
     endpoint: '/round-leaderboard',
     roundType: 'individual',
-    hasTiers: false,
   },
   {
     key: 'qualifier',
     title: 'Qualifier Leaderboard',
-    subtitle: 'Season scoring average from Qualifier rounds, plus any round the coach has flagged to count.',
+    subtitle: 'Scoring average from qualifiers and rounds the coach counts',
     endpoint: '/round-leaderboard',
     roundType: 'qualifier',
-    hasTiers: false,
   },
   {
     key: 'combine',
     title: 'Combine Standings',
-    subtitle: 'Ranked by season-wide combine performance across every practice combine logged.',
+    subtitle: 'Season results from every practice combine',
     endpoint: '/combine-standings',
     hasTiers: true,
   },
@@ -43,152 +42,104 @@ async function authedFetch(path) {
   return res.json()
 }
 
-export default function Standings({ player }) {
-  const [activeSection, setActiveSection] = useState(null) // a SECTIONS entry, 'lineup', or null
-  const [team, setTeam] = useState(null) // 'men' or 'women'
-  const [entries, setEntries] = useState(null)
-  const [lineups, setLineups] = useState(null)
-  const [showManageLineup, setShowManageLineup] = useState(false)
-  const [error, setError] = useState(null)
+const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]
 
-  if (showManageLineup) {
-    return <Lineup onBack={() => setShowManageLineup(false)} />
-  }
+// Pick a team, then a board. onTeam tells the shell which team's photo to show.
+export default function Standings({ player, onTeam }) {
+  const [team, setTeam] = useState(player?.team === 'women' ? 'women' : 'men')
+  const [open, setOpen] = useState(null) // a SECTIONS key, 'lineup', 'manage', or null for the list
 
-  async function openTeam(section, t) {
-    setActiveSection(section.key)
-    setTeam(t)
-    setEntries(null)
-    setError(null)
-    try {
-      const qs = section.roundType ? `?team=${t}&round_type=${section.roundType}` : `?team=${t}`
-      setEntries(await authedFetch(`${section.endpoint}${qs}`))
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+  useEffect(() => { onTeam?.(team) }, [team, onTeam])
 
-  async function openLineup(t) {
-    setActiveSection('lineup')
-    setTeam(t)
-    setLineups(null)
-    setError(null)
-    try {
-      setLineups(await authedFetch(`/lineups?team=${t}`))
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+  if (open === 'manage') return <Lineup onBack={() => setOpen(null)} onTeam={onTeam} />
 
-  function goHome() {
-    setActiveSection(null)
-    setTeam(null)
-    setEntries(null)
-    setLineups(null)
-    setError(null)
-  }
-
-  if (!activeSection) {
-    return (
-      <div style={styles.page}>
-        <h2>Standings</h2>
-
-        <h3 style={styles.sectionTitle}>Lineup</h3>
-        <p style={styles.objective}>The coach's current starting lineup and individuals, by tournament.</p>
-        <div style={styles.teamButtons}>
-          <button style={styles.teamBtn} onClick={() => openLineup('men')}>Men</button>
-          <button style={styles.teamBtn} onClick={() => openLineup('women')}>Women</button>
-        </div>
-        {player?.role === 'coach' && (
-          <button style={styles.linkBtn} onClick={() => setShowManageLineup(true)}>
-            Manage Lineup
-          </button>
-        )}
-
-        {SECTIONS.map((s) => (
-          <div key={s.key}>
-            <h3 style={styles.sectionTitle}>{s.title}</h3>
-            <p style={styles.objective}>{s.subtitle}</p>
-            <div style={styles.teamButtons}>
-              <button style={styles.teamBtn} onClick={() => openTeam(s, 'men')}>Men</button>
-              <button style={styles.teamBtn} onClick={() => openTeam(s, 'women')}>Women</button>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  if (activeSection === 'lineup') {
-    return (
-      <div style={styles.page}>
-        <button style={styles.linkBtn} onClick={goHome}>← Back</button>
-        <h2>{team === 'men' ? "Men's" : "Women's"} Lineup</h2>
-
-        {error && <p style={styles.error}>{error}</p>}
-        {!lineups && !error && <p>Loading…</p>}
-        {lineups && lineups.length === 0 && <p style={styles.muted}>No lineup set yet for this team.</p>}
-
-        {lineups && lineups.length > 0 && (
-          <LineupPreview lineupId={lineups[0].id} />
-        )}
-
-        {lineups && lineups.length > 1 && (
-          <p style={styles.muted}>{lineups.length - 1} earlier tournament lineup{lineups.length - 1 === 1 ? '' : 's'} on file.</p>
-        )}
-      </div>
-    )
-  }
-
-  const activeSectionDef = SECTIONS.find((s) => s.key === activeSection)
-  const isCombine = activeSectionDef.key === 'combine'
+  const teamName = team === 'men' ? "Men's" : "Women's"
+  const section = SECTIONS.find((s) => s.key === open)
 
   return (
-    <div style={styles.page}>
-      <button style={styles.linkBtn} onClick={goHome}>← Back</button>
-      <h2>
-        {team === 'men' ? "Men's" : "Women's"} {activeSectionDef.title}
-      </h2>
+    <div className="on-photo" style={styles.page}>
+      {open && <button style={styles.linkBtn} onClick={() => setOpen(null)}>← Back</button>}
+      <h2>{open ? `${teamName} ${section?.title || 'Lineup'}` : 'Standings'}</h2>
+      <Choice label="Team" options={TEAMS} value={team} onChange={setTeam} />
 
-      {error && <p style={styles.error}>{error}</p>}
-      {!entries && !error && <p>Loading…</p>}
-
-      {entries && entries.length === 0 && (
-        <p style={styles.muted}>No players assigned to this team yet.</p>
+      {!open && (
+        <>
+          <Link title="Lineup" note="The current starting lineup and individuals" onClick={() => setOpen('lineup')} />
+          {SECTIONS.map((s) => <Link key={s.key} title={s.title} note={s.subtitle} onClick={() => setOpen(s.key)} />)}
+          {player?.role === 'coach' && (
+            <button style={styles.manageBtn} onClick={() => setOpen('manage')}>Manage lineups</button>
+          )}
+        </>
       )}
-
-      {entries && entries.map((e) => {
-        const value = isCombine ? e.combine_score_pct : e.scoring_avg_to_par
-        return (
-          <div key={e.player_id}>
-            <div style={{ ...styles.row, ...tierRowStyle(e.tier) }}>
-              <div style={styles.rankCol}>
-                <div style={{ ...styles.rankBadge, ...tierBadgeStyle(e.tier) }}>{e.rank}</div>
-              </div>
-              <div style={styles.nameCol}>
-                <div style={styles.name}>{e.full_name}</div>
-                {e.tier && <div style={styles.tierLabel}>{e.tier}</div>}
-              </div>
-              <div style={styles.avgCol}>
-                {value == null ? '—' : isCombine ? `${value}%` : formatToPar(value)}
-              </div>
-            </div>
-          </div>
-        )
-      })}
+      {open === 'lineup' && <TeamLineup key={team} team={team} />}
+      {section && <Board key={`${section.key}-${team}`} section={section} team={team} />}
     </div>
   )
 }
 
-function LineupPreview({ lineupId }) {
-  const [detail, setDetail] = useState(null)
-  const [error, setError] = useState(null)
+function Link({ title, note, onClick }) {
+  return (
+    <button style={shared.link} onClick={onClick}>
+      <div style={shared.rowTitle}>{title}</div>
+      <div style={shared.rowSub}>{note}</div>
+    </button>
+  )
+}
 
+function useLoad(path) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
   useEffect(() => {
-    setDetail(null)
+    let active = true
+    setData(null)
     setError(null)
-    authedFetch(`/lineups/${lineupId}`).then(setDetail).catch((err) => setError(err.message))
-  }, [lineupId])
+    authedFetch(path).then((d) => active && setData(d)).catch((err) => active && setError(err.message))
+    return () => { active = false }
+  }, [path])
+  return { data, error }
+}
+
+function TeamLineup({ team }) {
+  const { data: lineups, error } = useLoad(`/lineups?team=${team}`)
+  if (error) return <p style={styles.error}>{error}</p>
+  if (!lineups) return <p>Loading…</p>
+  if (lineups.length === 0) return <p style={styles.muted}>No lineup set yet for this team.</p>
+  return (
+    <>
+      <LineupPreview lineupId={lineups[0].id} />
+      {lineups.length > 1 && (
+        <p style={styles.muted}>{lineups.length - 1} earlier tournament lineup{lineups.length - 1 === 1 ? '' : 's'} on file.</p>
+      )}
+    </>
+  )
+}
+
+function Board({ section, team }) {
+  const { data: entries, error } = useLoad(
+    `${section.endpoint}?team=${team}${section.roundType ? `&round_type=${section.roundType}` : ''}`)
+  if (error) return <p style={styles.error}>{error}</p>
+  if (!entries) return <p>Loading…</p>
+  if (entries.length === 0) return <p style={styles.muted}>No players assigned to this team yet.</p>
+
+  return entries.map((e) => {
+    const value = section.hasTiers ? e.combine_score_pct : e.scoring_avg_to_par
+    return (
+      <div key={e.player_id} style={{ ...styles.row, ...tierRowStyle(e.tier) }}>
+        <div style={{ ...styles.rankBadge, ...tierBadgeStyle(e.tier) }}>{e.rank}</div>
+        <div style={styles.nameCol}>
+          <div style={styles.name}>{e.full_name}</div>
+          {e.tier && <div style={styles.tierLabel}>{e.tier}</div>}
+        </div>
+        <div style={styles.avgCol}>
+          {value == null ? '—' : section.hasTiers ? `${value}%` : formatToPar(value)}
+        </div>
+      </div>
+    )
+  })
+}
+
+function LineupPreview({ lineupId }) {
+  const { data: detail, error } = useLoad(`/lineups/${lineupId}`)
 
   if (error) return <p style={styles.error}>{error}</p>
   if (!detail) return <p>Loading…</p>
@@ -207,10 +158,9 @@ function LineupPreview({ lineupId }) {
 }
 
 function tierRowStyle(tier) {
-  if (tier === 'Starting Lineup' || tier === 'In') return { background: '#e8f0f7' }
-  if (tier === 'Qualifier') return { background: '#f5f5f5' }
-  if (tier) return { opacity: 0.7 }
-  return { background: colors.grayLight }
+  if (tier === 'Starting Lineup' || tier === 'In') return { background: tone('row-strong', '#e8f0f7') }
+  if (tier && tier !== 'Qualifier') return { opacity: 0.8 }
+  return {}
 }
 
 function tierBadgeStyle(tier) {
@@ -229,29 +179,11 @@ const styles = {
   page: shared.page,
   sectionTitle: shared.sectionTitle,
   objective: shared.lead,
-  teamButtons: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' },
-  teamBtn: { ...shared.link, marginBottom: 0, minHeight: 56, fontWeight: 700 },
   muted: shared.muted,
-  cutLine: {
-    margin: '0.75rem 0',
-    textAlign: 'center',
-    color: '#b00020',
-    fontSize: '0.7rem',
-    fontWeight: 'bold',
-    letterSpacing: '0.08em',
-    borderTop: '2px dashed #b00020',
-    paddingTop: '0.3rem',
-  },
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.9rem',
-    padding: '0.9rem 1rem',
-    borderRadius: '0.6rem',
-    marginBottom: '0.5rem',
-  },
-  rankCol: { flexShrink: 0 },
+  manageBtn: shared.secondary,
+  row: { ...shared.row, display: 'flex', alignItems: 'center', gap: '0.9rem' },
   rankBadge: {
+    flexShrink: 0,
     width: '2rem',
     height: '2rem',
     borderRadius: '50%',

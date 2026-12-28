@@ -6,6 +6,7 @@ import {
 } from '../scheduleApi.js'
 import { ResultForm, TournamentForm } from './ScheduleForms.jsx'
 import TournamentScores from './TournamentScores.jsx'
+import { tone } from '../ui.js'
 import { ui } from './scheduleUi.jsx'
 
 // A real tournament in a list: on the calendar, the schedule, or the results.
@@ -48,7 +49,7 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
   }
 
   const backBtn = <button style={ui.linkBtn} onClick={onBack}>← Back</button>
-  if (!t) return <div style={ui.page}>{backBtn}<p style={error ? ui.error : ui.muted}>{error || 'Loading…'}</p></div>
+  if (!t) return <div className="on-photo" style={ui.page}>{backBtn}<p style={error ? ui.error : ui.muted}>{error || 'Loading…'}</p></div>
 
   const done = () => { setMode('view'); load() }
   if (mode === 'edit') return <TournamentForm season={season} tournament={t} onSaved={done} onCancel={() => setMode('view')} />
@@ -65,7 +66,7 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
   ].filter(([, value]) => value)
 
   return (
-    <div style={ui.page}>
+    <div className="on-photo" style={ui.page}>
       {backBtn}
       <h2 style={{ margin: '0.25rem 0' }}>{t.name}</h2>
       <p style={ui.muted}>{TEAM_LABELS[t.team]}{t.status === 'cancelled' && ' · Cancelled'}</p>
@@ -139,22 +140,22 @@ export default function ScheduleTournament({ tournamentId, season, isCoach, onBa
 const styles = {
   result: { padding: '1rem', background: colors.primary, color: colors.white, borderRadius: '0.75rem', margin: '0.75rem 0' },
   finish: { fontSize: '1.5rem', fontWeight: 700 },
-  link: { display: 'inline-block', color: colors.primary, fontWeight: 600, padding: '0.6rem 0' },
+  link: { display: 'inline-block', color: tone('accent', colors.primary), fontWeight: 600, padding: '0.6rem 0' },
   resultsLink: {
     display: 'block', margin: '1rem 0', padding: '0.8rem 1rem', textAlign: 'center',
-    border: `1px solid ${colors.primary}`, borderRadius: '0.7rem', color: colors.primary, fontWeight: 650,
+    border: `1px solid ${tone('accent', colors.primary)}`, borderRadius: '0.7rem', color: tone('accent', colors.primary), fontWeight: 650,
   },
-  note: { margin: '0.75rem 0', padding: '0.75rem 1rem', background: colors.grayLight, borderRadius: '0.7rem' },
+  note: { margin: '0.75rem 0', padding: '0.75rem 1rem', background: tone('row', colors.grayLight), borderRadius: '0.7rem' },
   playerRow: {
     display: 'grid',
     gridTemplateColumns: '1fr auto auto',
     gap: '0.75rem',
     padding: '0.6rem 0',
-    borderBottom: `1px solid ${colors.grayLight}`,
+    borderBottom: `1px solid ${tone('line', colors.grayLight)}`,
   },
-  rounds: { color: colors.textMuted },
+  rounds: { color: tone('ink-soft', colors.textMuted) },
   total: { fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
   facts: { margin: '1rem 0' },
   fact: { display: 'grid', gridTemplateColumns: '5rem 1fr', padding: '0.4rem 0' },
-  factLabel: { color: colors.textMuted },
+  factLabel: { color: tone('ink-soft', colors.textMuted) },
 }
