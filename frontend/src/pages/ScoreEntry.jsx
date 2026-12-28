@@ -53,7 +53,7 @@ function range(start, end) {
 //   'event'       a round in a team event (eventId preselects one)
 //   'resume'      an unfinished round (roundId)
 // onExit leaves the screen; setBusy(true) hides the app's menus mid-round.
-export default function ScoreEntry({ session, player, start, eventId, roundId, onExit, setBusy }) {
+export default function ScoreEntry({ session, player, start, eventId, roundId, onExit, setBusy, onTeam }) {
   const [courses, setCourses] = useState([])
   const [selectedCourseId, setSelectedCourseId] = useState('')
   const [roundType, setRoundType] = useState({ individual: 'individual', event: 'tournament' }[start] || null) // null = a coach still has to pick
@@ -79,6 +79,8 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
   })
   const [quickSaving, setQuickSaving] = useState(false)
   const [quickSaved, setQuickSaved] = useState(false)
+
+  useEffect(() => { if (start === 'for-player') onTeam?.(forPlayer?.team || 'all') }, [start, forPlayer, onTeam]) // their team's photo
 
   // Each hole and summary starts at the top, so the player and hole are in view.
   useEffect(() => { window.scrollTo(0, 0) }, [holeIndex, summary])

@@ -1911,7 +1911,7 @@ def team_stats(player=Depends(get_current_player)):
 
     all_players = (
         supabase.table("players")
-        .select("id, full_name, role")
+        .select("id, full_name, role, team")
         .neq("role", "coach")  # players and captains both count as roster members; never a coach
         .order("full_name")
         .execute()
@@ -1921,7 +1921,7 @@ def team_stats(player=Depends(get_current_player)):
     stats_by_player = _compute_bulk_stats([p["id"] for p in all_players])
 
     return [
-        {"player_id": p["id"], "full_name": p["full_name"], "role": p["role"], **stats_by_player[p["id"]]}
+        {"player_id": p["id"], "full_name": p["full_name"], "role": p["role"], "team": p["team"], **stats_by_player[p["id"]]}
         for p in all_players
     ]
 
@@ -2383,7 +2383,7 @@ def live_rounds(player=Depends(get_current_player)):
             supabase.table("rounds")
             .select(
                 "id, started_at, round_type, marked_by, marker_signed_at, player_signed_at, "
-                "players!player_id(full_name), courses(name)"
+                "players!player_id(full_name, team), courses(name)"
             )
             .is_("completed_at", "null")
             .order("id")
@@ -2414,6 +2414,7 @@ def live_rounds(player=Depends(get_current_player)):
         results.append({
             "round_id": r["id"],
             "player_name": r["players"]["full_name"],
+            "team": r["players"]["team"],
             "course_name": r["courses"]["name"] if r["courses"] else "Unknown course",
             "started_at": r["started_at"],
             "round_type": r["round_type"],

@@ -33,16 +33,18 @@ export const NE10_CHAMPIONSHIP_URL = '/branding/ne10-championship.jpg'
 const photo = (name, position) => ({ url: `/photos/${name}.webp`, position })
 export const PHOTOS = {
   campus: photo('campus', '48% 50%'),
-  yardageBook: photo('yardage-book', '8% 50%'),
-  teeShot: photo('tee-shot', '39% 50%'),
-  readingPutt: photo('reading-putt', '51% 50%'),
+  yardageBook: { ...photo('yardage-book', '8% 50%'), wide: true },
+  teeShot: { ...photo('tee-shot', '39% 50%'), wide: true },
+  readingPutt: { ...photo('reading-putt', '51% 50%'), wide: true },
   fullSwing: { ...photo('full-swing', '57% 50%'), wide: true },
-  followThrough: photo('follow-through', '45% 50%'),
+  womensFinish: { ...photo('womens-finish', '60% 40%'), group: true },
+  womensFinishFull: photo('womens-finish', '60% 40%'), // behind the calendar, which needs the whole page
   carryingBag: photo('carrying-bag', '48% 50%'),
   puttingGreen: photo('putting-green', '40% 50%'),
   // Phones show `group` and `wide` (16:9) pictures whole at the top, so nobody is cut off.
   mensTeam: { ...photo('mens-team', '50% 45%'), group: true },
   womensTeam: { ...photo('womens-team', '60% 50%'), group: true },
+  mensWarmup: { ...photo('mens-warmup', '60% 50%'), group: true },
   mensRange: photo('mens-range', '40% 40%'),
   mensSim: photo('mens-sim', '45% 35%'),
   womensSim: photo('womens-sim', '30% 35%'),

@@ -33,11 +33,8 @@ export function SeasonPicker({ seasons, season, onPick }) {
   )
 }
 
-export const TEAM_FILTERS = [
-  { value: 'all', label: 'Both teams' },
-  { value: 'men', label: 'Men' },
-  { value: 'women', label: 'Women' },
-]
+export const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]
+export const TEAM_FILTERS = [{ value: 'all', label: 'Both teams' }, ...TEAMS]
 
 export function Field({ label, children }) {
   return (

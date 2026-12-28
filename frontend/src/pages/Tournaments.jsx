@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api as authedFetch } from '../api.js'
 import { FORMAT_LABELS, formatDay, send, todayIso, useSeason } from '../scheduleApi.js'
-import { Choice, TEAM_FILTERS, ui } from '../components/scheduleUi.jsx'
+import { Choice, TEAMS, ui } from '../components/scheduleUi.jsx'
 import ScheduleTournament, { TournamentCard } from '../components/ScheduleTournament.jsx'
 import { colors } from '../theme.js'
 import { shared } from '../ui.js'
@@ -14,7 +14,7 @@ export default function Tournaments({ player, seasonId, initialEventId, onPlayEv
   const isCoach = player.role === 'coach'
   const { seasons, season, error: seasonError } = useSeason(seasonId)
   const [tab, setTab] = useState('year')
-  const [team, setTeam] = useState(isCoach ? 'all' : player.team || 'all')
+  const [team, setTeam] = useState(player.team === 'women' ? 'women' : 'men')
   const [tournaments, setTournaments] = useState(null)
   const [events, setEvents] = useState(null)
   const [courses, setCourses] = useState(null)
@@ -23,8 +23,8 @@ export default function Tournaments({ player, seasonId, initialEventId, onPlayEv
   const [error, setError] = useState(null)
 
   useEffect(() => { load() }, [])
-  // The backdrop follows the team on screen.
-  const shownTeam = open?.tournament?.team || team
+  // The backdrop follows the team on screen. Team events mix both teams.
+  const shownTeam = tab === 'events' || open?.event || open?.create ? 'all' : open?.tournament?.team || team
   useEffect(() => { onTeam?.(shownTeam) }, [shownTeam, onTeam])
 
   function load() {
@@ -69,7 +69,7 @@ export default function Tournaments({ player, seasonId, initialEventId, onPlayEv
       {tab === 'year' ? (
         <YearResults
           seasons={seasons.filter((s) => s.academic_year === season?.academic_year)}
-          tournaments={tournaments.filter((t) => team === 'all' || t.team === team)}
+          tournaments={tournaments.filter((t) => t.team === team)}
           events={events}
           team={team}
           onTeam={setTeam}
@@ -104,13 +104,13 @@ function YearResults({ seasons, tournaments, events, team, onTeam, onTournament,
 
   return (
     <>
-      <Choice label="Team" options={TEAM_FILTERS} value={team} onChange={onTeam} />
+      <Choice label="Team" options={TEAMS} value={team} onChange={onTeam} />
       {groups.map((g) => (
         <section key={g.name}>
           <h3 style={ui.sectionTitle}>{g.name}</h3>
           {g.items.length === 0 && <p style={ui.muted}>No tournaments on the schedule yet.</p>}
           {g.items.sort((a, b) => a.date.localeCompare(b.date)).map(({ tournament, event }) => (tournament
-            ? <TournamentCard key={tournament.id} tournament={tournament} showTeam={team === 'all'} onOpen={onTournament} />
+            ? <TournamentCard key={tournament.id} tournament={tournament} onOpen={onTournament} />
             : <EventCard key={event.id} event={event} label="Team event" onOpen={onEvent} />))}
         </section>
       ))}

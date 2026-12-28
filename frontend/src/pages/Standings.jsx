@@ -44,12 +44,12 @@ async function authedFetch(path) {
 
 const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]
 
-// Pick a team, then a board. onTeam tells the shell which team's photo to show.
+// Pick a team, then a board. onTeam tells the shell which photo to show.
 export default function Standings({ player, onTeam }) {
   const [team, setTeam] = useState(player?.team === 'women' ? 'women' : 'men')
   const [open, setOpen] = useState(null) // a SECTIONS key, 'lineup', 'manage', or null for the list
 
-  useEffect(() => { onTeam?.(team) }, [team, onTeam])
+  useEffect(() => { onTeam?.(team, open) }, [team, open, onTeam])
 
   if (open === 'manage') return <Lineup onBack={() => setOpen(null)} onTeam={onTeam} />
 

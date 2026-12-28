@@ -24,7 +24,7 @@ async function authedFetch(path, options = {}) {
 
 const CUT_LINE = 5
 
-export default function CoachDashboard() {
+export default function CoachDashboard({ onTeam }) {
   const [view, setView] = useState('players') // players, live, rounds, scorecard, combines
   const [players, setPlayers] = useState(null)
   const [live, setLive] = useState(null)
@@ -33,6 +33,9 @@ export default function CoachDashboard() {
   const [combines, setCombines] = useState(null)
   const [selectedRoundId, setSelectedRoundId] = useState(null)
   const [returnView, setReturnView] = useState('players')
+  const [team, setTeam] = useState(null) // of the player on screen
+  const mixed = view === 'players' || view === 'live'
+  useEffect(() => { onTeam?.((!mixed && team) || 'all') }, [mixed, team, onTeam])
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function CoachDashboard() {
 
   function openPlayer(p) {
     setSelectedPlayer({ id: p.player_id, full_name: p.full_name })
+    if (p.team) setTeam(p.team)
     setPlayerRounds(null)
     setError(null)
     setView('rounds')
@@ -63,7 +67,8 @@ export default function CoachDashboard() {
       .catch((err) => setError(err.message))
   }
 
-  function openRound(roundId, from) {
+  function openRound(roundId, from, playerTeam) {
+    if (playerTeam) setTeam(playerTeam)
     setSelectedRoundId(roundId)
     setReturnView(from)
     setView('scorecard')
@@ -201,7 +206,7 @@ export default function CoachDashboard() {
           <p>No one is currently on the course.</p>
         ) : (
           live.map((r) => (
-            <button key={r.round_id} style={styles.roundRow} onClick={() => openRound(r.round_id, 'live')}>
+            <button key={r.round_id} style={styles.roundRow} onClick={() => openRound(r.round_id, 'live', r.team)}>
               <div>
                 <div style={styles.roundCourse}>{r.player_name}</div>
                 <div style={styles.roundDate}>

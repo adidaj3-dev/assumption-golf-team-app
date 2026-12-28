@@ -42,7 +42,7 @@ export default function SignedInApp() {
   if (!session || !player) {
     return (
       <>
-        <Backdrop />
+        <Backdrop photo="campus" />
         <div className="content">
           <div className="panel">
             {profileError ? (
@@ -79,9 +79,11 @@ function Shell({ session, player }) {
   const { go: wanted, ...params } = Object.fromEntries(query)
   const section = sections.find((s) => s.key === wanted) || SECTIONS[0]
 
-  const onTeam = useCallback((team) => setViewing({ section: section.key, team }), [section.key])
-  const viewed = viewing.section === section.key && viewing.team !== 'all' && viewing.team
-  const photo = (viewed || player.team) === 'women' ? section.womensPhoto || section.photo : section.photo
+  const onTeam = useCallback((team, board) => setViewing({ section: section.key, team, board }), [section.key])
+  // Whose photos to show: the team on screen, or else the player's own. The coach has no team.
+  const shown = viewing.section === section.key ? viewing : {}
+  const team = shown.team && shown.team !== 'all' ? shown.team : player.role !== 'coach' && player.team
+  const photo = section.boards?.[shown.board]?.[team] || section[`${team}Photo`] || section.photo
 
   const go = useCallback((key, extra = {}) => {
     setMenuOpen(false)
@@ -110,7 +112,7 @@ function Shell({ session, player }) {
   return (
     <div className={`shell season-${season.kind}${busy ? ' shell-busy' : ''}`}>
       {busy
-        ? <Backdrop photo="yardageBook" shade="scoring" />
+        ? <Backdrop photo={team === 'women' ? 'womensFinish' : 'yardageBook'} shade="scoring" />
         : <Backdrop photo={photo} shade={section.shade} />}
 
       {!busy && (
