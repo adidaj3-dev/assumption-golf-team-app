@@ -10,9 +10,10 @@ const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' 
 
 // What each team has to do this week and who has done it. Any combine logged
 // Monday to Sunday counts on its own, so there is nothing extra to mark.
-export default function WinterCombines({ player, go }) {
+export default function WinterCombines({ player, go, onTeam }) {
   const isCoach = player.role === 'coach'
   const [team, setTeam] = useState(player.team === 'women' ? 'women' : 'men')
+  useEffect(() => { onTeam?.(team) }, [team, onTeam]) // the team's photo behind the page
   const [week, setWeek] = useState(null) // a Monday; null = this week
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(false)

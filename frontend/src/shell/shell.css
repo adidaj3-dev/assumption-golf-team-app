@@ -30,6 +30,48 @@
 .backdrop-text::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.35) 0, rgba(0, 32, 62, 0.45) 40%, rgba(0, 32, 62, 0.7) 100%); }
 .backdrop-scoring::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.45) 0, rgba(0, 32, 62, 0.85) 45%); }
 
+/* Team pictures on phones and other tall screens: the whole width at the top,
+   fading into navy. Pages start below the faces. */
+@media (max-aspect-ratio: 1/1) {
+  .backdrop > .backdrop-group {
+    flex: none;
+    width: 100%;
+    height: 84vw;
+    -webkit-mask-image: linear-gradient(#000 72%, transparent);
+    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .backdrop > .backdrop-wide {
+    flex: none;
+    width: 100%;
+    height: 56vw;
+    margin-top: 3.4rem;
+    -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent);
+    mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent);
+  }
+  .shell:has(.backdrop-page .backdrop-wide) .content { padding-top: 46vw; }
+  .backdrop-text:has(.backdrop-group)::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.25) 0, transparent 5rem); }
+  .shell:has(.backdrop-group) .on-photo { padding-top: calc(66vw - 4rem) !important; }
+  .shell:has(.backdrop-page .backdrop-group) .content { padding-top: calc(66vw - 4rem); }
+}
+/* On a computer those pages keep to the left, with the picture on the right. */
+@media (min-aspect-ratio: 1/1) and (min-width: 1100px) {
+  .backdrop > .backdrop-group, .backdrop > .backdrop-wide {
+    flex: none;
+    align-self: flex-start;
+    width: 62%;
+    aspect-ratio: 1.19;
+    max-height: 100%;
+    margin-left: auto;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%), linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14%), linear-gradient(#000 78%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  .backdrop > .backdrop-wide { aspect-ratio: 16 / 9; }
+  .shell .backdrop:has(.backdrop-group, .backdrop-wide)::after { background: none; }
+  .shell:has(.backdrop-group, .backdrop-wide) .content { margin-right: calc((100vw - var(--side)) * 0.61); }
+}
+
 /* Page area */
 .content { padding: 0 var(--gap) calc(var(--bar) + 1rem); }
 .content p { line-height: 1.45; }
