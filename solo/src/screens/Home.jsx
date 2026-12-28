@@ -16,6 +16,9 @@ function InstallSteps() {
   )
 }
 
+// The Strip, with a tie-dye ball on a toy-brick tee.
+const Art = () => <div className="art" aria-hidden="true"><img src="/tie-dye-ball.webp" alt="" width="660" height="811" /></div>
+
 export function SignIn() {
   const { code: saved } = useStore()
   const [code, setCode] = useState('')
@@ -28,6 +31,7 @@ export function SignIn() {
     setError(null)
     try {
       await signIn(code)
+      window.scrollTo(0, 0)
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -36,7 +40,7 @@ export function SignIn() {
 
   return (
     <main className="home">
-      <div className="art" aria-hidden="true" />
+      <Art />
       <header>
         <h1>High Roller Golf</h1>
         <p>{saved ? 'Your code has changed. Enter the new one to carry on.' : 'A private club. Enter your code to come in.'}</p>
@@ -60,7 +64,7 @@ export function Welcome() {
   const [name, setName] = useState('')
   return (
     <main className="home">
-      <div className="art" aria-hidden="true" />
+      <Art />
       <header><h1>You're in</h1><p>What should we call you?</p></header>
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
         <label>First name
@@ -89,7 +93,7 @@ export function Home() {
 
   return (
     <main className="home">
-      <div className="art" aria-hidden="true" />
+      <Art />
       <a className="settings-link" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
       <header>
         <h1>{name || 'New player'}</h1>
@@ -134,8 +138,8 @@ export function Settings() {
         <>
           <InstallSteps />
           <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
-            <label>First name
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />
+            <label>Name
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="name" />
             </label>
             {name.trim() && name.trim() !== savedName && <button className="secondary">Save name</button>}
           </form>
@@ -154,6 +158,10 @@ export function Settings() {
         ? "You can see the player's golf but not change it."
         : waiting ? `${plural(waiting, 'change')} waiting to save online. ${offline ? 'That happens when you have a signal.' : ''}` : 'Everything is saved online and on this phone.'}</p>
       {waiting > 0 && <button className="secondary" onClick={syncNow}>Try now</button>}
+      <p className="muted">
+        Backdrop: <a href="https://commons.wikimedia.org/wiki/File:Bellagio_Fountain_and_Center_Strip_View.jpg" target="_blank" rel="noreferrer">Bellagio Fountain and Center Strip View</a> by
+        Eric Kilby, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noreferrer">CC BY-SA 2.0</a>, resized.
+      </p>
       <button className="danger" onClick={leave}>Sign out</button>
     </Page>
   )

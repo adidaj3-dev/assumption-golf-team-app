@@ -19,6 +19,10 @@ messages and swing videos.
 - `src/combines.json` and `src/drills.json` are copies of the team app's tests and drills. Changes
   there do not carry over.
 
+- **Pictures.** `public/vegas-strip.webp` is "Bellagio Fountain and Center Strip View" by Eric Kilby
+  (CC BY-SA 2.0, resized); keep the credit in Settings. The tie-dye ball, fish and toy bricks are
+  original art: no album covers, band logos or brick-maker logos.
+
 ```bash
 npm install
 npm run dev
