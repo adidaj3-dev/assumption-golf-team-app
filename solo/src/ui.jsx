@@ -1,0 +1,71 @@
+const PATHS = {
+  home: 'M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
+  flag: 'M6 21V3l11 4-11 4M3.5 21h9',
+  target: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z',
+  chart: 'M4 20h16M7 20v-6M12 20V5M17 20v-9',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+}
+
+export function Icon({ name, size = 22 }) {
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}
+
+export const go = (path) => { window.location.hash = path }
+// Swaps the current screen, so the phone's back button skips it.
+export const swap = (path) => window.location.replace(`#${path}`)
+
+export function Page({ title, back, action, children }) {
+  return (
+    <main className="page">
+      {(back || action) && (
+        <div className="page-top">
+          {back ? <a className="small" href={`#${back}`}><Icon name="back" size={18} /> Back</a> : <span />}
+          {action}
+        </div>
+      )}
+      <h1>{title}</h1>
+      {children}
+    </main>
+  )
+}
+
+export function Row({ href, title, sub, end }) {
+  return (
+    <a className="row" href={`#${href}`}>
+      <span className="row-text"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
+      {end != null && <span className="row-end">{end}</span>}
+      <Icon name="arrow" size={18} />
+    </a>
+  )
+}
+
+export function Stats({ items }) {
+  return (
+    <dl className="stats">
+      {items.map(([label, value]) => <div key={label}><dd>{value ?? '–'}</dd><dt>{label}</dt></div>)}
+    </dl>
+  )
+}
+
+export function Choices({ label, options, value, onChange }) {
+  return (
+    <div className="choices" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+export const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
