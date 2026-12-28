@@ -7,9 +7,10 @@ import { todayIso } from '../scheduleApi.js'
 import { shared } from '../ui.js'
 
 // The weekly sim tournaments and the winter's running leaderboards.
-export default function WinterTournaments({ player, tournamentId, go }) {
+export default function WinterTournaments({ player, tournamentId, go, onTeam }) {
   const isCoach = player.role === 'coach'
   const [team, setTeam] = useState(player.team === 'women' ? 'women' : 'men')
+  useEffect(() => { onTeam?.(team) }, [team, onTeam]) // the team's photo behind the page
   const [creating, setCreating] = useState(null) // the season and earlier tournaments, while the form is open
   const open = (t) => go('sim-tournament', t ? { tournament: t.id } : {})
 

@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { colors } from '../theme.js'
-import { shared } from '../ui.js'
+import { shared, tone } from '../ui.js'
 
 export function formatToPar(n) {
   if (n == null) return '—'
@@ -90,8 +90,8 @@ export function formatDates(start, end) {
 
 const styles = {
   card: shared.row,
-  cardStarting: { background: '#e0ebf5' },
-  cardBelow: { background: '#f7f7f7' },
+  cardStarting: { background: tone('row-strong', '#e0ebf5') },
+  cardBelow: { background: tone('row', '#f7f7f7') },
   row: { display: 'flex', alignItems: 'center', gap: '0.75rem' },
   badge: {
     width: '2rem', height: '2rem', borderRadius: '50%', flexShrink: 0, background: colors.primary, color: 'white',
@@ -105,14 +105,14 @@ const styles = {
   score: { ...shared.score, textAlign: 'right' },
   scoreLabel: { ...shared.rowSub, fontWeight: 400 },
   cutLine: {
-    margin: '0.9rem 0 0.75rem', paddingTop: '0.3rem', borderTop: `2px dashed ${colors.error}`, color: colors.error,
+    margin: '0.9rem 0 0.75rem', paddingTop: '0.3rem', borderTop: `2px dashed ${tone('alert', colors.error)}`, color: tone('alert', colors.error),
     textAlign: 'center', fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '0.08em',
   },
   heading: shared.sectionTitle,
   muted: { ...shared.muted, margin: '0.25rem 0 0.5rem' },
-  resultRow: { display: 'flex', gap: '0.75rem', alignItems: 'baseline', padding: '0.5rem 0', borderBottom: `1px solid ${colors.grayLight}` },
-  resultRank: { width: '1.5rem', color: colors.textMuted },
-  resultDetail: { display: 'block', fontSize: '0.8rem', color: colors.textMuted },
-  tied: { display: 'block', fontSize: '0.8rem', color: colors.error, fontWeight: 600 },
-  resultScore: { color: colors.primary },
+  resultRow: { display: 'flex', gap: '0.75rem', alignItems: 'baseline', padding: '0.5rem 0', borderBottom: `1px solid ${tone('line', colors.grayLight)}` },
+  resultRank: { width: '1.5rem', color: tone('ink-soft', colors.textMuted) },
+  resultDetail: { display: 'block', fontSize: '0.8rem', color: tone('ink-soft', colors.textMuted) },
+  tied: { display: 'block', fontSize: '0.8rem', color: tone('alert', colors.error), fontWeight: 600 },
+  resultScore: { color: tone('accent', colors.primary) },
 }

@@ -1,5 +1,5 @@
 import { colors } from '../theme.js'
-import { shared } from '../ui.js'
+import { shared, tone } from '../ui.js'
 
 // Building blocks shared by the season calendar and the tournament pages.
 
@@ -72,7 +72,7 @@ export const ui = {
   cardTop: { display: 'flex', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'baseline' },
   cardName: shared.rowTitle,
   cardMeta: shared.rowSub,
-  finish: { fontWeight: 700, color: colors.primary, whiteSpace: 'nowrap' },
+  finish: { fontWeight: 700, color: tone('accent', colors.primary), whiteSpace: 'nowrap' },
 
   field: { display: 'block', marginTop: '0.9rem' },
   fieldLabel: { display: 'block', marginBottom: '0.3rem', fontWeight: 650 },
@@ -81,6 +81,6 @@ export const ui = {
   actions: { display: 'flex', gap: '0.6rem', marginTop: '1.25rem' },
   primaryBtn: { ...shared.primary, flex: 1, width: 'auto', margin: 0 },
   secondaryBtn: { ...shared.secondary, flex: 1, width: 'auto', marginTop: 0 },
-  dangerBtn: { ...shared.textButton, color: colors.error },
+  dangerBtn: { ...shared.textButton, color: tone('alert', colors.error) },
   linkBtn: shared.textButton,
 }

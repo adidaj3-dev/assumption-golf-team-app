@@ -33,7 +33,7 @@ const EMPTY_FORM = {
 // start, the next three are individual spots, and the cut line says how many
 // travel. The coach can change the players and order at any point, then enter
 // tournament scores for whoever made the trip.
-export default function Lineup({ onBack }) {
+export default function Lineup({ onBack, onTeam }) {
   const [team, setTeam] = useState(null) // 'men' | 'women', chosen first
   const [view, setView] = useState('list') // 'list' | 'form' | 'detail'
   const [lineups, setLineups] = useState(null)
@@ -50,6 +50,7 @@ export default function Lineup({ onBack }) {
 
   useEffect(() => {
     if (!team) return
+    onTeam?.(team)
     setLineups(null)
     setRoster(null)
     loadLineups()

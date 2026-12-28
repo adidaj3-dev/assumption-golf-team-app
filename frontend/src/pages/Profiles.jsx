@@ -6,7 +6,7 @@ import { ui } from '../components/profileStyles.js'
 
 // Players land on their own profile, with teammates one tap away. The coach
 // lands on the roster, with a count of new notes and videos on each player.
-export default function Profiles({ player }) {
+export default function Profiles({ player, onTeam }) {
   const isCoach = player.role === 'coach'
   const [openId, setOpenId] = useState(isCoach ? null : player.id)
   const [roster, setRoster] = useState(null)
@@ -24,7 +24,7 @@ export default function Profiles({ player }) {
         playerId={openId}
         isCoach={isCoach}
         backLabel={openId === player.id ? 'Team roster' : 'Back to roster'}
-        onBack={() => setOpenId(null)}
+        onBack={() => { setOpenId(null); onTeam?.('all') }}
       />
     )
   }
@@ -35,7 +35,7 @@ export default function Profiles({ player }) {
       {isCoach && <SiteSync onDone={loadRoster} />}
       {error && <div style={ui.card}><p style={ui.error}>{error}</p></div>}
       {!roster && !error && <div style={ui.card}><p style={ui.muted}>Loading…</p></div>}
-      {roster && <RosterGrid players={roster} onOpen={(p) => setOpenId(p.id)} />}
+      {roster && <RosterGrid players={roster} onOpen={(p) => { setOpenId(p.id); onTeam?.(p.team) }} />}
     </div>
   )
 }

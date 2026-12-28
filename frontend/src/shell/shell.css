@@ -27,7 +27,50 @@
   background: linear-gradient(180deg, rgba(0, 32, 62, 0.5) 0, transparent 24%, transparent 32%, rgba(0, 32, 62, 0.6) 52%, rgba(0, 32, 62, 0.85) 76%);
 }
 .backdrop-page::after { background: rgba(0, 38, 72, 0.3); }
+.backdrop-text::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.35) 0, rgba(0, 32, 62, 0.45) 40%, rgba(0, 32, 62, 0.7) 100%); }
 .backdrop-scoring::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.45) 0, rgba(0, 32, 62, 0.85) 45%); }
+
+/* Team pictures on phones and other tall screens: the whole width at the top,
+   fading into navy. Pages start below the faces. */
+@media (max-aspect-ratio: 1/1) {
+  .backdrop > .backdrop-group {
+    flex: none;
+    width: 100%;
+    height: 84vw;
+    -webkit-mask-image: linear-gradient(#000 72%, transparent);
+    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .backdrop > .backdrop-wide {
+    flex: none;
+    width: 100%;
+    height: 56vw;
+    margin-top: 3.4rem;
+    -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent);
+    mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent);
+  }
+  .shell:has(.backdrop-page .backdrop-wide) .content { padding-top: 46vw; }
+  .backdrop-text:has(.backdrop-group)::after { background: linear-gradient(180deg, rgba(0, 32, 62, 0.25) 0, transparent 5rem); }
+  .shell:has(.backdrop-group) .on-photo { padding-top: calc(66vw - 4rem) !important; }
+  .shell:has(.backdrop-page .backdrop-group) .content { padding-top: calc(66vw - 4rem); }
+}
+/* On a computer those pages keep to the left, with the picture on the right. */
+@media (min-aspect-ratio: 1/1) and (min-width: 1100px) {
+  .backdrop > .backdrop-group, .backdrop > .backdrop-wide {
+    flex: none;
+    align-self: flex-start;
+    width: 62%;
+    aspect-ratio: 1.19;
+    max-height: 100%;
+    margin-left: auto;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%), linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14%), linear-gradient(#000 78%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  .backdrop > .backdrop-wide { aspect-ratio: 16 / 9; }
+  .shell .backdrop:has(.backdrop-group, .backdrop-wide)::after { background: none; }
+  .shell:has(.backdrop-group, .backdrop-wide) .content { margin-right: calc((100vw - var(--side)) * 0.61); }
+}
 
 /* Page area */
 .content { padding: 0 var(--gap) calc(var(--bar) + 1rem); }
@@ -60,6 +103,25 @@
   font-weight: 650;
 }
 .btn-quiet { background: #eef1f5; color: #004b87; }
+
+/* A page with no white card: its text and rows sit on the photo. See ui.js. */
+.on-photo {
+  --page: transparent;
+  --row: rgba(0, 34, 66, 0.68);
+  --row-strong: rgba(0, 75, 135, 0.82);
+  --ink: #fff;
+  --ink-soft: #dbe6f0;
+  --accent: var(--season);
+  --alert: #ffb8ae;
+  --line: rgba(255, 255, 255, 0.3);
+  --picked: var(--season);
+  --picked-ink: #00203e;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3l6 6-6 6'/%3E%3C/svg%3E");
+  padding-inline: 0 !important;
+  color: #fff;
+}
+.on-photo h2, .on-photo h3 { color: inherit; }
+.on-photo > h2, .on-photo > p, .on-photo h3 { text-shadow: 0 1px 6px rgba(0, 32, 62, 0.8); }
 
 /* Season switcher */
 .seasons { display: flex; flex: 1; padding: 0.2rem; border-radius: 999px; background: rgba(0, 32, 62, 0.72); }

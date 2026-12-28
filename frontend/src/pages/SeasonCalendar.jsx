@@ -29,7 +29,7 @@ function calendarItems(calendar, team) {
 
 // The team calendar. Everyone gets it read-only as Schedule. With `editing`,
 // the coach can change all of it and captains can add and edit events.
-export default function SeasonCalendar({ player, seasonId, editing = false, initialMonth, onOpenEvent, onEdit }) {
+export default function SeasonCalendar({ player, seasonId, editing = false, initialMonth, onOpenEvent, onEdit, onTeam }) {
   const isCoach = player.role === 'coach'
   const { seasons, options, season, pickSeason, reload: reloadSeasons, error: seasonError } = useSeason(seasonId)
   const [team, setTeam] = useState(isCoach ? 'all' : player.team || 'all')
@@ -39,6 +39,7 @@ export default function SeasonCalendar({ player, seasonId, editing = false, init
   const [screen, setScreen] = useState(null) // null, or { name, ...details } for a form or tournament
   const [error, setError] = useState(null)
   const listRef = useRef(null)
+  useEffect(() => { onTeam?.(team) }, [team, onTeam])
 
   function load() {
     return api(`/seasons/${season.id}/calendar`).then(setCalendar).catch((err) => setError(err.message))
