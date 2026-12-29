@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import theme from '@theme'
 import { startSync, useSession, useStore } from './store.js'
 import { Icon } from './ui.jsx'
 import { Home, Settings, SignIn, Welcome } from './screens/Home.jsx'
@@ -8,6 +9,7 @@ import Stats from './screens/Stats.jsx'
 import { Combine, Drill, Practice } from './screens/Practice.jsx'
 import Handicap from './screens/Handicap.jsx'
 import { Matches, MatchPage, MatchScore, NewMatch } from './screens/Match.jsx'
+import Hood from './screens/Hood.jsx'
 import { Messages, Videos } from './screens/Messages.jsx'
 
 const TABS = [
@@ -66,6 +68,7 @@ export default function App() {
     messages: <Messages />,
     videos: <Videos />,
     settings: <Settings />,
+    ...(theme.hood && { hood: <Hood /> }),
   }
   const tab = TAB_OF[section] || (TABS.some(([t]) => t === section) ? section : 'home')
 

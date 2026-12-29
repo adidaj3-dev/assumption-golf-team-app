@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import theme from '@theme'
 import { firstOpenHole, newestFirst, playerStats, summarize, TRACKERS } from '../golf.js'
 import { formatIndex } from '../handicap.js'
 import { useMatches } from '../matches.js'
@@ -18,9 +19,6 @@ function InstallSteps() {
     </p>
   )
 }
-
-// The Strip, with a tie-dye ball, bear and all, on a toy-brick tee.
-const Art = () => <div className="art" aria-hidden="true"><img src="/bear-ball.webp" alt="" width="660" height="811" /></div>
 
 export function SignIn() {
   const { code: saved } = useStore()
@@ -43,7 +41,7 @@ export function SignIn() {
 
   return (
     <main className="home">
-      <Art />
+      <theme.Art />
       <header>
         <h1>High Roller Golf</h1>
         <p>{saved ? 'Your code has changed. Enter the new one to carry on.' : 'A private club. Enter your code to come in.'}</p>
@@ -52,8 +50,8 @@ export function SignIn() {
       <form onSubmit={submit}>
         <label>Access code
           <input
-            className="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX"
-            autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+            className="code" value={code} onChange={(e) => setCode(e.target.value)}
+            autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
@@ -67,8 +65,8 @@ export function Welcome() {
   const [name, setName] = useState('')
   return (
     <main className="home">
-      <Art />
-      <header><h1>You're in</h1><p>Bear down. What should we call you?</p></header>
+      <theme.Art />
+      <header><h1>You're in</h1><p>{theme.welcome}</p></header>
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
         <label>First name
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />
@@ -97,7 +95,7 @@ export function Home() {
 
   return (
     <main className="home">
-      <Art />
+      <theme.Art />
       <a className="settings-link" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
       <header>
         <h1>{name || 'New player'}</h1>
@@ -160,6 +158,7 @@ export function Settings() {
           ))}
         </>
       )}
+      {theme.hood && <div className="rows"><Row href="/hood" icon="gear" title="Under the hood" sub="How this app is built, running live" /></div>}
       <h2>Your data</h2>
       <p>{role === 'coach'
         ? "You can see the player's golf but not change it."
@@ -167,7 +166,9 @@ export function Settings() {
       {waiting > 0 && <button className="secondary" onClick={syncNow}>Try now</button>}
       <p className="muted">
         Backdrop: <a href="https://commons.wikimedia.org/wiki/File:Bellagio_Fountain_and_Center_Strip_View.jpg" target="_blank" rel="noreferrer">Bellagio Fountain and Center Strip View</a> by
-        Eric Kilby, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noreferrer">CC BY-SA 2.0</a>, resized.
+        Eric Kilby, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noreferrer">CC BY-SA 2.0</a>, resized.{theme.credits.map(([what, url, who, license, licenseUrl]) => (
+          <span key={url}> {what}: <a href={url} target="_blank" rel="noreferrer">{who}</a>, <a href={licenseUrl} target="_blank" rel="noreferrer">{license}</a>, cropped and resized.</span>
+        ))}
       </p>
       <button className="danger" onClick={leave}>Sign out</button>
     </Page>

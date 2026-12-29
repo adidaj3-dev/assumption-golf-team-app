@@ -1,0 +1,34 @@
+:root {
+  --navy: #0b162a;
+  --orange: #e64a0b;
+}
+
+/* Toy bricks: studs sit on the top edge. */
+.play, .home .row-icon { position: relative; }
+.play { margin-top: 0.4rem; border-radius: 0.6rem; box-shadow: inset 0 0.25rem 0 #ffe39a, inset 0 -0.4rem 0 #d79a1e, 0 0 2.5rem rgba(255, 207, 92, 0.35); }
+.play::before, .home .row-icon::before {
+  content: ''; position: absolute; bottom: 100%; left: 0; right: 0; height: 0.6rem;
+  background: linear-gradient(#ffe39a 0.18rem, #eebb45 0.18rem) 0 0 / 2.4rem 100% round;
+  mask: linear-gradient(90deg, transparent 22%, #000 22% 78%, transparent 78%) 0 0 / 2.4rem 100% round;
+}
+.home .row-icon {
+  --brick: #d2232a; display: grid; place-items: center; width: 2.6rem; height: 2.3rem; margin-top: 0.3rem; border-radius: 0.3rem;
+  background: var(--brick); color: #fff; box-shadow: inset 0 0.15rem 0 rgba(255, 255, 255, 0.3), inset 0 -0.25rem 0 rgba(0, 0, 0, 0.25);
+}
+.home .row-icon::before { height: 0.3rem; background: var(--brick); mask-size: 1.3rem 100%; }
+.home .row:nth-child(2) .row-icon { --brick: #24427c; }
+.home .row:nth-child(3) .row-icon { --brick: #1d8045; }
+.home .row:nth-child(4) .row-icon { --brick: #d0420a; }
+.home .row:nth-child(5) .row-icon { --brick: #7a35b8; }
+.home .row:nth-child(6) .row-icon { --brick: #0f7f86; }
+
+/* Tie-dye along the top of every other screen. */
+.page::before, .scoring::before {
+  content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: calc(9rem + env(safe-area-inset-top)); background: url(/tie-dye.webp) 50% 30% / cover no-repeat;
+  mask: linear-gradient(#000 calc(0.5rem + env(safe-area-inset-top)), rgba(0, 0, 0, 0.42) calc(0.55rem + env(safe-area-inset-top)), transparent);
+}
+
+/* Jersey stripes on the menu, a donut for a switch, tie-dye for the winner. */
+.tabs { background: linear-gradient(var(--orange) 0.2rem, #fff 0.2rem 0.3rem, var(--orange) 0.3rem 0.5rem, var(--navy) 0.5rem); }
+.switch input:checked::after { background: radial-gradient(circle, var(--gold) 26%, #c8321e 30%); }
+.winner.final { background: linear-gradient(rgba(7, 6, 13, 0.62), rgba(7, 6, 13, 0.62)), url(/tie-dye.webp) center / cover; }

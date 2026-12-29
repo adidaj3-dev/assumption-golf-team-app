@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import theme from '@theme'
 import { firstOpenHole, formatToPar, summarize } from '../golf.js'
 import { strokesFor } from '../handicap.js'
 import { put, remove, useStore } from '../store.js'
@@ -116,7 +117,7 @@ export default function Play({ id, editHole }) {
   if (stop === 'turn') {
     const front = summarize(round, 0, 9)
     return (
-      <Page title="Halftime">
+      <Page title={theme.turn}>
         <p>Nine down, nine to go.</p>
         <Stats
           items={[

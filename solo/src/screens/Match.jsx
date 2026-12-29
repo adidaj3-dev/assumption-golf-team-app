@@ -4,7 +4,8 @@ import { courseHandicap, formatIndex, formatStrokes, playedTee, teesOf, whole } 
 import { allowanceFor, FORMATS, formatOf, leaderboard, MAX_PLAYERS, ownRound, setupProblem, sideName, slotsOf, wolfOn } from '../match.js'
 import { createMatch, deleteMatch, finishMatch, forget, loadMatches, overlay, reopenMatch, saveScore, sendScores, useMatches } from '../matches.js'
 import { newId, useStore } from '../store.js'
-import { Bear, Choices, Icon, Page, Row, shortDate, swap } from '../ui.jsx'
+import theme from '@theme'
+import { Choices, Icon, Page, Row, shortDate, swap } from '../ui.jsx'
 import { BLANK, HoleForm, HoleHeader, Question, Stepper } from './Hole.jsx'
 import { addPlayer, handicapText, PlayerFields, ready } from './Players.jsx'
 import { CoursePick, HOLE_PARTS, usualTee } from './Rounds.jsx'
@@ -28,7 +29,7 @@ export function Matches() {
       {error && <p className="error" role="alert">{error}</p>}
       {live.length > 0 && <><h2>Live now</h2><div className="rows">{live.map((m) => <Row key={m.id} live href={`/match/${m.id}`} icon="trophy" title={m.name} sub={`${formatOf(m.format).name}, ${m.courseName}`} />)}</div></>}
       {done.length > 0 && <><h2>Results</h2><div className="rows">{done.map((m) => <Row key={m.id} href={`/match/${m.id}`} icon="trophy" title={m.result.headline} sub={`${m.name}, ${m.courseName}, ${shortDate(m.createdAt)}`} />)}</div></>}
-      {list?.length === 0 && !error && <div className="empty"><Bear size={120} /><p>No matches yet. Somebody has to bear down first.</p></div>}
+      {list?.length === 0 && !error && <div className="empty"><theme.Mascot size={120} /><p>{theme.noMatches}</p></div>}
     </Page>
   )
 }
@@ -211,7 +212,7 @@ export function MatchPage({ id }) {
     <Page title={match.name} back="/match">
       <p>{match.name !== f.name && `${f.name}, `}{match.courseName}, {shortDate(match.createdAt)}</p>
       <div className={final ? 'winner final' : 'winner'} aria-live="polite">
-        {final && <Bear size={104} />}
+        {final && <theme.Mascot size={104} />}
         <strong>{final ? match.result.headline : settled.headline}</strong>
         <small>{final ? `Final, ${match.basis}` : `${settled.done ? 'Ready to post' : 'Live'}, ${match.basis} decides it`}</small>
       </div>

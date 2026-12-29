@@ -172,13 +172,15 @@ connect(server, syncSoon)
 export async function signIn(code) {
   const { role, player, unread, courseSearch } = await callServer(code, 'me')
   const before = getState()
+  // The same player with a new code keeps everything, unsent changes included.
   // Rounds scored on this phone before codes existed go up with the player.
-  const keep = role === 'player' && !before.code ? before : EMPTY
-  const dirty = Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
+  const same = role === 'player' && before.role === role && before.player === player
+  const keep = same || (role === 'player' && !before.code) ? before : EMPTY
+  const dirty = same ? before.dirty : Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
   const answer = await callServer(code, 'sync', { since: 0 })
   commit(withHandicap(merge({ ...EMPTY, ...keep, code, role, player, dirty, cursor: 0 }, [], answer)))
   // A name typed here before is only needed if the server has none.
-  clearMatches()
+  if (!same) clearMatches()
   if (role === 'player' && getState().name && !answer.items.some((i) => i.kind === 'settings')) saveSettings({})
   setSession({ unread, courseSearch, rejected: false, offline: false })
   syncNow()

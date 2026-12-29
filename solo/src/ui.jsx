@@ -1,3 +1,5 @@
+import theme from '@theme'
+
 const PATHS = {
   home: 'M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
   flag: 'M6 21V3l11 4-11 4M3.5 21h9',
@@ -27,22 +29,24 @@ export const go = (path) => { window.location.hash = path }
 // Swaps the current screen, so the phone's back button skips it.
 export const swap = (path) => window.location.replace(`#${path}`)
 
-export function Page({ title, back, action, children }) {
+export function Page({ title, back, action, photo, children }) {
+  const picture = theme.photos[photo || window.location.hash.split('/')[1]]
   return (
-    <main className="page">
-      {(back || action) && (
-        <div className="page-top">
-          {back ? <a className="small" href={`#${back}`}><Icon name="back" size={18} /> Back</a> : <span />}
-          {action}
-        </div>
-      )}
-      <h1>{title}</h1>
+    <main className={picture ? 'page pictured' : 'page'}>
+      <header className="page-head">
+        {picture && <img src={picture} alt="" />}
+        {(back || action) && (
+          <div className="page-top">
+            {back ? <a className="small" href={`#${back}`}><Icon name="back" size={18} /> Back</a> : <span />}
+            {action}
+          </div>
+        )}
+        <h1>{title}</h1>
+      </header>
       {children}
     </main>
   )
 }
-
-export const Bear = ({ size = 72 }) => <img className="bear" src="/bear.svg" alt="" width={size} height={size} />
 
 export function Row({ href, icon, title, sub, end, live }) {
   return (
