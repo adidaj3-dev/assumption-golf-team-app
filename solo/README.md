@@ -28,13 +28,18 @@ the drill library, private messages and swing videos. Each player has their own 
 - `src/combines.json` and `src/drills.json` are copies of the team app's tests and drills. Changes
   there do not carry over.
 
-- **Pictures.** `public/vegas-strip.webp` is "Bellagio Fountain and Center Strip View" by Eric Kilby
-  (CC BY-SA 2.0, resized); keep the credit in Settings. The tie-dye ball, fish and toy bricks are
-  original art: no album covers, band logos or brick-maker logos. The bear (`public/bear.svg`) is
-  original too, a nod to Chicago football and not the team's logo.
+- **Looks.** Each player's copy is the same app with its own look and its own web address. A look is a
+  folder in `themes/`: `theme.jsx` (art, words, photos, credits), `theme.css`, `look.json` (icon and
+  color) and `public/`. `VITE_THEME` picks one when the app is built (`strip` if not set), and each look
+  is its own Vercel project built from this folder. To add one, copy a folder and add a project.
+- **Pictures.** The skyline (`src/assets/vegas-strip.webp`) is "Bellagio Fountain and Center Strip View"
+  by Eric Kilby (CC BY-SA 2.0, resized). The course photos in `themes/links/public` are from Wikimedia
+  Commons and are listed in that theme's `credits`. Keep every credit in Settings. The rest is original
+  art: no album covers, band logos, brick-maker logos or team logos. The bear in `themes/strip` is a nod
+  to Chicago football and not the team's logo.
 
 ```bash
 npm install
-npm run dev
+npm run dev                    # or VITE_THEME=links npm run dev
 npm test
 ```

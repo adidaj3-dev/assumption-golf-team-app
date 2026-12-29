@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { CLUBS, formatToPar, greenHit, PUTT_LENGTHS, range, scoreName } from '../golf.js'
 import { formatStrokes } from '../handicap.js'
-import { Bear } from '../ui.jsx'
+import theme from '@theme'
 
 export const BLANK = { strokes: null, putts: null, fairway: null }
 const FEWEST = 9 // score buttons shown before "More"
 
-// Under par brings out the bear, in room that is always free, so no button moves.
+// Under par brings out the theme's mascot, in room that is always free, so no button moves.
 export function HoleHeader({ course, hole, strokes, facts = [] }) {
   return (
     <header>
       <p>{course}</p>
       <h1>Hole {hole.number}</h1>
-      {strokes != null && strokes < hole.par && <p className="bear-down" role="status"><Bear size={62} />Bear down!</p>}
+      {strokes != null && strokes < hole.par && <p className="under-par" role="status"><theme.Mascot size={62} />{theme.underPar(strokes - hole.par)}</p>}
       <dl>
         {[['Par', hole.par], ['Yards', hole.yards], ...facts].filter(([, v]) => v != null).map(([label, v]) => <div key={label}><dd>{v}</dd><dt>{label}</dt></div>)}
       </dl>

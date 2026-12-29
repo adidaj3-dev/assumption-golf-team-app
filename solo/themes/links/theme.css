@@ -1,0 +1,151 @@
+/* Clean and bright, like a good scorecard: white, fairway green, a little gold. */
+:root { color-scheme: light; }
+body {
+  --bg: #fff;
+  --panel: #f3f6f2;
+  --raised: #e8eee7;
+  --line: #dbe3da;
+  --edge: #738378;
+  --text: #11231a;
+  --soft: #51635a;
+  --gold: #0a5c3a; /* the accent: fairway green here, real gold on dark screens */
+  --pink: #b0132b; /* casino red */
+  --on-pink: #fff;
+  --ink: #fff;
+  --off: #6d7c72;
+  --mine: #0a5c3a;
+  --on-mine: #cfe4d8;
+  --line-0: #0a7a4c;
+  --line-1: #c98500;
+}
+/* Home is the Strip at night. Scoring is dark too, so it reads well in the sun
+   and nothing glares. */
+body:has(.home), body:has(.scoring) {
+  color-scheme: dark;
+  --text: #f4f8f3;
+  --soft: #a9beb1;
+  --gold: #f0c869;
+  --pink: #ff7d8a;
+  --on-pink: #2b0007;
+  --ink: #1a1204;
+}
+body:has(.home) { --bg: #07060d; --panel: #14111f; --raised: #211c32; --line: #2f2a44; --edge: #857da5; --soft: #b3abcb; }
+body:has(.scoring) { --bg: #082418; --panel: #0d3021; --raised: #164631; --line: #235540; --edge: #7ba38d; --off: #7f9d8c; }
+
+h1, .page h2, .winner strong { font-family: 'Source Serif 4 Variable', Georgia, serif; font-stretch: 100%; font-weight: 600; letter-spacing: -0.015em; }
+.page h2 { font-size: 1.35rem; }
+
+/* ------------------------------------------------------------------- home */
+.home { isolation: isolate; padding-top: calc(22rem + env(safe-area-inset-top)); }
+.art { height: 33rem; }
+.art > img { top: calc(2.9rem + env(safe-area-inset-top)); left: calc(50% - 10.2rem); width: 19.6rem; }
+.art::after { background: linear-gradient(transparent 13rem, rgba(7, 6, 13, 0.6) 19rem, var(--bg) 25rem); }
+.home h1 { font-weight: 650; }
+.dice { position: absolute; z-index: 2; top: calc(16.9rem + env(safe-area-inset-top)); left: calc(50% + 3.2rem); display: flex; gap: 0.7rem; padding: 0.6rem; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+.die { width: 1.9rem; height: 1.9rem; perspective: 9rem; transform: rotate(var(--tilt)); }
+.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.face {
+  position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 0.22rem; border-radius: 0.36rem;
+  background: linear-gradient(135deg, #f0304a, #a90d25); box-shadow: inset 0 0 0.35rem rgba(255, 190, 195, 0.6); backface-visibility: hidden;
+}
+.face b { width: 0.36rem; height: 0.36rem; border-radius: 50%; background: #fff; }
+.f1 { transform: translateZ(0.95rem); }
+.f6 { transform: rotateY(180deg) translateZ(0.95rem); }
+.f3 { transform: rotateY(90deg) translateZ(0.95rem); }
+.f4 { transform: rotateY(-90deg) translateZ(0.95rem); }
+.f2 { transform: rotateX(90deg) translateZ(0.95rem); }
+.f5 { transform: rotateX(-90deg) translateZ(0.95rem); }
+.call { position: absolute; z-index: 2; top: calc(19.8rem + env(safe-area-inset-top)); right: calc(50% - 50vw + 1.1rem); left: 1.1rem; text-align: right; }
+.call span { display: inline-block; padding: 0.3rem 0.8rem; border-radius: 999px; background: rgba(7, 6, 13, 0.82); color: var(--gold); font-weight: 650; animation: call 1.1s; }
+@keyframes call { 0%, 70% { opacity: 0; } }
+
+/* The big button is a felt table with a gold line. */
+.play {
+  border: 1px solid #e6bd5e; border-radius: 1rem; background: radial-gradient(circle at 30% 0, #14794f, #0a4a2f); color: #fff;
+  box-shadow: inset 0 0 0 0.3rem #0a4a2f, inset 0 0 0 calc(0.3rem + 1px) rgba(230, 189, 94, 0.55), 0 0.6rem 2rem rgba(0, 0, 0, 0.4);
+}
+.play strong { font-family: 'Source Serif 4 Variable', Georgia, serif; font-stretch: 100%; font-size: 1.5rem; font-weight: 650; }
+
+/* Each row starts with a casino chip. */
+.home .row-icon {
+  --chip: #b3142c; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle, var(--chip) 1.02rem, rgba(255, 255, 255, 0.85) 1.05rem 1.1rem, transparent 1.13rem), repeating-conic-gradient(from -11.25deg, #f7f4ea 0 22.5deg, var(--chip) 0 60deg);
+  box-shadow: 0 0.15rem 0.4rem rgba(0, 0, 0, 0.5);
+}
+.home .row-icon svg { width: 1.2rem; height: 1.2rem; }
+.home .row:nth-child(2) .row-icon { --chip: #0d6a43; }
+.home .row:nth-child(3) .row-icon { --chip: #1d3f8f; }
+.home .row:nth-child(4) .row-icon { --chip: #23232b; }
+.home .row:nth-child(5) .row-icon { --chip: #6a2c91; }
+.home .row:nth-child(6) .row-icon { --chip: #b3142c; }
+
+/* ------------------------------------------------- a course on every page */
+.pictured { padding-top: 0; }
+.page-head { position: relative; }
+.pictured .page-head {
+  display: flex; flex-direction: column; justify-content: space-between; min-height: calc(14.5rem + env(safe-area-inset-top)); margin: 0 calc(50% - 50vw) 1.3rem;
+  padding: calc(0.9rem + env(safe-area-inset-top)) calc(50vw - 50%) 1rem; color: #fff;
+}
+.page-head > img { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; }
+.pictured .page-head::after { content: ''; position: absolute; inset: 0; z-index: -1; border-bottom: 3px solid #c9a24a; background: linear-gradient(rgba(4, 26, 17, 0.25), transparent 35%, rgba(4, 26, 17, 0.78)); }
+.pictured .page-top { margin: 0; }
+.pictured h1 { margin: auto 0 0; font-size: 2.5rem; text-shadow: 0 1px 0.7rem rgba(4, 26, 17, 0.55); }
+.pictured .small { background: rgba(255, 255, 255, 0.94); color: #11231a; }
+
+.page .row-icon { color: var(--gold); }
+.page .primary { border-radius: 0.8rem; }
+.page .secondary { border-radius: 0.8rem; box-shadow: inset 0 0 0 1px var(--line); }
+.bubble.mine { color: #fff; }
+.choices > * { border-radius: 0.7rem; }
+/* A card suit closes each page. */
+.pictured::after { content: '♠\00a0\00a0\2666\00a0\00a0♣\00a0\00a0\2665'; content: '\2660\FE0E\00a0\00a0\2666\FE0E\00a0\00a0\2663\FE0E\00a0\00a0\2665\FE0E'; display: block; margin-top: 2.6rem; color: #b9c6bb; font-size: 0.95rem; text-align: center; }
+
+/* The switch is a chip. */
+.switch input:checked::after { background: radial-gradient(circle, #b3142c 0.36rem, transparent 0.38rem), repeating-conic-gradient(from -11.25deg, #fff 0 22.5deg, #b3142c 0 60deg); }
+.winner { background: var(--panel); }
+.winner.final { background: radial-gradient(circle at 50% 0, #14794f, #0a4a2f); box-shadow: inset 0 0 0 0.35rem #0a4a2f, inset 0 0 0 calc(0.35rem + 1px) rgba(230, 189, 94, 0.6); color: #fff; }
+.winner.final strong { color: #f6d68a; }
+.winner.final small { color: #fff; }
+
+.tabs { border-top: 1px solid var(--line); background: var(--bg); }
+.tabs a[aria-current]::before { content: ''; position: absolute; top: -1px; left: 50%; width: 2.2rem; height: 3px; margin-left: -1.1rem; border-radius: 0 0 3px 3px; background: var(--gold); }
+.scoring::before {
+  content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: calc(15rem + env(safe-area-inset-top)); background: url(/st-andrews.webp) center / cover no-repeat;
+  opacity: 0.34; mask: linear-gradient(#000 30%, transparent);
+}
+
+@media (min-width: 700px) {
+  .art { height: 42rem; }
+  .art > img { top: 1.5rem; left: calc(50% - 13rem); width: 23rem; }
+  .dice { top: 18.2rem; left: calc(50% + 2.8rem); }
+  .home { padding-top: 24rem; }
+  .call { top: 22rem; right: calc(50% - 13.5rem); left: auto; }
+  .pictured .page-head { min-height: 20rem; }
+}
+@media (max-height: 620px) and (max-width: 699px) {
+  .home { padding-top: calc(17.2rem + env(safe-area-inset-top)); }
+  .art { margin-top: 0; }
+  .art > img { left: calc(50% - 8.4rem); width: 16rem; }
+  .dice { top: 13.6rem; }
+  .call { top: 16.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .cube { transition: none; } .call span { animation: none; } }
+
+/* --------------------------------------------------------- under the hood */
+.system { margin: 0; padding: 0 !important; list-style: none; }
+.system li { position: relative; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--panel); }
+.system li + li { margin-top: 1.7rem !important; }
+.system li + li::before { content: ''; position: absolute; bottom: calc(100% + 1px); left: 2rem; width: 2px; height: 1.7rem; background: var(--gold); }
+.system li + li::after { content: ''; position: absolute; top: -1.7rem; left: calc(2rem - 3px); width: 8px; height: 8px; border-radius: 50%; background: #c9a24a; animation: packet 1.8s linear infinite; }
+@keyframes packet { from { transform: translateY(0); } to { transform: translateY(1.2rem); } }
+.system small { display: block; color: var(--soft); font-size: 0.9rem; }
+.system em { color: var(--gold); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.checks { margin: 0; padding: 0; list-style: none; }
+.checks li { display: flex; gap: 0.7rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.checks li::before { content: '✓'; color: var(--gold); font-weight: 800; }
+.checks .bad::before { content: '✕'; color: var(--pink); }
+.checks-sum { margin-top: 1rem; }
+details { border-top: 1px solid var(--line); }
+summary { padding: 0.8rem 0; font-weight: 700; cursor: pointer; }
+details p { padding-bottom: 1rem; }
+@media (prefers-reduced-motion: reduce) { .system li::after { animation: none !important; } }
