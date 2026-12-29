@@ -102,7 +102,7 @@ const LONG_FIELDS = [
 
 function Words({ data, send }) {
   const { form, set, bind } = useForm({
-    title: data.title, deadline: data.deadline || '', giving_url: data.giving_url || '',
+    title: data.title, tagline: data.tagline || '', deadline: data.deadline || '', giving_url: data.giving_url || '',
     giving_param: data.giving_param || '', sponsor_email: data.sponsor_email || '', birdie_challenge: data.birdie_challenge,
     ...Object.fromEntries(LONG_FIELDS.map(([field]) => [field, data[field] || ''])),
   })
@@ -126,7 +126,8 @@ function Words({ data, send }) {
       <Field label="Deadline"><input type="date" {...bind('deadline')} /></Field>
       {data.deadline && <p style={ui.muted}>The page counts down to {formatDay(data.deadline)}.</p>}
       <Field label="Fundraiser name"><input required maxLength={120} {...bind('title')} /></Field>
-      <p style={ui.muted}>Change it here and it changes everywhere. Links already sent keep working.</p>
+      <p style={ui.muted}>Change it here and it changes everywhere on the page. Links already sent keep working.</p>
+      <Field label="Line under the name"><input maxLength={120} {...bind('tagline')} /></Field>
       {LONG_FIELDS.map(([field, label, hint]) => (
         <Field key={field} label={label}>
           <span style={{ ...ui.muted, display: 'block', margin: '0 0 0.3rem' }}>{hint}</span>

@@ -25,7 +25,7 @@ def person(id, slug, name, position, **extra):
 @pytest.fixture
 def page(db, api):
     db.add("campaigns", {
-        "id": C, "slug": "22", "title": "22 for the Greyhounds", "status": "draft", "preview_key": KEY, "mottos": None,
+        "id": C, "slug": "22", "title": "Unleash", "status": "draft", "preview_key": KEY, "tagline": "22 Strong", "mottos": None,
         "ask_levels": [22, 122, 222], "deadline": None, "giving_url": None, "giving_param": None,
         "approved_by_athletics": False, "birdie_challenge": True, "sponsor_email": "coach@example.com",
         "story": None, "sponsor_levels": None, "sponsors": None, "results": None, "schedule": None, "funds": None, "created_at": "2026",

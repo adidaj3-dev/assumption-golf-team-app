@@ -802,6 +802,7 @@ create table if not exists campaigns (
     id uuid primary key default gen_random_uuid(),
     slug text not null unique check (slug ~ '^[a-z0-9-]+$'),   -- the page is /give/<slug>
     title text not null,            -- the name everywhere on the page. The address never uses it
+    tagline text,                   -- the line right under the title
     mottos text,                    -- the lines at the very top, one per line
     status text not null default 'draft' check (status in ('draft', 'live', 'closed')),
     preview_key text not null default replace(gen_random_uuid()::text, '-', ''),  -- opens a draft page

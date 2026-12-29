@@ -1,7 +1,8 @@
 /* The public fundraiser page. Buttons, panels, the backdrop and colors come
    from shell.css and index.css, so it looks like the team app. */
 
-.give { --navy: #00325c; --blue: #004b87; --gold: #d4af37; min-height: 100vh; min-height: 100dvh; padding-bottom: 1.5rem; color: #111; line-height: 1.5; }
+body:has(.give) { background: #00325c; }
+.give { --navy: #00325c; --blue: #004b87; --gold: #d4af37; min-height: 100vh; min-height: 100dvh; padding-bottom: 1.5rem; overflow-x: clip; background: #00325c; color: #111; line-height: 1.5; }
 .give main { max-width: 70rem; margin: 0 auto; padding: 0 0.75rem; }
 .give h2 { margin: 0 0 0.5rem; font-size: 1.45rem; }
 .give p { margin: 0 0 0.6rem; }
@@ -10,11 +11,30 @@
 .give a:focus-visible, .give button:focus-visible, .give summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .give-soft { color: #4a5866; font-size: 0.95rem; }
 
-.give-draft { width: calc(100% - 1.5rem); max-width: 68.5rem; margin: 0.75rem auto 0 !important; padding: 0.6rem 0.9rem; border-radius: 0.8rem; background: #fff; color: var(--navy); font-size: 0.95rem; font-weight: 600; }
+.give-draft { width: calc(100% - 1.5rem); max-width: 68.5rem; margin: 0.75rem auto !important; padding: 0.6rem 0.9rem; border-radius: 0.8rem; background: #fff; color: var(--navy); font-size: 0.95rem; font-weight: 600; }
 .give-tag { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 0.5rem; background: #f6ebc4; color: #4d3c00; font-size: 0.88rem; font-weight: 650; }
 
-.give-hero { max-width: 44rem; padding: 0.75rem 0.25rem 1rem; color: #fff; font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); }
-.give-hero h1 { margin: 14vh 0 0.6rem; color: #fff; font-size: clamp(2.7rem, 12vw, 4.5rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-wrap: balance; }
+.give-hero { position: relative; padding: 0.75rem 0.25rem 1rem; color: #fff; font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); }
+.give-hero h1 { margin: 20vh 0 0.4rem; color: #fff; font-size: clamp(2.7rem, 12vw, 4.5rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-wrap: balance; }
+.give-hero > p { max-width: 44rem; }
+.give .give-tagline { margin-bottom: 0.9rem; color: #ffe08a; font-size: clamp(1.9rem, 8vw, 2.8rem); font-stretch: 82%; font-weight: 800; line-height: 1.05; }
+
+/* Photos fade into the navy. On a phone they fill the width, with the heading
+   on the lower part. On a computer they sit to the right of it. */
+.give-photo { position: absolute; z-index: 0; top: 0; left: 50%; width: 100vw; height: 100%; transform: translateX(-50%); }
+.give-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.give-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0, 50, 92, 0.75) 78%, #00325c 100%); }
+.give-hero > :not(.give-photo), .give-band > h2 { position: relative; }
+.give-hero .give-photo { height: min(100%, 100vh); }
+.give-hero .give-photo::after { background: linear-gradient(180deg, rgba(0, 50, 92, 0.3), transparent 30%, transparent 40%, rgba(0, 50, 92, 0.7) 62%, #00325c 100%); }
+.give-band { position: relative; display: flex; align-items: flex-end; height: 72vw; max-height: 30rem; margin: 1.5rem 0 0.9rem; }
+.give .give-band h2 { margin: 0; padding: 0 0.25rem 0.4rem; color: #fff; font-size: clamp(2.2rem, 9.5vw, 3.4rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); text-wrap: balance; }
+@media (min-width: 900px) {
+  .give-band { height: 26rem; }
+  .give-band .give-photo { right: calc(50% - 50vw); left: auto; width: 60vw; transform: none; }
+  .give-band .give-photo::after { background: linear-gradient(90deg, #00325c, transparent 35%), linear-gradient(180deg, transparent 60%, #00325c 100%); }
+}
+
 .give-mottos { width: fit-content; margin: 0 -0.25rem; padding: 0.9rem 1.1rem; border-radius: 1rem; background: rgba(0, 32, 62, 0.86); text-shadow: none; }
 .give-mottos p { margin: 0; font-size: clamp(1.45rem, 6vw, 2.1rem); font-stretch: 88%; font-weight: 750; line-height: 1.2; text-wrap: balance; }
 .give-mottos p + p { margin-top: 0.35rem; color: #ffe08a; font-size: clamp(1.2rem, 5vw, 1.6rem); }
@@ -22,6 +42,7 @@
 .give-card { position: relative; margin-bottom: 0.9rem; padding: 1.1rem; border-radius: 1rem; background: #fff; }
 .give-asks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-bottom: 0.6rem; font-variant-numeric: tabular-nums; }
 .give-asks .btn { margin: 0; font-size: 1.15rem; }
+.give-card > .give-tag { margin-bottom: 0.5rem; }
 .give-count strong { margin-right: 0.4rem; color: var(--navy); font-size: 1.15rem; }
 
 .give-goal p { margin: 0; }

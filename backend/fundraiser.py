@@ -128,7 +128,7 @@ def _books(campaign_id: str) -> dict:
 # The public page
 # ---------------------------------------------------------------------------
 
-PUBLIC_CAMPAIGN = ("slug", "title", "mottos", "status", "ask_levels", "deadline", "giving_url", "giving_param",
+PUBLIC_CAMPAIGN = ("slug", "title", "tagline", "mottos", "status", "ask_levels", "deadline", "giving_url", "giving_param",
                    "birdie_challenge", "sponsor_email", "story", "sponsor_levels", "sponsors", "results", "schedule", "funds")
 PUBLIC_PERSON = ("slug", "name", "kind", "team", "title", "class_year", "hometown", "bio", "headshot_url",
                  "video_url", "goal", "raised", "pledged", "birdies", "eagles", "birdie_count")
@@ -209,6 +209,7 @@ def get_campaign(campaign_id: UUID):
 
 class CampaignIn(BaseModel):
     title: Optional[Annotated[str, Field(min_length=1, max_length=120)]] = None
+    tagline: Optional[Line] = None
     mottos: Optional[Text] = None
     deadline: Optional[date] = None
     giving_url: Optional[Text] = None

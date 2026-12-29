@@ -30,7 +30,7 @@ The **Go live** button stays off until the first four are done. Until then only 
 | Add a video | Upload it to YouTube as Unlisted, then **People > the player > Video link** |
 | Change a photo, bio, goal or the order | **People** |
 | Take someone off the page | **People > the player > Hide from the page**. Their gifts still count for the team |
-| Change the fundraiser's name, mottos, giving link, deadline or wording | **Page** |
+| Change the fundraiser's name, the line under it, mottos, giving link, deadline or wording | **Page** |
 
 ## How the numbers work
 
@@ -47,4 +47,5 @@ Run `backend/migrations/2026-12-29_fundraiser.sql` in Supabase. Each fundraiser 
 `campaigns` with its own people, gifts and pledges, so a clinic, auction or apparel sale is a new
 row at `/give/<its slug>`. Turn the birdie section off for the ones that don't need it. A future import
 from Advancement can write to `donations` with its own `source` and `external_id`, which stops a gift
-from counting twice. The words and picture shown when a link is texted are in `frontend/give.html`.
+from counting twice. The words and picture shown when a link is texted are in `frontend/give.html`
+and don't follow a name change made in the app.

@@ -84,7 +84,7 @@ function Share({ link, person, title }) {
   }
   function share() {
     // Backing out of the share menu counts as an error. There is nothing to fix.
-    navigator.share({ title, text: `Back ${person.name} and Assumption Golf`, url: link }).catch(() => {})
+    navigator.share({ title, text: `${title}. Back ${person.name} and Assumption Golf`, url: link }).catch(() => {})
   }
 
   return (

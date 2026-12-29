@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import HeaderBar from '../components/HeaderBar.jsx'
-import Backdrop from '../shell/Backdrop.jsx'
 import Icon from '../shell/Icon.jsx'
 import DonateSheet from './DonateSheet.jsx'
+import { PHOTOS } from '../theme.js'
 import PersonCard, { Face } from './PersonCard.jsx'
 import { daysUntil, dollars, lines, loadCampaign, mailto, readAddress, shareLink } from './giving.js'
 import './give.css'
@@ -34,7 +34,6 @@ export default function GivePage() {
 
   return (
     <div className="give">
-      <Backdrop photo="campus" shade="home" />
       <HeaderBar />
       {data ? <Campaign data={data} address={address} /> : (
         <div className="panel">
@@ -71,8 +70,10 @@ function Campaign({ data, address }) {
       )}
       <main>
         <header className="give-hero">
+          <Photo name="campus" eager />
           {data.mottos && <div className="give-mottos">{lines(data.mottos).map((motto) => <p key={motto}>{motto}</p>)}</div>}
           <h1>{data.title}</h1>
+          {data.tagline && <p className="give-tagline">{data.tagline}</p>}
           {data.story && lines(data.story).map((text) => <p key={text}>{text}</p>)}
         </header>
 
@@ -93,6 +94,7 @@ function Campaign({ data, address }) {
           {give && <p className="give-soft">Give to the whole team here, or pick a player below.</p>}
         </section>
 
+        <Band photo="puttingGreen" title="Meet the Hounds" />
         <nav className="give-faces" aria-label="Jump to a player">
           {data.people.map((p) => (
             <a key={p.slug} href={`#${p.slug}`}>
@@ -111,8 +113,14 @@ function Campaign({ data, address }) {
           ))}
         </div>
 
-        {data.birdie_challenge && <BirdieChallenge data={data} players={players} open={open} />}
+        {data.birdie_challenge && (
+          <>
+            <Band photo="womensDrive" position="10% 8%" title="Birdie Pledge Challenge" />
+            <BirdieChallenge data={data} players={players} open={open} />
+          </>
+        )}
 
+        <Band photo="mensTeam" position="50% 15%" title="On the road" />
         <div className="give-pair">
           <List title="What your gift pays for" text={data.funds} draft={draft} />
           <List title="Results so far" text={data.results} draft={draft} />
@@ -128,6 +136,16 @@ function Campaign({ data, address }) {
     </>
   )
 }
+
+// One of the app's own photos across the page, fading into the navy like the
+// app's screens do. The words on it are the section's heading.
+function Photo({ name, position, eager }) {
+  const { url } = PHOTOS[name]
+  return <div className="give-photo" aria-hidden="true"><img src={url} alt="" loading={eager ? 'eager' : 'lazy'} style={{ objectPosition: position || PHOTOS[name].position }} /></div>
+}
+
+// `position` is for pictures whose heads the strip would cut off.
+const Band = ({ photo, position, title }) => <div className="give-band"><Photo name={photo} position={position} /><h2>{title}</h2></div>
 
 export const Tag = ({ children }) => <span className="give-tag">{children}</span>
 
@@ -162,12 +180,11 @@ function BirdieChallenge({ data, players, open }) {
   const ranked = [...players].sort((a, b) => b.birdie_count - a.birdie_count || b.pledged - a.pledged)
   const shown = all ? ranked : ranked.slice(0, SHORT_LIST)
   const pledgeMail = data.sponsor_email && mailto(
-    data.sponsor_email, 'Birdie pledge',
+    data.sponsor_email, `${data.title}: birdie pledge`,
     'I would like to make a birdie pledge.\n\nMy name:\nPlayer I am backing (or the whole team):\nAmount per birdie ($1, $2, $5 or $22):\nMost I want to give in total (optional):\nOr one flat amount:\nBest phone or email:\n',
   )
   return (
     <section className="give-card">
-      <h2>Birdie Pledge Challenge</h2>
       <p>
         Pledge $1, $2, $5 or $22 for every birdie your player makes this season. Eagles count double. Set a cap if you
         want one, or pledge a flat amount.
@@ -202,24 +219,26 @@ function Sponsors({ data, draft }) {
   const sponsors = lines(data.sponsors)
   if (!levels.length && !sponsors.length) return null
   return (
-    <section className="give-card">
-      <h2>Sponsor the team</h2>
-      {sponsors.length > 0 && <p>Thank you to our sponsors: <strong>{sponsors.join(', ')}</strong></p>}
-      {draft && <Tag>Benefits need Athletics' approval</Tag>}
-      <p className="give-soft">Every sponsorship goes through Assumption University's official process.</p>
-      <ul className="give-levels">
-        {levels.map(([name, amount, benefits]) => (
-          <li key={name}>
-            <span><strong>{name}</strong>{benefits && <small>{benefits}</small>}</span>
-            <b>{amount}</b>
-          </li>
-        ))}
-      </ul>
-      {data.sponsor_email && data.status !== 'closed' && (
-        <a className="btn give-btn" href={mailto(data.sponsor_email, 'Assumption Golf Sponsorship')}>
-          <Icon name="flag" /> Become a Sponsor
-        </a>
-      )}
-    </section>
+    <>
+      <Band photo="womensFinish" position="60% 8%" title="Sponsor the team" />
+      <section className="give-card">
+        {sponsors.length > 0 && <p>Thank you to our sponsors: <strong>{sponsors.join(', ')}</strong></p>}
+        {draft && <Tag>Benefits need Athletics' approval</Tag>}
+        <p className="give-soft">Every sponsorship goes through Assumption University's official process.</p>
+        <ul className="give-levels">
+          {levels.map(([name, amount, benefits]) => (
+            <li key={name}>
+              <span><strong>{name}</strong>{benefits && <small>{benefits}</small>}</span>
+              <b>{amount}</b>
+            </li>
+          ))}
+        </ul>
+        {data.sponsor_email && data.status !== 'closed' && (
+          <a className="btn give-btn" href={mailto(data.sponsor_email, `${data.title}: sponsorship`)}>
+            <Icon name="flag" /> Become a Sponsor
+          </a>
+        )}
+      </section>
+    </>
   )
 }
