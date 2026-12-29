@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { colors } from '../theme.js'
+import AnalyzeSwing from './AnalyzeSwing.jsx'
 import { Note, NoteForm } from './PlayerNotes.jsx'
 import { shortDate, ui } from './profileStyles.js'
 
@@ -79,6 +80,7 @@ export default function PlayerVideos({ api, playerId, isCoach }) {
             </span>
           </div>
           {v.description && <p style={styles.description}>{v.description}</p>}
+          {isCoach && <div style={{ marginTop: '0.8rem' }}><AnalyzeSwing video={v} /></div>}
           {notes.filter((n) => n.video_id === v.id).reverse().map((n) => (
             <Note
               key={n.id}
