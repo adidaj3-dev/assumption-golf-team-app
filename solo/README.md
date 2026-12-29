@@ -4,7 +4,7 @@ A Vegas-themed golf app for a few friends, kept apart from the Assumption team a
 scoring, scorecards, gross and net stats, an outdoor handicap, live matches, scored practice tests,
 the drill library, private messages and swing videos. Each player has their own code and private data.
 
-- **Who gets in.** Each player has an access code, and so does a coach who can read that player's golf,
+- **Who gets in.** Each player has an access code. One coach's code can read every player's golf,
   send messages and comment on swings, but not change scores. The database keeps only a hash of
   each code. To set or replace one, hash the code in capitals without dashes and save it:
   `insert into people (player_id, role, code_hash) values ('p1', 'player', '<sha256 hex>') on conflict (player_id, role) do update set code_hash = excluded.code_hash;`
@@ -31,6 +31,8 @@ the drill library, private messages and swing videos. Each player has their own 
 - **Private pictures and words.** This code and the sites are public, so nothing personal goes in them.
   A player's family photos and names are one item on the server (id `family`, kind `settings`; its shape
   is in `src/family.js`). It is sent only after sign-in, kept on the phone, and wiped on sign-out.
+- **The coach.** One code opens every player: each call names the player it is about. A family app opens
+  its own player (`player` in the theme); `themes/house` is the coach's own app, with a switch on Home.
 - **Looks.** Each player's copy is the same app with its own look and its own web address. A look is a
   folder in `themes/`: `theme.jsx` (art, words, photos, credits), `theme.css`, `look.json` (icon and
   color) and `public/`. `VITE_THEME` picks one when the app is built (`strip` if not set), and each look

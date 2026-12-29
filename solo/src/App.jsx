@@ -73,7 +73,7 @@ export default function App() {
   const tab = TAB_OF[section] || (TABS.some(([t]) => t === section) ? section : 'home')
 
   return (
-    <div className="shell">
+    <div className="shell" key={store.player}>
       {warning}
       {screens[section] || <Home />}
       <nav className="tabs" aria-label="Main">

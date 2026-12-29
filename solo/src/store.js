@@ -137,7 +137,7 @@ export function syncSoon() {
 }
 
 export async function syncNow() {
-  const { code } = getState()
+  const { code, player: about } = getState()
   if (!code) return
   if (running) {
     again = true
@@ -148,13 +148,14 @@ export async function syncNow() {
     let more = true
     while (more) {
       const sent = outgoing(getState())
-      const answer = await callServer(code, 'sync', { items: sent, since: getState().cursor })
-      if (getState().code !== code) return // signed out meanwhile
+      const answer = await server('sync', { items: sent, since: getState().cursor })
+      if (getState().code !== code || getState().player !== about) return // signed out, or on to another player
       keepFamily(answer.items)
       commit(withHandicap(merge(getState(), sent, answer)))
       more = answer.more || Object.keys(getState().dirty).length > 0
     }
-    const { unread, courseSearch, player } = await callServer(code, 'me')
+    const { unread, courseSearch, player } = await server('me')
+    if (getState().code !== code || getState().player !== about) return
     if (player !== getState().player) commit({ ...getState(), player })
     sendWaiting()
     loadMatches().catch(() => {})
@@ -171,18 +172,23 @@ export async function syncNow() {
 }
 
 export const markRead = () => { if (session.unread) setSession({ unread: 0 }) }
-export const server = (action, body) => callServer(getState().code, action, body)
+// The coach's calls say which player they are about.
+export const server = (action, body) => {
+  const { code, role, player } = getState()
+  return callServer(code, action, role === 'coach' && player ? { ...body, player } : body)
+}
 connect(server, syncSoon)
 
-export async function signIn(code) {
-  const { role, player, unread, courseSearch } = await callServer(code, 'me')
+// `about` only matters for the coach's code: whose golf to open.
+export async function signIn(code, about) {
+  const { role, player, unread, courseSearch } = await callServer(code, 'me', { player: about })
   const before = getState()
   // The same player with a new code keeps everything, unsent changes included.
   // Rounds scored on this phone before codes existed go up with the player.
   const same = role === 'player' && before.role === role && before.player === player
   const keep = same || (role === 'player' && !before.code) ? before : EMPTY
   const dirty = same ? before.dirty : Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
-  const answer = await callServer(code, 'sync', { since: 0 })
+  const answer = await callServer(code, 'sync', { since: 0, player })
   clearFamily()
   keepFamily(answer.items)
   commit(withHandicap(merge({ ...EMPTY, ...keep, code, role, player, dirty, cursor: 0 }, [], answer)))

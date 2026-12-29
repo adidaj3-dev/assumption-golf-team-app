@@ -27,6 +27,7 @@ function Art() {
 }
 
 export default {
+  player: 'p3', // whose golf the coach's code opens here
   Art,
   HomeExtra: Extra,
   Mascot: ({ size }) => <img className="mascot" src="/lily.webp" alt="" width={size} height={size} />,

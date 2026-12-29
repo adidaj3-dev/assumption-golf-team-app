@@ -1,0 +1,13 @@
+/* The golf look, plus the switch between players. */
+.home { padding-top: calc(20.5rem + env(safe-area-inset-top)); }
+.art > img { top: calc(4rem + env(safe-area-inset-top)); left: calc(50% - 9rem); width: 18rem; }
+.picker .choices > * { background: rgba(20, 17, 31, 0.85); }
+.picker .choices > [aria-pressed='true'] { background: var(--gold); }
+@media (min-width: 700px) {
+  .home { padding-top: 23rem; }
+  .art > img { top: 3rem; left: calc(50% - 11rem); width: 22rem; }
+}
+@media (max-height: 620px) and (max-width: 699px) {
+  .home { padding-top: calc(16rem + env(safe-area-inset-top)); }
+  .art > img { top: 2.4rem; left: calc(50% - 7.2rem); width: 14.4rem; }
+}
