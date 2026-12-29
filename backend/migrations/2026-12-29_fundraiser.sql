@@ -16,10 +16,10 @@ begin;
 create table if not exists campaigns (
     id uuid primary key default gen_random_uuid(),
     slug text not null unique check (slug ~ '^[a-z0-9-]+$'),   -- the page is /give/<slug>
-    title text not null,
+    title text not null,            -- the name everywhere on the page. The address never uses it
+    mottos text,                    -- the lines at the very top, one per line
     status text not null default 'draft' check (status in ('draft', 'live', 'closed')),
     preview_key text not null default replace(gen_random_uuid()::text, '-', ''),  -- opens a draft page
-    goal numeric(10,2) not null check (goal > 0),
     ask_levels int[] not null default '{22,122,222}',
     deadline date,
     giving_url text,                -- Assumption's official giving page. Nothing else ever takes money

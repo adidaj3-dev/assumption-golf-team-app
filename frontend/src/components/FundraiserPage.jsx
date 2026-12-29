@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatDay } from '../scheduleApi.js'
 import { shared } from '../ui.js'
-import { Check, dollars, MoneyField, useForm, useSaving } from './fundraiserUi.jsx'
+import { Check, dollars, useForm, useSaving } from './fundraiserUi.jsx'
 import { Field, ui } from './scheduleUi.jsx'
 
 const STATUS = {
@@ -20,7 +20,7 @@ export default function FundraiserPage({ data, send }) {
   return (
     <>
       <p style={ui.muted}>
-        <strong>{dollars(data.totals.raised)}</strong> raised of {dollars(data.goal)}, and <strong>{dollars(data.totals.still_owed)}</strong> more pledged.
+        <strong>{dollars(data.totals.raised)}</strong> raised by both teams together, and <strong>{dollars(data.totals.still_owed)}</strong> more pledged.
       </p>
       <p style={ui.muted}>{STATUS[data.status]}</p>
       <PageLink data={data} />
@@ -91,6 +91,7 @@ function PageLink({ data }) {
 }
 
 const LONG_FIELDS = [
+  ['mottos', 'Mottos at the top', 'One per line.'],
   ['story', 'Story', 'Each line is its own paragraph.'],
   ['funds', 'What a gift pays for', 'One per line.'],
   ['results', 'Results', 'One per line.'],
@@ -101,7 +102,7 @@ const LONG_FIELDS = [
 
 function Words({ data, send }) {
   const { form, set, bind } = useForm({
-    title: data.title, goal: data.goal, deadline: data.deadline || '', giving_url: data.giving_url || '',
+    title: data.title, deadline: data.deadline || '', giving_url: data.giving_url || '',
     giving_param: data.giving_param || '', sponsor_email: data.sponsor_email || '', birdie_challenge: data.birdie_challenge,
     ...Object.fromEntries(LONG_FIELDS.map(([field]) => [field, data[field] || ''])),
   })
@@ -122,12 +123,10 @@ function Words({ data, send }) {
       <p style={ui.muted}>
         Only if Advancement says their form can fill in a comment from the link. Donors are told what to type either way.
       </p>
-      <div style={ui.pair}>
-        <Field label="Deadline"><input type="date" {...bind('deadline')} /></Field>
-        <MoneyField label="Team goal" required {...bind('goal')} />
-      </div>
+      <Field label="Deadline"><input type="date" {...bind('deadline')} /></Field>
       {data.deadline && <p style={ui.muted}>The page counts down to {formatDay(data.deadline)}.</p>}
-      <Field label="Title"><input required maxLength={120} {...bind('title')} /></Field>
+      <Field label="Fundraiser name"><input required maxLength={120} {...bind('title')} /></Field>
+      <p style={ui.muted}>Change it here and it changes everywhere. Links already sent keep working.</p>
       {LONG_FIELDS.map(([field, label, hint]) => (
         <Field key={field} label={label}>
           <span style={{ ...ui.muted, display: 'block', margin: '0 0 0.3rem' }}>{hint}</span>

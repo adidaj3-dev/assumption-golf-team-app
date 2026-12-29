@@ -3,7 +3,7 @@ import HeaderBar from '../components/HeaderBar.jsx'
 import Backdrop from '../shell/Backdrop.jsx'
 import Icon from '../shell/Icon.jsx'
 import DonateSheet from './DonateSheet.jsx'
-import PersonCard, { Face, GoalBar } from './PersonCard.jsx'
+import PersonCard, { Face } from './PersonCard.jsx'
 import { daysUntil, dollars, lines, loadCampaign, mailto, readAddress, shareLink } from './giving.js'
 import './give.css'
 
@@ -71,13 +71,14 @@ function Campaign({ data, address }) {
       )}
       <main>
         <header className="give-hero">
-          <p>Assumption Men's and Women's Golf</p>
+          {data.mottos && <div className="give-mottos">{lines(data.mottos).map((motto) => <p key={motto}>{motto}</p>)}</div>}
           <h1>{data.title}</h1>
           {data.story && lines(data.story).map((text) => <p key={text}>{text}</p>)}
         </header>
 
-        <section className="give-card" aria-label="Team goal">
-          <GoalBar big raised={data.raised} goal={data.goal} />
+        <section className="give-card" aria-label="Raised so far">
+          <p className="give-total"><strong>{dollars(data.raised)}</strong> raised so far</p>
+          <p className="give-soft">One total for the men's and women's teams together.</p>
           {data.birdie_challenge && data.still_owed > 0 && (
             <p className="give-soft">Plus {dollars(data.still_owed)} pledged on birdies so far, collected after the season.</p>
           )}
@@ -205,6 +206,7 @@ function Sponsors({ data, draft }) {
       <h2>Sponsor the team</h2>
       {sponsors.length > 0 && <p>Thank you to our sponsors: <strong>{sponsors.join(', ')}</strong></p>}
       {draft && <Tag>Benefits need Athletics' approval</Tag>}
+      <p className="give-soft">Every sponsorship goes through Assumption University's official process.</p>
       <ul className="give-levels">
         {levels.map(([name, amount, benefits]) => (
           <li key={name}>

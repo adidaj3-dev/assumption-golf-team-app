@@ -13,9 +13,11 @@
 .give-draft { width: calc(100% - 1.5rem); max-width: 68.5rem; margin: 0.75rem auto 0 !important; padding: 0.6rem 0.9rem; border-radius: 0.8rem; background: #fff; color: var(--navy); font-size: 0.95rem; font-weight: 600; }
 .give-tag { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 0.5rem; background: #f6ebc4; color: #4d3c00; font-size: 0.88rem; font-weight: 650; }
 
-.give-hero { max-width: 40rem; padding: 18vh 0.25rem 1rem; color: #fff; font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); }
-.give-hero h1 { margin: 0 0 0.6rem; color: #fff; font-size: clamp(2.7rem, 12vw, 4.5rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-wrap: balance; }
-.give-hero > p:first-child { margin-bottom: 0.3rem; font-weight: 650; }
+.give-hero { max-width: 44rem; padding: 0.75rem 0.25rem 1rem; color: #fff; font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); }
+.give-hero h1 { margin: 14vh 0 0.6rem; color: #fff; font-size: clamp(2.7rem, 12vw, 4.5rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-wrap: balance; }
+.give-mottos { width: fit-content; margin: 0 -0.25rem; padding: 0.9rem 1.1rem; border-radius: 1rem; background: rgba(0, 32, 62, 0.86); text-shadow: none; }
+.give-mottos p { margin: 0; font-size: clamp(1.45rem, 6vw, 2.1rem); font-stretch: 88%; font-weight: 750; line-height: 1.2; text-wrap: balance; }
+.give-mottos p + p { margin-top: 0.35rem; color: #ffe08a; font-size: clamp(1.2rem, 5vw, 1.6rem); }
 
 .give-card { position: relative; margin-bottom: 0.9rem; padding: 1.1rem; border-radius: 1rem; background: #fff; }
 .give-asks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-bottom: 0.6rem; font-variant-numeric: tabular-nums; }
@@ -25,10 +27,9 @@
 .give-goal p { margin: 0; }
 .give-goal { margin: 0.9rem 0 0.75rem; }
 .give-goal strong { color: var(--navy); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.give-goal-big { margin-top: 0; }
-.give-goal-big strong { font-size: 2.3rem; font-stretch: 85%; line-height: 1.1; }
+.give .give-total { margin: 0; font-size: 1.15rem; }
+.give-total strong { color: var(--navy); font-size: 3rem; font-stretch: 82%; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .give-bar { position: relative; height: 0.85rem; margin: 0.35rem 0; overflow: hidden; border-radius: 999px; background: #dfe5eb; }
-.give-goal-big .give-bar { height: 1.2rem; margin: 0.5rem 0; }
 .give-bar span { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
 .give-bar-gold span { background: var(--gold); }
 .give-bar i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--navy); }
@@ -97,4 +98,3 @@
   100% { opacity: 0; transform: translateY(24rem) rotate(260deg); }
 }
 @media (prefers-reduced-motion: reduce) { .give-confetti { display: none; } }
-@media (min-width: 900px) { .give-hero { padding-top: 22vh; } }

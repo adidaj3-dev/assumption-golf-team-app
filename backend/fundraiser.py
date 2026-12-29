@@ -9,7 +9,8 @@ Three rules everything here follows:
   2. This app never takes money. The page links to Assumption's own giving
      page, and the coach records what arrived there.
   3. "Raised" is money received: donations plus paid pledges. A pledge that
-     isn't paid yet is only ever shown as pledged.
+     isn't paid yet is only ever shown as pledged. Both teams share one
+     running total with no target: only players have goals.
 """
 import base64
 import binascii
@@ -127,7 +128,7 @@ def _books(campaign_id: str) -> dict:
 # The public page
 # ---------------------------------------------------------------------------
 
-PUBLIC_CAMPAIGN = ("slug", "title", "status", "goal", "ask_levels", "deadline", "giving_url", "giving_param",
+PUBLIC_CAMPAIGN = ("slug", "title", "mottos", "status", "ask_levels", "deadline", "giving_url", "giving_param",
                    "birdie_challenge", "sponsor_email", "story", "sponsor_levels", "sponsors", "results", "schedule", "funds")
 PUBLIC_PERSON = ("slug", "name", "kind", "team", "title", "class_year", "hometown", "bio", "headshot_url",
                  "video_url", "goal", "raised", "pledged", "birdies", "eagles", "birdie_count")
@@ -208,7 +209,7 @@ def get_campaign(campaign_id: UUID):
 
 class CampaignIn(BaseModel):
     title: Optional[Annotated[str, Field(min_length=1, max_length=120)]] = None
-    goal: Optional[Money] = None
+    mottos: Optional[Text] = None
     deadline: Optional[date] = None
     giving_url: Optional[Text] = None
     giving_param: Optional[Annotated[str, Field(pattern=r"^[\w.\-\[\]]*$", max_length=80)]] = None
@@ -227,7 +228,7 @@ class CampaignIn(BaseModel):
 def save_campaign(campaign_id: UUID, body: CampaignIn):
     campaign, data = _campaign(campaign_id), _row(body)
     _needs_https(data, "giving_url")
-    for field in ("title", "goal", "approved_by_athletics", "birdie_challenge"):
+    for field in ("title", "approved_by_athletics", "birdie_challenge"):
         if field in data and data[field] is None:
             raise HTTPException(400, f"The {field.replace('_', ' ')} can't be blank")
     if campaign["status"] == "live" and _before_live({**campaign, **data}, False):

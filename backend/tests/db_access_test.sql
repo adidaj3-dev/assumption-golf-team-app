@@ -66,7 +66,7 @@ from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdi
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
 
 -- The fundraiser's tables, with the shapes backend/fundraiser.py writes
-insert into campaigns (id, slug, title, goal) values ('00000000-0000-0000-0000-0000000000ca', 'test', 'Test', 20000);
+insert into campaigns (id, slug, title) values ('00000000-0000-0000-0000-0000000000ca', 'test', 'Test');
 insert into campaign_people (id, campaign_id, slug, name)
     values ('00000000-0000-0000-0000-0000000000cb', '00000000-0000-0000-0000-0000000000ca', 'pat', 'Pat');
 insert into donations (campaign_id, person_id, amount)

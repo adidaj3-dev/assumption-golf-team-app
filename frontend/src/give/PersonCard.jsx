@@ -12,11 +12,11 @@ export function Face({ person }) {
 
 // Raised against a goal. Past the goal the bar turns gold and keeps going: it
 // fills with everything raised, and a line marks where the goal was.
-export function GoalBar({ raised, goal, big }) {
+function GoalBar({ raised, goal }) {
   const crushed = raised >= goal
   const percent = Math.round((raised / goal) * 100)
   return (
-    <div className={`give-goal${big ? ' give-goal-big' : ''}`}>
+    <div className="give-goal">
       <p><strong>{dollars(raised)}</strong> raised of {dollars(goal)}</p>
       <div
         className={`give-bar${crushed ? ' give-bar-gold' : ''}`}
