@@ -291,7 +291,7 @@ async function getCourse({ id }: Body) {
     tees: tees
       .filter((t) => t.tee_name && [9, 18].includes(t.holes?.length) && t.holes.every((h: Body) => [3, 4, 5, 6].includes(h.par)))
       .map((t) => ({
-        name: `${t.tee_name}${t.gender === 'female' ? " (women's)" : ''}`,
+        name: `${t.tee_name}${t.gender === 'female' ? ' (women)' : ''}`,
         rating: Number(t.course_rating) || null,
         slope: Number(t.slope_rating) || null,
         front: { rating: Number(t.front_course_rating) || null, slope: Number(t.front_slope_rating) || null },
