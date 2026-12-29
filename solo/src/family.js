@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 // Pictures and words that belong to one family. They live with the player on
 // the server, never in this public code, and are only on the phone while
 // someone is signed in. Kept apart from the scores because the pictures are big.
-//   { album: [{ src, alt, width, height }], title, caption, art, place: { name, town }, words }
+//   { art, place: { name, town }, words, scenes: { section: { src, soft, alt, ratio, faces } } }
 const KEY = 'solo-golf-family'
 export const FAMILY = 'family' // the item's id
 const NONE = {}
