@@ -8,17 +8,19 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // 'prompt' (not 'autoUpdate') is what actually makes onNeedRefresh below
-      // fire reliably. With autoUpdate, Workbox swaps in the new service
-      // worker on its own without telling the already-open page, so a phone
-      // relaunching from the home screen can still get served the OLD
-      // cached index.html/bundle — which is exactly the "phone shows an
-      // older version" symptom. 'prompt' hands control to onNeedRefresh,
-      // which we use to force an immediate reload instead of prompting.
-      registerType: 'prompt',
+      // The new service worker takes over without waiting for the open page.
+      // That also frees phones stuck on an older version, whose cached code
+      // can't switch over itself.
+      registerType: 'autoUpdate',
       injectRegister: false, // we register manually in main.jsx
       // Phones with the app installed still get the fundraiser page from the site.
-      workbox: { navigateFallbackDenylist: [/^\/give\//], globIgnores: ['give.html'] },
+      workbox: {
+        navigateFallbackDenylist: [/^\/give\//],
+        globIgnores: ['give.html'],
+        // autoUpdate doesn't set these when we register manually.
+        skipWaiting: true,
+        clientsClaim: true,
+      },
       manifest: {
         name: 'Assumption Golf',
         short_name: 'AU Golf',
