@@ -19,9 +19,9 @@ export default defineConfig({
         background_color: '#07060d',
         theme_color: '#07060d',
         icons: [
-          { src: '/ball-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/ball-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/ball-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/bear-ball-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/bear-ball-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/bear-ball-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),
