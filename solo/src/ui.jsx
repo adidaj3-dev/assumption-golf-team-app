@@ -1,4 +1,5 @@
 import theme from '@theme'
+import { useFamily } from './family.js'
 
 const PATHS = {
   home: 'M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
@@ -30,9 +31,14 @@ export const go = (path) => { window.location.hash = path }
 export const swap = (path) => window.location.replace(`#${path}`)
 
 export function Page({ title, back, action, photo, children }) {
-  const picture = theme.photos[photo || window.location.hash.split('/')[1]]
+  const [, section, id] = window.location.hash.split('/')
+  // A family photo takes the whole page, except in a match, which is all numbers.
+  const { scenes } = useFamily()
+  const scene = !(section === 'match' && id) && scenes?.[section]
+  const picture = !scene && theme.photos[photo || section]
   return (
-    <main className={picture ? 'page pictured' : 'page'}>
+    <main className={scene ? 'page scenic' : picture ? 'page pictured' : 'page'} style={scene ? { '--ratio': scene.ratio, '--faces': scene.faces } : undefined}>
+      {scene && <div className="scene"><img className="soft" src={scene.soft} alt="" /><img className="sharp" src={scene.src} alt={scene.alt} /></div>}
       <header className="page-head">
         {picture && <img src={picture} alt="" />}
         {(back || action) && (

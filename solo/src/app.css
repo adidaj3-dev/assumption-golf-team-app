@@ -76,16 +76,6 @@ button:disabled { cursor: not-allowed; }
 }
 .play strong { display: block; font-size: 1.35rem; font-stretch: 115%; font-weight: 800; line-height: 1.2; }
 .play small { font-size: 0.95rem; font-weight: 550; }
-.album { margin: 0; }
-.album > div { display: flex; gap: 0.5rem; }
-.album button { min-width: 0; padding: 0; border: 0; background: none; }
-.album img { display: block; width: 100%; height: auto; border-radius: 1rem; }
-.album figcaption { margin-top: 0.6rem; color: var(--soft); text-align: center; }
-.album figcaption strong { display: block; color: var(--text); font-size: 1.15rem; line-height: 1.25; }
-.album dialog { max-width: 100vw; max-height: 100dvh; padding: 0; border: 0; background: none; }
-.album dialog::backdrop { background: rgba(7, 6, 13, 0.92); }
-.album dialog img { width: auto; max-width: 96vw; max-height: 86dvh; }
-.album dialog .small { display: flex; margin: 0.6rem auto; padding: 0 1.4rem; background: var(--raised); }
 .note { padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); font-size: 0.95rem; }
 .code { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.06em; }
 
@@ -252,6 +242,42 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 .card thead th { border-top: 0; color: var(--soft); }
 .card tr > :first-child { position: sticky; left: 0; width: 5rem; max-width: 5rem; padding-right: 0.4rem; background: var(--bg); text-align: left; overflow-wrap: anywhere; }
 .card .dots { display: block; height: 0.6rem; font-size: 0.75rem; line-height: 0.6rem; }
+
+/* ------------------------------------------------------ a photo as the page */
+/* The photo fills the width at the top with every face clear, and melts into a
+   soft copy of itself that fills the rest of the screen. Everything on top is
+   see-through. --w is the photo's width, --ratio its height for that width, and
+   --faces how far down it the faces end. */
+body:has(.scenic) {
+  color-scheme: dark;
+  --bg: #0b1210; --panel: rgba(9, 16, 13, 0.5); --raised: rgba(255, 255, 255, 0.2); --line: rgba(255, 255, 255, 0.22); --edge: rgba(255, 255, 255, 0.6);
+  --text: #fff; --soft: #e9efeb; --gold: #ffdd8a; --pink: #ffb3bb; --on-pink: #2b0007; --ink: #1a1204; --off: #dfe5e1;
+}
+.scenic {
+  --w: min(100vw, 58dvh / (var(--ratio) * var(--faces))); --top: calc(env(safe-area-inset-top) + 1.4rem);
+  padding-top: calc(var(--top) + var(--w) * var(--ratio) * var(--faces) + 0.6rem);
+}
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #0b1210; }
+.scene img { position: absolute; display: block; }
+.scene .soft { inset: -4%; width: 108%; height: 108%; object-fit: cover; }
+.scene .sharp {
+  top: var(--top); left: calc(50% - var(--w) / 2); width: var(--w); height: calc(var(--w) * var(--ratio));
+  mask: linear-gradient(transparent, #000 9%, #000 74%, transparent);
+}
+.scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent calc(var(--top) + var(--w) * var(--ratio) * var(--faces)), rgba(9, 16, 13, 0.55) calc(var(--top) + var(--w) * var(--ratio) * var(--faces) + 9rem)); }
+.scenic .page-top { position: absolute; top: calc(env(safe-area-inset-top) + 0.6rem); left: 1.1rem; right: 1.1rem; }
+.scenic h1, .scenic h2, .scenic > p { text-shadow: 0 1px 0.5rem rgba(0, 0, 0, 0.75); }
+.scenic .row { margin-top: 0.5rem; padding-inline: 0.9rem; border: 0; border-radius: 1rem; }
+.scenic .row, .scenic .bubble, .scenic .primary, .scenic .secondary, .scenic .small, .scenic .choices > *, .scenic input, .scenic select, .scenic textarea, .scenic .note, .scenic .empty { backdrop-filter: blur(5px); }
+.scenic .row, .scenic input:not([hidden], [type='file']), .scenic select, .scenic textarea, .scenic .choices > *, .scenic .small, .scenic .empty { background-color: rgba(9, 16, 13, 0.42); }
+.scenic .primary, .scenic .choices > [aria-pressed='true'], .scenic .choices > [aria-current] { background: rgba(255, 255, 255, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75); color: #fff; }
+.scenic .primary:disabled { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); color: var(--off); }
+.scenic .empty { padding: 1.4rem 1rem; border-radius: 1rem; }
+.scenic .composer-bar { border: 0; background: rgba(9, 16, 13, 0.55); backdrop-filter: blur(8px); }
+.shell:has(.scenic) .tabs { border: 0; background: rgba(9, 16, 13, 0.6); backdrop-filter: blur(10px); }
+@media (min-width: 700px) {
+  .scene .sharp { mask: linear-gradient(transparent, #000 9%, #000 74%, transparent), linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-composite: intersect; }
+}
 
 /* --------------------------------------------------------------- messages */
 .bubble { width: fit-content; max-width: 85%; margin-top: 0.7rem; padding: 0.7rem 1rem 0.5rem; border-radius: 1.2rem 1.2rem 1.2rem 0.3rem; background: var(--raised); }
