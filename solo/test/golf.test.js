@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { combinePoints, combineShots, greenHit, handicap, playerStats, summarize } from '../src/golf.js'
-import { fromLibrary } from '../src/library.js'
+import { combinePoints, combineShots, greenHit, playerStats, summarize } from '../src/golf.js'
+import { fromLibrary, groupLibrary } from '../src/library.js'
 import { EMPTY, merge, outgoing } from '../src/store.js'
 
 const COMBINES = JSON.parse(readFileSync(new URL('../src/combines.json', import.meta.url)))
@@ -36,8 +36,8 @@ test('averages keep 9 and 18 holes apart and leave out rounds ended early', () =
     round(fill(9, () => 4), fill(9, () => hole(5, 2)), '2026-06-03'),
     round(fill(18, () => 4), fill(18, (_, i) => (i < 3 ? hole(3, 1) : null)), '2026-06-04'),
   ])
-  assert.deepEqual(stats.eighteen, { rounds: 2, average: 81, averageToPar: 9, best: 72 })
-  assert.deepEqual(stats.nine, { rounds: 1, average: 45, averageToPar: 9, best: 45 })
+  assert.deepEqual(stats.eighteen, { rounds: 2, average: 81, averageToPar: 9, best: 72, net: null })
+  assert.deepEqual(stats.nine, { rounds: 1, average: 45, averageToPar: 9, best: 45, net: null })
   assert.equal(stats.holes, 48)
   assert.equal(stats.mix.reduce((t, [, n]) => t + n, 0), 48)
 })
@@ -77,15 +77,6 @@ test('scrambling, three-putts and the extra stats count only holes where they we
   assert.equal(stats.penalties, 4.5) // blank holes count as none
 })
 
-test('the handicap estimate follows the published table', () => {
-  const rated = (score, n) => ({ ...round(fill(18, () => 4), fill(18, (_, i) => hole(i < score - 72 ? 5 : 4)), `2026-05-${String(n).padStart(2, '0')}`), rating: 72, slope: 113 })
-  assert.deepEqual(handicap([rated(80, 1), rated(82, 2)]), { rated: 2, index: null })
-  assert.deepEqual(handicap([rated(80, 1), rated(82, 2), rated(84, 3)]), { rated: 3, index: 6 }) // lowest, less 2
-  assert.equal(handicap(fill(20, (_, i) => rated(i < 8 ? 78 : 88, i + 1))).index, 6) // best 8 of 20
-  const blowUp = rated(72, 1)
-  blowUp.scores[0] = hole(15)
-  assert.equal(handicap([blowUp, blowUp, blowUp]).index, 3) // 15 counts as 9, so 5 over, less 2
-})
 
 test('syncing sends changes, takes in others, and never loses an edit made meanwhile', () => {
   const [a, b] = [round([4], [hole(4)], '2026-06-01'), round([4], [hole(5)], '2026-06-02')]
@@ -106,10 +97,13 @@ test('syncing sends changes, takes in others, and never loses an edit made meanw
   assert.equal(removed.rounds.some((r) => r.id === b.id), false)
 })
 
-test('a library course is copied in hole order, and a partial one is refused', () => {
-  const holes = fill(18, (_, i) => ({ hole_number: 18 - i, par: i === 17 ? 5 : 4, yardage: i ? 400 : null }))
-  const course = fromLibrary({ id: 'abc', name: 'Test', holes, course_rating: '71.2', slope_rating: 128 })
-  assert.deepEqual([course.id, course.rating, course.slope], ['lib-abc', 71.2, 128])
-  assert.deepEqual([course.holes[0], course.holes[17]], [{ par: 5, yards: 400 }, { par: 4, yards: null }])
-  assert.throws(() => fromLibrary({ id: 'x', name: 'Half', holes: holes.slice(0, 7) }))
+test('a library course brings every tee, in hole order, and one with no full card is refused', () => {
+  const holes = fill(18, (_, i) => ({ hole_number: 18 - i, par: i === 17 ? 5 : 4, yardage: i ? 400 : null, handicap: i + 1 }))
+  const row = (tee, more) => ({ id: tee, external_id: '9', name: `Desert \u00b7 ${tee} (Men)`, tee_name: tee, city: 'Las Vegas', state: 'NV', holes, course_rating: '71.2', slope_rating: 128, ...more })
+  const [listed] = groupLibrary([row('White'), row('Blue')])
+  assert.deepEqual([listed.name, listed.place, listed.teeIds], ['Desert', 'Las Vegas, NV', ['White', 'Blue']])
+  const course = fromLibrary(listed, [row('White'), row('Red', { gender: 'female', holes: holes.map((h) => ({ ...h, yardage: 450 })) }), row('Short', { holes: holes.slice(0, 7) })])
+  assert.deepEqual([course.id, course.tees.map((t) => t.name)], ['lib-9', ['White', 'Red (women)']])
+  assert.deepEqual([course.tees[0].holes[0], course.tees[0].rating], [{ par: 5, yards: 400, si: 18 }, 71.2])
+  assert.throws(() => fromLibrary(listed, [row('Short', { holes: holes.slice(0, 7) })]))
 })

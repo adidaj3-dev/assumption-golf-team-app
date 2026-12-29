@@ -8,22 +8,41 @@ async function read(path = '') {
   return res.json()
 }
 
-export async function listLibrary() {
-  return (await read()).map((c) => ({ id: c.id, name: c.name }))
-}
-
-export async function getLibraryCourse(id) {
-  return fromLibrary(await read(`/${encodeURIComponent(id)}`))
-}
-
-export function fromLibrary(course) {
-  const holes = [...(course.holes || [])].sort((a, b) => a.hole_number - b.hole_number)
-  if (![9, 18].includes(holes.length)) throw new Error('That course has no full scorecard yet. Enter it yourself.')
-  return {
-    id: `lib-${course.id}`, // the same id every time, so picking it twice does not make a second copy
-    name: course.name.slice(0, 80),
-    holes: holes.map((h) => ({ par: h.par, yards: h.yardage || null })),
-    rating: Number(course.course_rating) || null,
-    slope: Number(course.slope_rating) || null,
+// The library has one entry for each tee box. Here they are one course.
+export function groupLibrary(rows) {
+  const courses = new Map()
+  for (const r of rows) {
+    const key = r.external_id || r.id
+    if (!courses.has(key)) {
+      const name = r.external_id && r.tee_name ? r.name.replace(/ · [^·]*$/, '') : r.name
+      courses.set(key, { id: key, name, place: [r.city, r.state].filter(Boolean).join(', '), teeIds: [] })
+    }
+    courses.get(key).teeIds.push(r.id)
   }
+  return [...courses.values()]
 }
+
+export const listLibrary = async () => groupLibrary(await read())
+
+export async function getLibraryCourse(course) {
+  return fromLibrary(course, await Promise.all(course.teeIds.map((id) => read(`/${encodeURIComponent(id)}`))))
+}
+
+export function fromLibrary(course, rows) {
+  const tees = rows.flatMap((r) => {
+    const holes = [...(r.holes || [])].sort((a, b) => a.hole_number - b.hole_number)
+    if (![9, 18].includes(holes.length)) return []
+    return [{
+      name: r.tee_name ? `${r.tee_name}${r.gender === 'female' ? ' (women)' : ''}` : 'Tees',
+      rating: Number(r.course_rating) || null,
+      slope: Number(r.slope_rating) || null,
+      holes: holes.map((h) => ({ par: h.par, yards: h.yardage || null, si: h.handicap || null })),
+    }]
+  })
+  if (!tees.length) throw new Error('That course has no full scorecard yet. Enter it yourself.')
+  // The same id every time, so picking it twice does not make a second copy.
+  return { id: `lib-${course.id}`.replace(/[^\w-]/g, '-').slice(0, 64), name: course.name.slice(0, 80), tees: sortTees(tees) }
+}
+
+const yards = (tee) => tee.holes.reduce((t, h) => t + (h.yards || 0), 0)
+export const sortTees = (tees) => [...tees].sort((a, b) => b.holes.length - a.holes.length || a.name.endsWith('(women)') - b.name.endsWith('(women)') || yards(b) - yards(a))

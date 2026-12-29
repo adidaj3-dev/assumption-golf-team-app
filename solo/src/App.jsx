@@ -6,17 +6,20 @@ import { CourseForm, PlayStart, Rounds, Scorecard } from './screens/Rounds.jsx'
 import Play from './screens/Play.jsx'
 import Stats from './screens/Stats.jsx'
 import { Combine, Drill, Practice } from './screens/Practice.jsx'
+import Handicap from './screens/Handicap.jsx'
+import { Matches, MatchPage, MatchScore, NewMatch } from './screens/Match.jsx'
 import { Messages, Videos } from './screens/Messages.jsx'
 
 const TABS = [
   ['home', 'Home', 'home'],
   ['rounds', 'Rounds', 'list'],
+  ['match', 'Match', 'trophy'],
   ['stats', 'Stats', 'chart'],
   ['practice', 'Practice', 'target'],
   ['messages', 'Messages', 'chat'],
 ]
-const TAB_OF = { round: 'rounds', combine: 'practice', drill: 'practice', videos: 'messages' }
-const PLAYER_ONLY = ['play', 'start', 'course']
+const TAB_OF = { round: 'rounds', combine: 'practice', drill: 'practice', videos: 'messages', newmatch: 'match', handicap: 'stats' }
+const PLAYER_ONLY = ['play', 'start', 'course', 'newmatch']
 
 const readPath = () => window.location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
 
@@ -46,11 +49,16 @@ export default function App() {
   const section = store.role === 'coach' && PLAYER_ONLY.includes(requested) ? 'home' : requested
   if (section === 'play' && id) return <>{warning}<Play key={path.join('/')} id={id} editHole={extra} /></>
 
+  if (section === 'match' && extra === 'score' && store.role === 'player') return <>{warning}<MatchScore key={id} id={id} /></>
+
   const screens = {
     start: <PlayStart key={id} picked={id} />,
-    course: <CourseForm key={id} id={id} />,
+    course: <CourseForm key={id} id={id} then={extra} />,
     rounds: <Rounds />,
     round: <Scorecard id={id} />,
+    match: id ? <MatchPage key={id} id={id} /> : <Matches />,
+    newmatch: <NewMatch key={id} picked={id} />,
+    handicap: <Handicap />,
     stats: <Stats />,
     practice: <Practice tab={id} />,
     combine: <Combine key={id} slug={id} />,
