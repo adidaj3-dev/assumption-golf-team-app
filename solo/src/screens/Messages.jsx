@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { markRead, server, useStore } from '../store.js'
 import { Choices, Page, Tabs } from '../ui.jsx'
 
-const SECTIONS = [['/messages', 'Messages'], ['/videos', 'Swing videos']]
+const SECTIONS = [['/messages', 'Golf Notes'], ['/videos', 'Swing videos']]
 const MB = 1024 * 1024
 const mb = (bytes) => `${Math.max(1, Math.round(bytes / MB))} MB`
 const when = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -50,7 +50,7 @@ function Composer({ label, videoId, onSent }) {
   return (
     <form className="composer" onSubmit={send}>
       <textarea aria-label={label} placeholder={label} rows={2} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="primary" disabled={busy || !text.trim()}>{busy ? 'Sending' : 'Send'}</button>
+      <button className="primary" disabled={busy || !text.trim()}>{busy ? 'Adding' : 'Add note'}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   )
@@ -62,7 +62,7 @@ function Bubble({ message, onChange }) {
   const [error, setError] = useState(null)
 
   async function erase() {
-    if (!window.confirm('Delete this message for both of you?')) return
+    if (!window.confirm('Delete this note for both of you?')) return
     try {
       onChange(await server('messages.delete', { id: message.id }))
     } catch (err) {
@@ -73,7 +73,7 @@ function Bubble({ message, onChange }) {
   return (
     <div className={mine ? 'bubble mine' : 'bubble'}>
       <p>{message.body}</p>
-      <small>{mine ? 'You' : role === 'coach' ? otherSide({ role, name }) : 'Coach'}, {when(message.created_at)}{mine && <button className="text" onClick={erase}>Delete</button>}</small>
+      <small>{mine ? 'You' : role === 'coach' ? otherSide({ role, name }) : 'Coach'}, {when(message.created_at)}{(mine || role === 'coach') && <button className="text" onClick={erase}>Delete</button>}</small>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   )
@@ -91,18 +91,18 @@ export function Messages() {
   }, [count])
 
   return (
-    <Page title="Messages">
+    <Page title="Golf Notes">
       <Tabs items={SECTIONS} current="/messages" />
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p className="muted">Loading</p>}
-      {count === 0 && <p>Private between you and {otherSide({ role, name })}. Say hello.</p>}
+      {count === 0 && <p>Private between you and {otherSide({ role, name })}. Write down what you're working on, or ask a question.</p>}
       {data?.messages.map((m) => (
         <div key={m.id}>
           {m.video_id && <a className="about" href="#/videos">About a swing video</a>}
           <Bubble message={m} onChange={setData} />
         </div>
       ))}
-      <div className="composer-bar"><Composer label={`Message ${otherSide({ role, name })}`} onSent={setData} /></div>
+      <div className="composer-bar"><Composer label={`Write a note for ${otherSide({ role, name })}`} onSent={setData} /></div>
     </Page>
   )
 }
@@ -125,21 +125,72 @@ export function Videos() {
     <Page title="Swing videos">
       <Tabs items={SECTIONS} current="/videos" />
       {data && <Upload maxFile={data.maxFile} onDone={setData} />}
+      {role === 'coach' && <a className="secondary" href={ANALYZER} target="_blank" rel="noreferrer">Analyze a video from this device</a>}
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p className="muted">Loading</p>}
       {data && <p className="muted">Private between you and {otherSide({ role, name })}. {data.used ? `${mb(data.used)} of ${mb(data.limit)} used.` : `Room for ${mb(data.limit)} of video.`}</p>}
       {data?.videos.map((v) => (
         <article className="clip" key={v.id}>
           <Clip video={v} />
+          {role === 'coach' && <Analyze video={v} />}
           {v.description && <p>{v.description}</p>}
           <p className="muted">{v.by === role ? 'You' : role === 'coach' ? otherSide({ role, name }) : 'Coach'}, {when(v.createdAt)}
-            {(role === 'player' || v.by === role) && <button className="text" onClick={() => erase(v.id)}>Delete</button>}
+            <button className="text" onClick={() => erase(v.id)}>Delete</button>
           </p>
           {talk.data?.messages.filter((m) => m.video_id === v.id).map((m) => <Bubble key={m.id} message={m} onChange={talk.setData} />)}
-          <Composer label="Comment on this swing" videoId={v.id} onSent={talk.setData} />
+          <Composer label="Write a note on this swing" videoId={v.id} onSent={talk.setData} />
         </article>
       ))}
     </Page>
+  )
+}
+
+// Swingalysis only opens videos that are on the device, and nothing leaves it.
+// So the swing is saved here first, then picked there. Phones only show the
+// share sheet right after a tap, which is why getting and saving are two steps.
+const ANALYZER = 'https://www.swingalysis.com/analyze'
+
+function Analyze({ video }) {
+  const [file, setFile] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function fetchIt() {
+    setBusy(true)
+    setError(null)
+    try {
+      const answer = await fetch(video.url)
+      if (!answer.ok) throw new Error()
+      const blob = await answer.blob()
+      const ending = new URL(video.url).pathname.split('.').pop()
+      setFile(new File([blob], `swing-${video.createdAt.slice(0, 10)}.${ending}`, { type: blob.type || 'video/mp4' }))
+    } catch {
+      setError('The video could not be downloaded. Check your signal and try again.')
+    }
+    setBusy(false)
+  }
+
+  async function save() {
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] }).catch((err) => { if (err.name !== 'AbortError') setError('That did not work. Try again.') })
+      return
+    }
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name })
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  }
+
+  return (
+    <div className="analyze">
+      {file ? (
+        <>
+          <button className="secondary" onClick={save}>1. Save video</button>
+          <a className="secondary" href={ANALYZER} target="_blank" rel="noreferrer">2. Open Swingalysis</a>
+          <p className="muted">On a phone, choose Save Video in the first step. In Swingalysis, tap Choose video and pick it.</p>
+        </>
+      ) : <button className="secondary" disabled={busy} onClick={fetchIt}>{busy ? 'Getting the video' : 'Analyze swing'}</button>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   )
 }
 

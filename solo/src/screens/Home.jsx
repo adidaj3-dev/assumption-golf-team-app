@@ -86,7 +86,10 @@ export function Home() {
   const { unread } = useSession()
   const stats = playerStats(rounds)
   const live = (list || []).filter((m) => m.status === 'live')
-  const open = role === 'player' && newestFirst(rounds).find((r) => !r.completedAt)
+  // The coach can fix a round being played, but starts from the scorecard.
+  const unfinished = newestFirst(rounds).find((r) => !r.completedAt)
+  const open = role === 'player' && unfinished
+  const first = name.split(' ')[0]
   const last = newestFirst(rounds).find((r) => r.completedAt)
   const lead = stats.eighteen || stats.nine
   const facts = [
@@ -113,17 +116,18 @@ export function Home() {
           <span><strong>Finish your round</strong><small>{open.courseName}, {firstOpenHole(open) === -1 ? 'all holes entered' : `hole ${open.holes[firstOpenHole(open)].number}`}</small></span>
           <Icon name="arrow" />
         </a>
-      ) : role === 'player' && (
-        <a className="play" href="#/start"><span><strong>Play a round</strong></span><Icon name="arrow" /></a>
+      ) : (
+        <a className="play" href="#/start"><span><strong>{role === 'coach' && first ? `Score a round for ${first}` : 'Play a round'}</strong></span><Icon name="arrow" /></a>
       )}
       <div className="rows">
+        {role === 'coach' && unfinished && <Row href={`/round/${unfinished.id}`} icon="flag" title="Round in progress" sub={unfinished.courseName} live />}
         {open && <Row href="/start" icon="flag" title="Play a new round" />}
         {live.map((m) => <Row key={m.id} href={`/match/${m.id}`} icon="trophy" title={m.name} sub={`Live now, ${m.courseName}`} live />)}
-        {role === 'player' && live.length === 0 && <Row href="/newmatch" icon="trophy" title="Play a match" sub="Friends, live leaderboard, one winner" />}
+        {live.length === 0 && <Row href="/newmatch" icon="trophy" title={role === 'coach' ? 'Set up a match' : 'Play a match'} sub="Friends, live leaderboard, one winner" />}
         <Row href="/handicap" icon="chart" title="Outdoor Handicap" sub={index == null ? 'Add yours, or have it worked out' : 'What you get, and what to shoot to lower it'} />
         <Row href="/practice" icon="target" title="Practice" sub="13 scored tests, 74 video drills" />
         <Row href="/videos" icon="video" title="Swing videos" sub="Upload a swing and get notes on it" />
-        {unread > 0 && <Row href="/messages" icon="chat" title={plural(unread, 'new message')} live />}
+        {unread > 0 && <Row href="/messages" icon="note" title={plural(unread, 'new golf note')} live />}
         {last && <Row href={`/round/${last.id}`} icon="list" title="Last round" sub={`${last.courseName}, ${shortDate(last.startedAt)}`} end={<GrossNet total={summarize(last)} />} />}
       </div>
       {theme.HomeExtra && <theme.HomeExtra />}
@@ -136,6 +140,7 @@ export function Settings() {
   const { offline } = useSession()
   const [name, setName] = useState(savedName)
   const waiting = Object.keys(dirty).length
+  const first = savedName.split(' ')[0]
 
   function leave() {
     const warning = waiting ? `${plural(waiting, 'change')} on this phone ${waiting === 1 ? 'has' : 'have'} not been saved online and will be lost. ` : ''
@@ -144,30 +149,25 @@ export function Settings() {
 
   return (
     <Page title="Settings" back="/home">
-      {role === 'player' && (
-        <>
-          <InstallSteps />
-          <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
-            <label>Name
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="name" />
-            </label>
-            {name.trim() && name.trim() !== savedName && <button className="secondary">Save name</button>}
-          </form>
-          <h2>Extra stats</h2>
-          <p className="muted">Turn on what you want to log on each hole. Strokes, putts and fairways are always there.</p>
-          {TRACKERS.map(([key, title, about]) => (
-            <label className="switch" key={key}>
-              <span><strong>{title}</strong><small>{about}</small></span>
-              <input type="checkbox" role="switch" checked={!!trackers[key]} onChange={(e) => saveSettings({ trackers: { ...trackers, [key]: e.target.checked } })} />
-            </label>
-          ))}
-        </>
-      )}
+      <InstallSteps />
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
+        <label>{role === 'coach' ? "Player's name" : 'Name'}
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="name" />
+        </label>
+        {name.trim() && name.trim() !== savedName && <button className="secondary">Save name</button>}
+      </form>
+      <h2>Extra stats</h2>
+      <p className="muted">Turn on what you want to log on each hole. Strokes, putts and fairways are always there.</p>
+      {TRACKERS.map(([key, title, about]) => (
+        <label className="switch" key={key}>
+          <span><strong>{title}</strong><small>{about}</small></span>
+          <input type="checkbox" role="switch" checked={!!trackers[key]} onChange={(e) => saveSettings({ trackers: { ...trackers, [key]: e.target.checked } })} />
+        </label>
+      ))}
       {theme.hood && <div className="rows"><Row href="/hood" icon="gear" title="Under the hood" sub="How this app is built, running live" /></div>}
       <h2>Your data</h2>
       <p>{role === 'coach'
-        ? "You can see the player's golf but not change it."
-        : waiting ? `${plural(waiting, 'change')} waiting to save online. ${offline ? 'That happens when you have a signal.' : ''}` : 'Everything is saved online and on this phone.'}</p>
+        && `You are looking after ${first || 'this player'}. Anything you change here changes on their phone too. `}{waiting ? `${plural(waiting, 'change')} waiting to save online. ${offline ? 'That happens when you have a signal.' : ''}` : 'Everything is saved online and on this phone.'}</p>
       {waiting > 0 && <button className="secondary" onClick={syncNow}>Try now</button>}
       <p className="muted">
         Backdrop: <a href="https://commons.wikimedia.org/wiki/File:Bellagio_Fountain_and_Center_Strip_View.jpg" target="_blank" rel="noreferrer">Bellagio Fountain and Center Strip View</a> by

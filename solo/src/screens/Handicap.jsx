@@ -7,12 +7,11 @@ import { handicapText } from './Players.jsx'
 import { LineChart } from './Stats.jsx'
 
 export default function Handicap() {
-  const { rounds, courses, handicap, index, role } = useStore()
+  const { rounds, courses, handicap, index } = useStore()
   const here = useMemo(() => outdoorHandicap(rounds), [rounds])
   const source = handicap?.source || 'here'
   const [asking, setAsking] = useState(false)
-  const mine = role === 'player'
-  const typing = mine && (asking || source === 'ghin')
+  const typing = asking || source === 'ghin'
   const courseOf = new Map(rounds.map((r) => [r.id, r]))
 
   function pick(next) {
@@ -24,7 +23,7 @@ export default function Handicap() {
   return (
     <Page title="Outdoor Handicap" back="/stats">
       <div className="index"><strong>{formatIndex(index)}</strong><span>{source === 'ghin' ? `GHIN handicap, entered ${shortDate(handicap.at)}` : index == null ? 'Not enough golf yet' : 'Worked out from your rounds'}</span></div>
-      {mine && <Choices label="Where your handicap comes from" value={typing ? 'ghin' : 'here'} onChange={pick} options={[['here', 'Work it out for me'], ['ghin', 'I have a GHIN handicap']]} />}
+      <Choices label="Where your handicap comes from" value={typing ? 'ghin' : 'here'} onChange={pick} options={[['here', 'Work it out for me'], ['ghin', 'I have a GHIN handicap']]} />
       {typing && <GhinForm handicap={handicap} onSaved={() => setAsking(false)} />}
       {source === 'ghin' && <p className="muted">Update this when your GHIN number changes. {here.index != null ? `For comparison, your rounds here work out to ${formatIndex(here.index)}.` : ''}</p>}
 

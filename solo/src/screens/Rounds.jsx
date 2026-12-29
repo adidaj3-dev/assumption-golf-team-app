@@ -245,7 +245,7 @@ export function Rounds() {
   const list = newestFirst(rounds)
   return (
     <Page title="Rounds">
-      {list.length === 0 && <><div className="empty"><theme.Mascot size={120} /><p>{theme.noRounds}</p></div>{role === 'player' && <a className="primary" href="#/start">Play a round</a>}</>}
+      {list.length === 0 && <><div className="empty"><theme.Mascot size={120} /><p>{theme.noRounds}</p></div><a className="primary" href="#/start">Play a round</a></>}
       {list.map((r) => {
         const total = summarize(r)
         return (
@@ -264,9 +264,8 @@ export function Rounds() {
 
 // ----------------------------------------------------------------- scorecard
 export function Scorecard({ id }) {
-  const { rounds, role } = useStore()
+  const { rounds } = useStore()
   const round = rounds.find((r) => r.id === id)
-  const mine = role === 'player'
   if (!round) return <Page title="Round not found" back="/rounds" />
 
   const total = summarize(round)
@@ -306,7 +305,7 @@ export function Scorecard({ id }) {
                 const diff = s ? s.strokes - h.par : 0
                 return (
                   <tr key={h.number}>
-                    <th scope="row">{mine ? <a href={`#/play/${round.id}/${from + i + 1}`} aria-label={`Edit hole ${h.number}`}>{h.number}</a> : h.number}</th>
+                    <th scope="row"><a href={`#/play/${round.id}/${from + i + 1}`} aria-label={`Edit hole ${h.number}`}>{h.number}</a></th>
                     <td>{h.par}</td>
                     <td><span className={`mark ${diff < 0 ? 'under' : diff > 0 ? 'over' : ''} ${Math.abs(diff) > 1 ? 'double' : ''}`}>{s ? s.strokes : '–'}</span></td>
                     <td>{s && given ? s.strokes - given[from + i] : '–'}{given?.[from + i] > 0 && <span className="dots" aria-label={`${given[from + i]} given`}>{'•'.repeat(given[from + i])}</span>}</td>
@@ -326,12 +325,12 @@ export function Scorecard({ id }) {
           )
         })}
       </table>
-      <p className="muted">{given ? 'A dot is a stroke you get on that hole.' : 'Net shows up once you have a handicap.'}{mine && ' Tap a hole number to fix it.'}</p>
+      <p className="muted">{given ? 'A dot is a stroke you get on that hole.' : 'Net shows up once you have a handicap.'} Tap a hole number to fix it.</p>
       {round.matchId && <a className="secondary" href={`#/match/${round.matchId}`}>See the match</a>}
-      {mine && firstOpenHole(round) !== -1 && !round.matchId && (
+      {firstOpenHole(round) !== -1 && !round.matchId && (
         <button className="secondary" onClick={() => { put('rounds', { ...round, completedAt: null }); go(`/play/${round.id}`) }}>Keep playing this round</button>
       )}
-      {mine && <button className="danger" onClick={removeRound}>Delete round</button>}
+      <button className="danger" onClick={removeRound}>Delete round</button>
     </Page>
   )
 }
