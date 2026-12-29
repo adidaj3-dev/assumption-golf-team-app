@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { callServer } from './api.js'
+import { clearFamily, keepFamily } from './family.js'
 import { courseHandicap, playingIndex, whole } from './handicap.js'
 import { clearMatches, connect, loadMatches, sendWaiting } from './matches.js'
 
@@ -14,6 +15,7 @@ export const EMPTY = {
   rounds: [], courses: [], combines: [], drillLogs: [],
   dirty: {}, // id -> kind, for everything the server does not have yet
   cursor: 0, // how far through the server's changes this phone has read
+  familyRead: true,
 }
 
 let state = null
@@ -23,7 +25,9 @@ const announce = () => listeners.forEach((fn) => fn())
 
 function load() {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY)) }
+    const saved = JSON.parse(localStorage.getItem(KEY))
+    // Phones from before family items read everything once more, to catch theirs.
+    return { ...EMPTY, ...saved, ...(saved && !saved.familyRead && { cursor: 0, familyRead: true }) }
   } catch {
     return EMPTY
   }
@@ -119,7 +123,7 @@ export function merge(s, sent, answer) {
       next[kind] = [...s[kind].filter((x) => !changed.has(x.id)), ...[...changed.values()].filter((i) => !i.deleted).map((i) => i.data)]
     }
   }
-  const settings = incoming.find((i) => i.kind === 'settings' && !i.deleted)
+  const settings = incoming.find((i) => i.id === 'settings' && !i.deleted)
   if (settings) Object.assign(next, { name: settings.data.name || '', trackers: settings.data.trackers || {}, handicap: settings.data.handicap || null, index: settings.data.index ?? null })
   return next
 }
@@ -146,6 +150,7 @@ export async function syncNow() {
       const sent = outgoing(getState())
       const answer = await callServer(code, 'sync', { items: sent, since: getState().cursor })
       if (getState().code !== code) return // signed out meanwhile
+      keepFamily(answer.items)
       commit(withHandicap(merge(getState(), sent, answer)))
       more = answer.more || Object.keys(getState().dirty).length > 0
     }
@@ -178,16 +183,19 @@ export async function signIn(code) {
   const keep = same || (role === 'player' && !before.code) ? before : EMPTY
   const dirty = same ? before.dirty : Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
   const answer = await callServer(code, 'sync', { since: 0 })
+  clearFamily()
+  keepFamily(answer.items)
   commit(withHandicap(merge({ ...EMPTY, ...keep, code, role, player, dirty, cursor: 0 }, [], answer)))
   // A name typed here before is only needed if the server has none.
   if (!same) clearMatches()
-  if (role === 'player' && getState().name && !answer.items.some((i) => i.kind === 'settings')) saveSettings({})
+  if (role === 'player' && getState().name && !answer.items.some((i) => i.id === 'settings')) saveSettings({})
   setSession({ unread, courseSearch, rejected: false, offline: false })
   syncNow()
 }
 
 export function signOut() {
   clearMatches()
+  clearFamily()
   commit(EMPTY)
   setSession({ unread: 0, rejected: false })
 }

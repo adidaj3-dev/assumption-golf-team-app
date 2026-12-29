@@ -1,0 +1,124 @@
+/* White pages, deep plum ink, stargazer-lily pink, and the marathon's blue and yellow. */
+:root { color-scheme: light; }
+body {
+  --bg: #fff;
+  --panel: #fcf3f7;
+  --raised: #f7e6ee;
+  --line: #efd9e3;
+  --edge: #927484;
+  --text: #2b1022;
+  --soft: #6d4f60;
+  --gold: #b3246c; /* the accent: lily pink here, gold on dark screens */
+  --pink: #b3246c;
+  --on-pink: #fff;
+  --ink: #fff;
+  --off: #84687a;
+  --mine: #b3246c;
+  --on-mine: #fbdcea;
+  --line-0: #b3246c;
+  --line-1: #1f6fc4;
+  --ribbon: linear-gradient(#1c4fa0 0 38%, #f6c43c 38% 62%, #1c4fa0 62%);
+}
+/* Home is the Strip at night. Scoring is dark too, so it reads well in the sun
+   and nothing glares. */
+body:has(.home), body:has(.scoring) {
+  color-scheme: dark;
+  --text: #fff5f9;
+  --soft: #d3b5c5;
+  --gold: #ffcf62;
+  --pink: #ff8fbd;
+  --on-pink: #33001a;
+  --ink: #2a0a20;
+}
+body:has(.home) { --bg: #0b0610; --panel: #1b0f1e; --raised: #2c1a2f; --line: #3b2540; --edge: #93799c; }
+body:has(.scoring) { --bg: #260a1d; --panel: #35122a; --raised: #4d1f3e; --line: #5f2e4f; --edge: #b0869f; --off: #a37f94; }
+
+h1, .page h2, .play strong, .winner strong { font-stretch: 104%; font-weight: 780; letter-spacing: -0.02em; }
+.page h2 { font-size: 1.25rem; }
+
+/* ------------------------------------------------------------------- home */
+.home { isolation: isolate; padding-top: calc(22.4rem + env(safe-area-inset-top)); }
+.art { height: 33rem; }
+.art > img { top: calc(4.6rem + env(safe-area-inset-top)); left: calc(50% - 10rem); width: 20rem; }
+.art::after { background: linear-gradient(transparent 14rem, rgba(11, 6, 16, 0.5) 20rem, var(--bg) 26rem); }
+.play {
+  position: relative; overflow: hidden; min-height: 4.8rem; border-radius: 1.2rem; color: #fff;
+  background: linear-gradient(100deg, #a81d62, #c93a80); box-shadow: 0 0.6rem 2rem rgba(201, 58, 128, 0.35);
+}
+.play::after { content: ''; position: absolute; top: -1.4rem; right: 2.8rem; width: 8rem; height: 8rem; background: url(/lily.webp) center / contain no-repeat; }
+.play > * { position: relative; z-index: 1; }
+.play > span { max-width: calc(100% - 9rem); }
+.home .row-icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: linear-gradient(140deg, #c93a80, #74164a); color: #fff; }
+.home .row:nth-child(even) .row-icon { background: linear-gradient(140deg, #d2602a, #7c2c10); }
+.home .row:nth-child(3n) .row-icon { background: linear-gradient(140deg, #2c69bd, #163a78); }
+
+/* Lucky 22: one lily opens for every hole played. */
+.lucky { padding: 1.1rem 1.1rem 1.2rem; border-radius: 1.2rem; background: var(--panel); }
+.lucky h2 { margin: 0 0 0.6rem; color: var(--pink); font-family: 'Great Vibes', cursive; font-size: 2.4rem; font-stretch: 100%; font-weight: 400; letter-spacing: 0; line-height: 1.1; }
+.blooms { display: grid; grid-template-columns: repeat(11, 1fr); gap: 0.2rem; margin-bottom: 0.7rem; }
+.blooms img { width: 100%; height: auto; opacity: 0.22; filter: grayscale(1); }
+.blooms .open { opacity: 1; filter: none; }
+.miles { margin-top: 0.9rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.miles progress { height: 0.7rem; border: 0; border-radius: 999px; background: var(--raised); appearance: none; }
+.miles progress::-webkit-progress-bar { border-radius: 999px; background: var(--raised); }
+.miles progress::-webkit-progress-value { border-radius: 999px; background: linear-gradient(90deg, #3f82dc, #f6c43c); }
+.miles progress::-moz-progress-bar { border-radius: 999px; background: linear-gradient(90deg, #3f82dc, #f6c43c); }
+.miles p { margin-top: 0.4rem; }
+.miles small { display: block; color: var(--soft); }
+.place { position: relative; margin: 0; }
+.place img { display: block; width: 100%; height: 13rem; border-radius: 1.2rem; object-fit: cover; filter: brightness(0.62); }
+.place figcaption {
+  position: absolute; top: 50%; left: 50%; width: max-content; max-width: 88%; padding: 0.9rem 1.6rem; border: 2px solid #fff; border-radius: 0.4rem;
+  outline: 1px solid #fff; outline-offset: 0.25rem; transform: translate(-50%, -50%); color: #fff; text-align: center;
+}
+.place strong { display: block; font-size: 1.3rem; font-stretch: 112%; font-weight: 800; line-height: 1.2; }
+.album figcaption { font-family: 'Great Vibes', cursive; font-size: 1.7rem; line-height: 1.2; }
+
+/* ----------------------------------------- a photo and a bib on every page */
+.pictured { padding-top: 0; }
+.page-head { position: relative; }
+.pictured .page-head {
+  display: flex; flex-direction: column; justify-content: space-between; min-height: calc(15rem + env(safe-area-inset-top)); margin: 0 calc(50% - 50vw) 1.4rem;
+  padding: calc(0.9rem + env(safe-area-inset-top)) calc(50vw - 50%) 1.4rem; color: #fff;
+}
+.page-head > img { position: absolute; inset: 0; z-index: -2; display: block; width: 100%; height: 100%; object-fit: cover; }
+.pictured .page-head::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(43, 10, 32, 0.2), transparent 35%, rgba(43, 10, 32, 0.8)); }
+.pictured .page-head::before {
+  content: '22'; position: absolute; right: max(1.1rem, calc(50vw - 50%)); bottom: -0.9rem; z-index: 1; padding: 0.95rem 0.6rem 0.25rem; border-radius: 0.3rem; transform: rotate(4deg);
+  background: linear-gradient(#1c4fa0 0.7rem, #f6c43c 0.7rem 0.85rem, #fff 0.85rem); box-shadow: 0 0.2rem 0.9rem rgba(43, 10, 32, 0.35);
+  color: #1b3568; font-size: 2.1rem; font-stretch: 100%; font-weight: 850; line-height: 1;
+}
+.pictured .page-top { margin: 0; }
+.pictured h1 { margin: auto 0 0; padding-right: 5rem; font-size: 2.4rem; text-shadow: 0 1px 0.7rem rgba(43, 10, 32, 0.55); }
+.pictured .small { background: rgba(255, 255, 255, 0.94); color: #2b1022; }
+.page .row-icon { color: var(--gold); }
+.page .secondary { box-shadow: inset 0 0 0 1px var(--line); }
+.bubble.mine { color: #fff; }
+/* A lily, 22, a lily, closes each page. */
+.pictured::after {
+  content: '22'; display: block; margin-top: 2.6rem; color: var(--gold); font-family: 'Great Vibes', cursive; font-size: 2.2rem; line-height: 3rem; text-align: center;
+  background: url(/lily.webp) calc(50% - 2.9rem) 50% / 2.8rem no-repeat, url(/lily.webp) calc(50% + 2.9rem) 50% / 2.8rem no-repeat;
+}
+.switch input:checked::after { background: #fff url(/lily.webp) center / 1.25rem no-repeat; }
+.winner.final { background: linear-gradient(150deg, #7a1549, #c2387c); color: #fff; }
+.winner.final strong { color: #ffe08f; }
+.winner.final small { color: #fff; }
+
+.tabs { background: var(--bg); }
+.tabs::before { content: ''; position: absolute; inset: -4px 0 auto; height: 4px; background: var(--ribbon); }
+.scoring::before {
+  content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: calc(15rem + env(safe-area-inset-top)); background: url(/cedar-ridge.webp) center / cover no-repeat;
+  opacity: 0.38; mask: linear-gradient(#000 30%, transparent);
+}
+
+@media (min-width: 700px) {
+  .art { height: 42rem; }
+  .art > img { top: 3.4rem; left: calc(50% - 12rem); width: 24rem; }
+  .home { padding-top: 25rem; }
+  .pictured .page-head { min-height: 20rem; }
+}
+@media (max-height: 620px) and (max-width: 699px) {
+  .home { padding-top: calc(17.6rem + env(safe-area-inset-top)); }
+  .art { margin-top: 0; }
+  .art > img { top: 2.6rem; left: calc(50% - 8.2rem); width: 16.4rem; }
+}
