@@ -76,6 +76,8 @@ button:disabled { cursor: not-allowed; }
 }
 .play strong { display: block; font-size: 1.35rem; font-stretch: 115%; font-weight: 800; line-height: 1.2; }
 .play small { font-size: 0.95rem; font-weight: 550; }
+.picker .choices { margin: 0; }
+.count { display: inline-block; min-width: 1.4rem; margin-left: 0.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--pink); color: var(--on-pink); font-size: 0.85rem; line-height: 1.4rem; }
 .note { padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); font-size: 0.95rem; }
 .code { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.06em; }
 

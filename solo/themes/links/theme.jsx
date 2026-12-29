@@ -13,6 +13,7 @@ const BY_SECTION = {
 }
 
 export default {
+  player: 'p2', // whose golf the coach's code opens here
   Art,
   Mascot: ({ size }) => <img className="mascot" src="/hat.webp" alt="" width={size} height={size} />,
   welcome: 'Pick a name, any name.',

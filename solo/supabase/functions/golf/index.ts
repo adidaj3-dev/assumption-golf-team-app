@@ -1,7 +1,8 @@
 // The only way into High Roller Golf's database. Every call carries an access
-// code; each player has one, and so does the coach they message. Everything is
-// private to one player and their coach, except matches, which belong to the
-// players in them. The coach can read the player's golf but never change it.
+// code: one for each player, and one for the coach, who looks after all of them
+// and says which player each call is about. Everything is private to one player
+// and the coach, except matches, which belong to the players in them. The coach
+// can read a player's golf but never change it.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -37,11 +38,44 @@ async function whoIs(code: string | null) {
 type Person = Awaited<ReturnType<typeof whoIs>>
 type Body = Record<string, any>
 
-async function me(person: Person) {
+// The coach's calls name a player. A coach made for testing only reaches the
+// made-up players, and the real one only the real ones.
+async function coachedPlayers(person: Person) {
+  const all = must(await db.from('players').select('id, test').order('id')) as Body[]
+  const { test } = all.find((p) => p.id === person.player_id)!
+  return all.filter((p) => p.test === test).map((p) => p.id as string)
+}
+
+async function about(person: Person, player: unknown): Promise<Person> {
+  if (person.role !== 'coach' || !player || player === person.player_id) return person
+  if (!isId(player) || !(await coachedPlayers(person)).includes(player)) throw new Refused(404, 'Player not found.')
+  const [row] = must(await db.from('people').select('role, player_id, read_at').eq('role', 'coach').eq('player_id', player))
+  if (!row) throw new Refused(404, 'Player not found.')
+  return row as Person
+}
+
+// Everyone the coach looks after, with how many of their messages are new.
+async function listPlayers(person: Person) {
+  if (person.role !== 'coach') throw new Refused(403, 'Only the coach can see this.')
+  const ids = await coachedPlayers(person)
+  const settings = must(await db.from('items').select('player_id, data').eq('id', 'settings').in('player_id', ids)) as Body[]
+  const coach = must(await db.from('people').select('role, player_id, read_at').eq('role', 'coach').in('player_id', ids)) as Person[]
+  return {
+    players: await Promise.all(coach.sort((a, b) => a.player_id.localeCompare(b.player_id)).map(async (c) => ({
+      id: c.player_id, name: settings.find((s) => s.player_id === c.player_id)?.data?.name || '', unread: await unreadFor(c),
+    }))),
+  }
+}
+
+async function unreadFor(person: Person) {
   const { count, error } = await db.from('messages').select('id', { count: 'exact', head: true })
     .eq('player_id', person.player_id).neq('author', person.role).gt('created_at', person.read_at)
   if (error) throw error
-  return { role: person.role, player: person.player_id, unread: count || 0, courseSearch: !!Deno.env.get('GOLF_COURSE_API_KEY') }
+  return count || 0
+}
+
+async function me(person: Person) {
+  return { role: person.role, player: person.player_id, unread: await unreadFor(person), courseSearch: !!Deno.env.get('GOLF_COURSE_API_KEY') }
 }
 
 async function sync(person: Person, { items = [], since = 0 }: Body) {
@@ -303,6 +337,7 @@ async function getCourse({ id }: Body) {
 
 const ACTIONS: Record<string, (person: Person, body: Body) => Promise<unknown>> = {
   me,
+  players: listPlayers,
   sync,
   'messages.list': listMessages,
   'messages.send': sendMessage,
@@ -337,7 +372,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}))
     const action = Object.hasOwn(ACTIONS, body.action) ? ACTIONS[body.action] : null
     if (!action) throw new Refused(400, 'Unknown request.')
-    return reply(200, await action(person, body))
+    return reply(200, await action(await about(person, body.player), body))
   } catch (err) {
     if (err instanceof Refused) return reply(err.status, { error: err.message })
     console.error(err)

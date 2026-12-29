@@ -6,7 +6,7 @@ const SECTIONS = [['/messages', 'Messages'], ['/videos', 'Swing videos']]
 const MB = 1024 * 1024
 const mb = (bytes) => `${Math.max(1, Math.round(bytes / MB))} MB`
 const when = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const otherSide = (role) => (role === 'coach' ? 'the player' : 'your coach')
+const otherSide = ({ role, name }) => (role === 'coach' ? name.split(' ')[0] || 'the player' : 'your coach')
 
 // Keeps a list fresh while its screen is open.
 function useLive(action) {
@@ -57,7 +57,7 @@ function Composer({ label, videoId, onSent }) {
 }
 
 function Bubble({ message, onChange }) {
-  const { role } = useStore()
+  const { role, name } = useStore()
   const mine = message.author === role
   const [error, setError] = useState(null)
 
@@ -73,14 +73,14 @@ function Bubble({ message, onChange }) {
   return (
     <div className={mine ? 'bubble mine' : 'bubble'}>
       <p>{message.body}</p>
-      <small>{mine ? 'You' : role === 'coach' ? 'Player' : 'Coach'}, {when(message.created_at)}{mine && <button className="text" onClick={erase}>Delete</button>}</small>
+      <small>{mine ? 'You' : role === 'coach' ? otherSide({ role, name }) : 'Coach'}, {when(message.created_at)}{mine && <button className="text" onClick={erase}>Delete</button>}</small>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   )
 }
 
 export function Messages() {
-  const { role } = useStore()
+  const { role, name } = useStore()
   const { data, setData, error } = useLive('messages.list')
   const count = data?.messages.length
 
@@ -95,20 +95,20 @@ export function Messages() {
       <Tabs items={SECTIONS} current="/messages" />
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p className="muted">Loading</p>}
-      {count === 0 && <p>Private between you and {otherSide(role)}. Say hello.</p>}
+      {count === 0 && <p>Private between you and {otherSide({ role, name })}. Say hello.</p>}
       {data?.messages.map((m) => (
         <div key={m.id}>
           {m.video_id && <a className="about" href="#/videos">About a swing video</a>}
           <Bubble message={m} onChange={setData} />
         </div>
       ))}
-      <div className="composer-bar"><Composer label={`Message ${otherSide(role)}`} onSent={setData} /></div>
+      <div className="composer-bar"><Composer label={`Message ${otherSide({ role, name })}`} onSent={setData} /></div>
     </Page>
   )
 }
 
 export function Videos() {
-  const { role } = useStore()
+  const { role, name } = useStore()
   const { data, setData, error, setError } = useLive('videos.list')
   const talk = useLive('messages.list')
 
@@ -127,12 +127,12 @@ export function Videos() {
       {data && <Upload maxFile={data.maxFile} onDone={setData} />}
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p className="muted">Loading</p>}
-      {data && <p className="muted">Private between you and {otherSide(role)}. {data.used ? `${mb(data.used)} of ${mb(data.limit)} used.` : `Room for ${mb(data.limit)} of video.`}</p>}
+      {data && <p className="muted">Private between you and {otherSide({ role, name })}. {data.used ? `${mb(data.used)} of ${mb(data.limit)} used.` : `Room for ${mb(data.limit)} of video.`}</p>}
       {data?.videos.map((v) => (
         <article className="clip" key={v.id}>
           <Clip video={v} />
           {v.description && <p>{v.description}</p>}
-          <p className="muted">{v.by === role ? 'You' : role === 'coach' ? 'Player' : 'Coach'}, {when(v.createdAt)}
+          <p className="muted">{v.by === role ? 'You' : role === 'coach' ? otherSide({ role, name }) : 'Coach'}, {when(v.createdAt)}
             {(role === 'player' || v.by === role) && <button className="text" onClick={() => erase(v.id)}>Delete</button>}
           </p>
           {talk.data?.messages.filter((m) => m.video_id === v.id).map((m) => <Bubble key={m.id} message={m} onChange={talk.setData} />)}

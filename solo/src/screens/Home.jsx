@@ -5,6 +5,7 @@ import { formatIndex } from '../handicap.js'
 import { useMatches } from '../matches.js'
 import { useFamily } from '../family.js'
 import { saveSettings, signIn, signOut, syncNow, useSession, useStore } from '../store.js'
+import PlayerPicker from './PlayerPicker.jsx'
 import { GrossNet } from './Rounds.jsx'
 import { Icon, Page, plural, Row, shortDate } from '../ui.jsx'
 
@@ -32,7 +33,7 @@ export function SignIn() {
     setBusy(true)
     setError(null)
     try {
-      await signIn(code)
+      await signIn(code, theme.player)
       window.scrollTo(0, 0)
     } catch (err) {
       setError(err.message)
@@ -98,6 +99,7 @@ export function Home() {
   return (
     <main className="home">
       <theme.Art />
+      {theme.coach && role === 'coach' && <PlayerPicker />}
       <a className="settings-link" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
       <header>
         <h1>{name || 'New player'}</h1>
