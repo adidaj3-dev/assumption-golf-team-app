@@ -107,3 +107,12 @@ test('a library course brings every tee, in hole order, and one with no full car
   assert.deepEqual([course.tees[0].holes[0], course.tees[0].rating], [{ par: 5, yards: 400, si: 18 }, 71.2])
   assert.throws(() => fromLibrary(listed, [row('Short', { holes: holes.slice(0, 7) })]))
 })
+
+test('the family item never replaces the settings', () => {
+  const items = [
+    { id: 'family', kind: 'settings', data: { title: 'Trip' } },
+    { id: 'settings', kind: 'settings', data: { name: 'Pat', trackers: {} } },
+  ]
+  assert.equal(merge(EMPTY, [], { items, cursor: 2 }).name, 'Pat')
+  assert.equal(merge({ ...EMPTY, name: 'Pat' }, [], { items: items.slice(0, 1), cursor: 3 }).name, 'Pat')
+})

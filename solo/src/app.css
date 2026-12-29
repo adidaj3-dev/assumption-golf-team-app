@@ -76,6 +76,16 @@ button:disabled { cursor: not-allowed; }
 }
 .play strong { display: block; font-size: 1.35rem; font-stretch: 115%; font-weight: 800; line-height: 1.2; }
 .play small { font-size: 0.95rem; font-weight: 550; }
+.album { margin: 0; }
+.album > div { display: flex; gap: 0.5rem; }
+.album button { min-width: 0; padding: 0; border: 0; background: none; }
+.album img { display: block; width: 100%; height: auto; border-radius: 1rem; }
+.album figcaption { margin-top: 0.6rem; color: var(--soft); text-align: center; }
+.album figcaption strong { display: block; color: var(--text); font-size: 1.15rem; line-height: 1.25; }
+.album dialog { max-width: 100vw; max-height: 100dvh; padding: 0; border: 0; background: none; }
+.album dialog::backdrop { background: rgba(7, 6, 13, 0.92); }
+.album dialog img { width: auto; max-width: 96vw; max-height: 86dvh; }
+.album dialog .small { display: flex; margin: 0.6rem auto; padding: 0 1.4rem; background: var(--raised); }
 .note { padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); font-size: 0.95rem; }
 .code { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.06em; }
 

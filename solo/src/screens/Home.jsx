@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import theme from '@theme'
 import { firstOpenHole, newestFirst, playerStats, summarize, TRACKERS } from '../golf.js'
 import { formatIndex } from '../handicap.js'
 import { useMatches } from '../matches.js'
+import { useFamily } from '../family.js'
 import { saveSettings, signIn, signOut, syncNow, useSession, useStore } from '../store.js'
 import { GrossNet } from './Rounds.jsx'
 import { Icon, Page, plural, Row, shortDate } from '../ui.jsx'
@@ -77,9 +78,33 @@ export function Welcome() {
   )
 }
 
+// The family's photos, side by side at one height. Tap one to see it whole.
+function Album({ photos, title, caption }) {
+  const [shown, setShown] = useState(null)
+  const dialog = useRef(null)
+  const show = (photo) => { setShown(photo); dialog.current.showModal() }
+  return (
+    <figure className="album">
+      <div>
+        {photos.map((photo) => (
+          <button type="button" key={photo.alt} onClick={() => show(photo)} style={{ flex: photo.width / photo.height }}>
+            <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} />
+          </button>
+        ))}
+      </div>
+      {(title || caption) && <figcaption><strong>{title}</strong>{caption}</figcaption>}
+      <dialog ref={dialog} onClick={() => dialog.current.close()} aria-label={shown?.alt}>
+        {shown && <img src={shown.src} alt={shown.alt} />}
+        <button type="button" className="small">Close</button>
+      </dialog>
+    </figure>
+  )
+}
+
 export function Home() {
   const { name, rounds, role, index } = useStore()
   const { list } = useMatches()
+  const { album, title, caption } = useFamily()
   const { unread } = useSession()
   const stats = playerStats(rounds)
   const live = (list || []).filter((m) => m.status === 'live')
@@ -112,6 +137,7 @@ export function Home() {
       ) : role === 'player' && (
         <a className="play" href="#/start"><span><strong>Play a round</strong></span><Icon name="arrow" /></a>
       )}
+      {album?.length > 0 && <Album photos={album} title={title} caption={caption} />}
       <div className="rows">
         {open && <Row href="/start" icon="flag" title="Play a new round" />}
         {live.map((m) => <Row key={m.id} href={`/match/${m.id}`} icon="trophy" title={m.name} sub={`Live now, ${m.courseName}`} live />)}
@@ -122,6 +148,7 @@ export function Home() {
         {unread > 0 && <Row href="/messages" icon="chat" title={plural(unread, 'new message')} live />}
         {last && <Row href={`/round/${last.id}`} icon="list" title="Last round" sub={`${last.courseName}, ${shortDate(last.startedAt)}`} end={<GrossNet total={summarize(last)} />} />}
       </div>
+      {theme.HomeExtra && <theme.HomeExtra />}
     </main>
   )
 }
