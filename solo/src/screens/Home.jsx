@@ -19,8 +19,8 @@ function InstallSteps() {
   )
 }
 
-// The Strip, with a tie-dye ball on a toy-brick tee.
-const Art = () => <div className="art" aria-hidden="true"><img src="/tie-dye-ball.webp" alt="" width="660" height="811" /></div>
+// The Strip, with a tie-dye ball, bear and all, on a toy-brick tee.
+const Art = () => <div className="art" aria-hidden="true"><img src="/bear-ball.webp" alt="" width="660" height="811" /></div>
 
 export function SignIn() {
   const { code: saved } = useStore()
@@ -68,7 +68,7 @@ export function Welcome() {
   return (
     <main className="home">
       <Art />
-      <header><h1>You're in</h1><p>What should we call you?</p></header>
+      <header><h1>You're in</h1><p>Bear down. What should we call you?</p></header>
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) saveSettings({ name: name.trim() }) }}>
         <label>First name
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" />

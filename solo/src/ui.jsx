@@ -42,6 +42,8 @@ export function Page({ title, back, action, children }) {
   )
 }
 
+export const Bear = ({ size = 72 }) => <img className="bear" src="/bear.svg" alt="" width={size} height={size} />
+
 export function Row({ href, icon, title, sub, end, live }) {
   return (
     <a className={live ? 'row live' : 'row'} href={`#${href}`}>

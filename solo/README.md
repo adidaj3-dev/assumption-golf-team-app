@@ -30,7 +30,8 @@ the drill library, private messages and swing videos. Each player has their own 
 
 - **Pictures.** `public/vegas-strip.webp` is "Bellagio Fountain and Center Strip View" by Eric Kilby
   (CC BY-SA 2.0, resized); keep the credit in Settings. The tie-dye ball, fish and toy bricks are
-  original art: no album covers, band logos or brick-maker logos.
+  original art: no album covers, band logos or brick-maker logos. The bear (`public/bear.svg`) is
+  original too, a nod to Chicago football and not the team's logo.
 
 ```bash
 npm install

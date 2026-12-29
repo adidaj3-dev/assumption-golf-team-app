@@ -3,7 +3,7 @@ import { getLibraryCourse, listLibrary, sortTees } from '../library.js'
 import { firstOpenHole, formatToPar, greenHit, newestFirst, range, summarize } from '../golf.js'
 import { courseHandicap, formatIndex, formatStrokes, playedTee, strokesFor, teesOf, whole } from '../handicap.js'
 import { newId, put, remove, server, useSession, useStore } from '../store.js'
-import { Choices, go, Page, plural, Row, shortDate, Stats, swap } from '../ui.jsx'
+import { Bear, Choices, go, Page, plural, Row, shortDate, Stats, swap } from '../ui.jsx'
 import { addPlayer, PlayerFields, ready, TeePick } from './Players.jsx'
 
 const coursePar = (holes) => holes.reduce((total, h) => total + h.par, 0)
@@ -244,7 +244,7 @@ export function Rounds() {
   const list = newestFirst(rounds)
   return (
     <Page title="Rounds">
-      {list.length === 0 && <><p>No rounds yet.</p>{role === 'player' && <a className="primary" href="#/start">Play a round</a>}</>}
+      {list.length === 0 && <><div className="empty"><Bear size={120} /><p>No rounds yet. Bear down and play one.</p></div>{role === 'player' && <a className="primary" href="#/start">Play a round</a>}</>}
       {list.map((r) => {
         const total = summarize(r)
         return (

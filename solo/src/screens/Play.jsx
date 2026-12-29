@@ -116,7 +116,8 @@ export default function Play({ id, editHole }) {
   if (stop === 'turn') {
     const front = summarize(round, 0, 9)
     return (
-      <Page title="At the turn">
+      <Page title="Halftime">
+        <p>Nine down, nine to go.</p>
         <Stats
           items={[
             ['Gross', front.strokes],
@@ -141,7 +142,7 @@ export default function Play({ id, editHole }) {
       </div>
 
       <HoleHeader
-        course={round.courseName} hole={hole}
+        course={round.courseName} hole={hole} strokes={form.strokes}
         facts={soFar.holes > 0 && !editHole ? [[`Gross thru ${soFar.holes}`, formatToPar(soFar.toPar)], ['Net', soFar.net == null ? null : formatToPar(soFar.netToPar)]] : []}
       />
 
