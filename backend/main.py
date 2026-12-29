@@ -4464,3 +4464,8 @@ import tournament_scores  # noqa: E402
 
 app.include_router(tournament_scores.router)
 app.router.on_startup.append(tournament_scores.start_checking)
+
+# The fundraiser page and the coach's donor books.
+import fundraiser  # noqa: E402
+
+app.include_router(fundraiser.router)

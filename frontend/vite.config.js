@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // Two pages: the team app, and the public fundraiser on its own.
+  build: { rollupOptions: { input: ['index.html', 'give.html'] } },
   plugins: [
     react(),
     VitePWA({
@@ -15,6 +17,8 @@ export default defineConfig({
       // which we use to force an immediate reload instead of prompting.
       registerType: 'prompt',
       injectRegister: false, // we register manually in main.jsx
+      // Phones with the app installed still get the fundraiser page from the site.
+      workbox: { navigateFallbackDenylist: [/^\/give\//], globIgnores: ['give.html'] },
       manifest: {
         name: 'Assumption Golf',
         short_name: 'AU Golf',

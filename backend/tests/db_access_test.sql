@@ -61,6 +61,29 @@ select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_te
 from unnest(array['sim_settings', 'bay_bookings', 'sim_combines', 'sim_tournaments', 'sim_rounds']) t,
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
 
+select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_temp.try(who, null, format(verb, t)), 'denied')
+from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdie_events']) t,
+     unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
+
+-- The fundraiser's tables, with the shapes backend/fundraiser.py writes
+insert into campaigns (id, slug, title) values ('00000000-0000-0000-0000-0000000000ca', 'test', 'Test');
+insert into campaign_people (id, campaign_id, slug, name)
+    values ('00000000-0000-0000-0000-0000000000cb', '00000000-0000-0000-0000-0000000000ca', 'pat', 'Pat');
+insert into donations (campaign_id, person_id, amount)
+    values ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000cb', 22);
+insert into pledges (campaign_id, person_id, kind, per_birdie, cap, donor_name)
+    values ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000cb', 'per_birdie', 2, 50, 'D');
+insert into pledges (campaign_id, kind, flat_amount, donor_name) values ('00000000-0000-0000-0000-0000000000ca', 'flat', 122, 'D');
+insert into pledges (campaign_id, kind, per_birdie, donor_name) values ('00000000-0000-0000-0000-0000000000ca', 'team', 1, 'D');
+do $$ begin
+    insert into pledges (campaign_id, kind, per_birdie, donor_name) values ('00000000-0000-0000-0000-0000000000ca', 'per_birdie', 1, 'D');
+    raise exception 'FAIL: a per-birdie pledge was saved with no player';
+exception when check_violation then null; end $$;
+do $$ begin
+    delete from campaign_people where slug = 'pat';
+    raise exception 'FAIL: deleted someone who has gifts recorded';
+exception when foreign_key_violation then null; end $$;
+
 -- The one sim bay
 insert into bay_bookings (starts_at, ends_at) values ('2027-01-12 18:00-05', '2027-01-12 20:00-05'), ('2027-01-12 20:00-05', '2027-01-12 21:00-05');
 do $$ begin

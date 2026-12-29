@@ -101,6 +101,8 @@ class FakeSupabase:
             return not FakeSupabase._matches(actual, wanted)
         if operator == "is" and wanted == "null":
             return actual is None
+        if isinstance(actual, bool):
+            actual = str(actual).lower()
         if operator == "eq":
             return str(actual) == wanted
         if operator == "neq":
