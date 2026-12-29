@@ -67,6 +67,9 @@ the Tournaments tab, tap **Create family link**, then **Copy link**. Turn it off
 player and the coach and swing videos uploaded from the range. Only that player and the coach can
 see the notes and videos.
 
+**Fundraiser:** a public page with a card, goal and share link for every player, a birdie pledge
+leaderboard, and the coach's private donor and pledge books. See [FUNDRAISER.md](FUNDRAISER.md).
+
 **For the athletic department:** one no-login link to every player's profile, rounds and standings,
 view-only except for booking open time in the sim bay. The coach creates, replaces or turns it off from Player Profiles.
 

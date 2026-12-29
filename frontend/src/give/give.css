@@ -1,0 +1,100 @@
+/* The public fundraiser page. Buttons, panels, the backdrop and colors come
+   from shell.css and index.css, so it looks like the team app. */
+
+.give { --navy: #00325c; --blue: #004b87; --gold: #d4af37; min-height: 100vh; min-height: 100dvh; padding-bottom: 1.5rem; color: #111; line-height: 1.5; }
+.give main { max-width: 70rem; margin: 0 auto; padding: 0 0.75rem; }
+.give h2 { margin: 0 0 0.5rem; font-size: 1.45rem; }
+.give p { margin: 0 0 0.6rem; }
+.give .btn { min-height: 3.1rem; }
+.give-btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; text-decoration: none; }
+.give a:focus-visible, .give button:focus-visible, .give summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.give-soft { color: #4a5866; font-size: 0.95rem; }
+
+.give-draft { width: calc(100% - 1.5rem); max-width: 68.5rem; margin: 0.75rem auto 0 !important; padding: 0.6rem 0.9rem; border-radius: 0.8rem; background: #fff; color: var(--navy); font-size: 0.95rem; font-weight: 600; }
+.give-tag { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 0.5rem; background: #f6ebc4; color: #4d3c00; font-size: 0.88rem; font-weight: 650; }
+
+.give-hero { max-width: 40rem; padding: 18vh 0.25rem 1rem; color: #fff; font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 32, 62, 0.85); }
+.give-hero h1 { margin: 0 0 0.6rem; color: #fff; font-size: clamp(2.7rem, 12vw, 4.5rem); font-stretch: 78%; font-weight: 800; line-height: 1; text-wrap: balance; }
+.give-hero > p:first-child { margin-bottom: 0.3rem; font-weight: 650; }
+
+.give-card { position: relative; margin-bottom: 0.9rem; padding: 1.1rem; border-radius: 1rem; background: #fff; }
+.give-asks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-bottom: 0.6rem; font-variant-numeric: tabular-nums; }
+.give-asks .btn { margin: 0; font-size: 1.15rem; }
+.give-count strong { margin-right: 0.4rem; color: var(--navy); font-size: 1.15rem; }
+
+.give-goal p { margin: 0; }
+.give-goal { margin: 0.9rem 0 0.75rem; }
+.give-goal strong { color: var(--navy); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.give-goal-big { margin-top: 0; }
+.give-goal-big strong { font-size: 2.3rem; font-stretch: 85%; line-height: 1.1; }
+.give-bar { position: relative; height: 0.85rem; margin: 0.35rem 0; overflow: hidden; border-radius: 999px; background: #dfe5eb; }
+.give-goal-big .give-bar { height: 1.2rem; margin: 0.5rem 0; }
+.give-bar span { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
+.give-bar-gold span { background: var(--gold); }
+.give-bar i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--navy); }
+
+.give-faces { display: flex; gap: 0.7rem; margin: 0 -0.75rem 0.9rem; padding: 0.3rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
+.give-faces a { flex: none; width: 4.2rem; color: #fff; font-size: 0.88rem; font-weight: 600; text-align: center; text-decoration: none; text-shadow: 0 1px 5px rgba(0, 32, 62, 0.9); }
+.give-faces span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.give-face { display: block; object-fit: cover; object-position: 50% 12%; background: #c9d5e0; }
+.give-faces .give-face { width: 4.2rem; height: 4.2rem; margin-bottom: 0.2rem; border: 2px solid #fff; border-radius: 50%; }
+.give-face.give-initials { display: grid; place-items: center; background: var(--blue); color: #fff; font-size: 1.4rem; font-weight: 750; }
+
+.give-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.9rem; margin-bottom: 0.9rem; }
+.give-person { display: flex; flex-direction: column; margin: 0; overflow: hidden; scroll-margin: 1rem; }
+.give-picked { box-shadow: 0 0 0 4px var(--gold); }
+.give-top { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem; }
+.give-top > div { min-width: 0; }
+.give-top .give-face { width: 7rem; height: 8.75rem; flex: none; border-radius: 0.8rem; }
+.give-top .give-initials { font-size: 2.4rem; }
+.give-top p { margin: 0; }
+.give-top h2 { margin: 0 0 0.2rem; overflow-wrap: break-word; }
+.give-title { color: var(--blue); font-size: 0.95rem; font-weight: 650; }
+.give-badge { display: inline-block; margin-top: 0.4rem; padding: 0.2rem 0.7rem; border-radius: 0.5rem; background: var(--gold); color: #1c1600; font-size: 0.95rem; font-stretch: 85%; font-weight: 800; }
+
+.give-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
+.give-actions .btn { flex: 1 1 40%; width: auto; margin: 0; padding: 0 0.5rem; }
+.give-actions button:first-child:not(.btn-quiet) { flex-basis: 100%; }
+.give details { margin-top: 0.4rem; }
+.give summary { padding: 0.7rem 0; color: var(--blue); font-weight: 650; cursor: pointer; }
+.give-video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 0.8rem; background: #00203e center / cover; }
+.give-play { display: grid; place-items: center; }
+.give-play circle { fill: rgba(0, 50, 92, 0.85); }
+.give-play path { fill: #fff; }
+.give-person > .give-video, .give-person > .give-video-empty { margin-bottom: 0.75rem !important; }
+.give-video-empty { margin: 0; padding: 0.7rem; border: 2px dashed #b6bfc5; border-radius: 0.8rem; text-align: center; }
+
+.give-table { width: 100%; margin: 1rem 0 0.4rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.give-table th { padding: 0.4rem 0.3rem; border-bottom: 2px solid #b6bfc5; color: #4a5866; font-size: 0.9rem; text-align: right; }
+.give-table td { padding: 0.65rem 0.3rem; border-bottom: 1px solid #eef1f5; font-weight: 650; text-align: right; }
+.give-table th:first-child, .give-table td:first-child { text-align: left; }
+.give-table a { color: var(--navy); }
+.give-table small, .give-levels small { display: block; color: #4a5866; font-size: 0.85rem; font-weight: 400; }
+
+.give-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 0.9rem; }
+.give-card ul { margin: 0; padding-left: 1.2rem; }
+.give-card .give-levels { margin-top: 0.5rem; padding: 0; list-style: none; }
+.give-levels li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-bottom: 1px solid #eef1f5; }
+.give-levels b { color: var(--blue); font-size: 1.1rem; white-space: nowrap; }
+.give-foot { max-width: 40rem; margin: 0 auto; padding: 0.5rem 1rem; color: #fff; font-size: 0.95rem; text-align: center; }
+
+.give-sheet { width: min(100% - 1.5rem, 28rem); max-width: none; padding: 0; border: 0; border-radius: 1.1rem; color: #111; }
+.give-sheet > div { padding: 1.25rem; }
+.give-sheet::backdrop { background: rgba(0, 20, 40, 0.6); }
+.give-sheet ol { margin: 1rem 0; padding-left: 1.3rem; }
+.give-sheet li { margin-bottom: 0.6rem; }
+.give-comment { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.4rem; padding: 0.3rem 0.3rem 0.3rem 0.8rem; border-radius: 0.7rem; background: #eef1f5; }
+.give-comment button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 0.6rem; background: #fff; color: var(--blue); font-weight: 650; }
+
+.give-crushed { box-shadow: 0 0 0 2px var(--gold); }
+.give-crushed.give-picked { box-shadow: 0 0 0 5px var(--gold); }
+.give-confetti { position: absolute; inset: 0; pointer-events: none; }
+.give-confetti span { position: absolute; top: -1.5rem; color: var(--blue); font-weight: 800; opacity: 0; animation: give-fall 2.2s ease-in 1; }
+.give-confetti span:nth-child(odd) { width: 0.5rem; height: 0.8rem; background: var(--gold); }
+@keyframes give-fall {
+  0% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(24rem) rotate(260deg); }
+}
+@media (prefers-reduced-motion: reduce) { .give-confetti { display: none; } }
+@media (min-width: 900px) { .give-hero { padding-top: 22vh; } }

@@ -1,6 +1,7 @@
 import BaySchedule from '../pages/BaySchedule.jsx'
 import CoachDashboard from '../pages/CoachDashboard.jsx'
 import CourseSetup from '../pages/CourseSetup.jsx'
+import Fundraiser from '../pages/Fundraiser.jsx'
 import Lineup from '../pages/Lineup.jsx'
 import Practice from '../pages/Practice.jsx'
 import Profiles from '../pages/Profiles.jsx'
@@ -127,6 +128,10 @@ export const SECTIONS = [
         onOpenEvent={(ev) => p.go('results', { event: ev.id })}
       />
     ),
+  },
+  {
+    key: 'fundraiser', label: 'Fundraiser', photo: 'campus', icon: 'heart', group: 'Coach tools', roles: ['coach'], seasons: ALL,
+    render: () => <Fundraiser />,
   },
   {
     key: 'team', label: 'Team & Live Rounds', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,
