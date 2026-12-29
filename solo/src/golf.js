@@ -1,4 +1,5 @@
 // The golf rules and maths, kept apart from the screens so they can be tested.
+import { strokesFor } from './handicap.js'
 
 export const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
 const sum = (list) => list.reduce((a, b) => a + b, 0)
@@ -30,9 +31,14 @@ export function summarize(round, from = 0, to = round.holes.length) {
   const putted = played.filter((h) => h.putts != null)
   const fairways = played.filter((h) => h.par > 3 && h.fairway != null)
   const strokes = sum(played.map((h) => h.strokes))
+  // Net needs the handicap the round was played off; older rounds may have none.
+  const given = round.courseHandicap == null ? null : strokesFor(round.holes, round.courseHandicap)
+  const received = given && sum(given.filter((_, i) => i >= from && i < to && round.scores[i]))
   return {
     holes: played.length,
     strokes,
+    net: given && played.length ? strokes - received : null,
+    netToPar: given && played.length ? strokes - received - sum(played.map((h) => h.par)) : null,
     toPar: played.length ? strokes - sum(played.map((h) => h.par)) : null,
     putts: putted.length ? sum(putted.map((h) => h.putts)) : null,
     puttHoles: putted.length,
@@ -63,37 +69,6 @@ export const TRACKERS = [
 export const CLUBS = ['Driver', 'Wood', 'Hybrid', 'Iron']
 export const PUTT_LENGTHS = ['0-5', '6-10', '11-20', '21-40', '41+']
 
-// The World Handicap System's table: how many of the last 20 differentials
-// count, and what is taken off when there are only a few.
-function handicapRule(n) {
-  if (n < 3) return null
-  if (n === 3) return [1, 2]
-  if (n === 4) return [1, 1]
-  if (n === 5) return [1, 0]
-  if (n === 6) return [2, 1]
-  if (n <= 8) return [2, 0]
-  if (n <= 11) return [3, 0]
-  if (n <= 14) return [4, 0]
-  if (n <= 16) return [5, 0]
-  if (n <= 18) return [6, 0]
-  return [n - 12, 0]
-}
-
-// An estimate: official ones cap each hole by the player's handicap and adjust
-// for conditions. Here a hole counts as par plus 5 at most.
-export function handicap(rounds) {
-  const rated = newestFirst(rounds).filter((r) => r.completedAt && r.holes.length === 18 && isFull(r) && r.rating && r.slope).slice(0, 20)
-  const rule = handicapRule(rated.length)
-  if (!rule) return { rated: rated.length, index: null }
-  const [count, less] = rule
-  const differentials = rated.map((r) => {
-    const score = sum(r.scores.map((s, i) => Math.min(s.strokes, r.holes[i].par + 5)))
-    return Math.round((10 * 113 * (score - r.rating)) / r.slope) / 10
-  })
-  const best = differentials.sort((a, b) => a - b).slice(0, count)
-  return { rated: rated.length, index: Math.min(54, Math.round(10 * (sum(best) / count - less)) / 10) }
-}
-
 export function playerStats(rounds) {
   const done = newestFirst(rounds).filter((r) => r.completedAt && r.scores.some(Boolean))
   const totals = done.map((r) => summarize(r))
@@ -105,11 +80,19 @@ export function playerStats(rounds) {
   const scoring = (count) => {
     const played = full(count)
     if (!played.length) return null
+    const net = played.filter(([, t]) => t.net != null)
     return {
       rounds: played.length,
       average: mean(played.map(([, t]) => t.strokes)),
       averageToPar: mean(played.map(([, t]) => t.toPar)),
       best: Math.min(...played.map(([, t]) => t.strokes)),
+      net: net.length ? {
+        rounds: net.length,
+        average: mean(net.map(([, t]) => t.net)),
+        averageToPar: mean(net.map(([, t]) => t.netToPar)),
+        best: Math.min(...net.map(([, t]) => t.net)),
+        gap: mean(net.map(([, t]) => t.strokes - t.net)),
+      } : null,
     }
   }
 
@@ -131,7 +114,7 @@ export function playerStats(rounds) {
     nine: scoring(9),
     front: mean(eighteens.map((r) => summarize(r, 0, 9).toPar)),
     back: mean(eighteens.map((r) => summarize(r, 9, 18).toPar)),
-    trend: { holes: trendOf, rounds: full(trendOf).slice(0, 20).reverse().map(([r, t]) => ({ id: r.id, course: r.courseName, at: r.startedAt, strokes: t.strokes, toPar: t.toPar })) },
+    trend: { holes: trendOf, rounds: full(trendOf).slice(0, 20).reverse().map(([r, t]) => ({ id: r.id, course: r.courseName, at: r.startedAt, strokes: t.strokes, toPar: t.toPar, net: t.net, netToPar: t.netToPar })) },
     greensPct: pct(add('greens'), add('greenHoles')),
     fairwaysPct: pct(add('fairways'), add('fairwayHoles')),
     puttsPer18: add('puttHoles') ? Math.round((180 * add('putts')) / add('puttHoles')) / 10 : null,

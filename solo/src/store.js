@@ -1,12 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { callServer } from './api.js'
+import { courseHandicap, playingIndex, whole } from './handicap.js'
+import { clearMatches, connect, loadMatches, sendWaiting } from './matches.js'
 
 // The phone's own copy comes first, so scoring works with no signal. Changes
 // wait in `dirty` until the server has them.
 const KEY = 'solo-golf-v1'
 export const LISTS = ['rounds', 'courses', 'combines', 'drillLogs']
 export const EMPTY = {
-  code: '', role: '', name: '', trackers: {}, rounds: [], courses: [], combines: [], drillLogs: [],
+  code: '', role: '', player: '', name: '', trackers: {},
+  handicap: null, // { source: 'ghin' | 'here', index, at } once chosen; otherwise worked out here
+  index: null, // the number played off right now, saved so friends' phones can fill it in
+  rounds: [], courses: [], combines: [], drillLogs: [],
   dirty: {}, // id -> kind, for everything the server does not have yet
   cursor: 0, // how far through the server's changes this phone has read
 }
@@ -58,8 +63,24 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 function change(kind, id, next) {
   const now = getState()
   if (now.role !== 'player') return // the coach only looks
-  commit({ ...now, ...next, dirty: { ...now.dirty, [id]: kind } })
+  commit(withHandicap({ ...now, ...next, dirty: { ...now.dirty, [id]: kind } }))
   syncSoon()
+}
+
+// Keeps the saved handicap up to date after every round, and gives a handicap
+// to rounds that were started before there was one.
+export function withHandicap(s) {
+  if (s.role !== 'player') return s
+  const index = playingIndex(s)
+  if (index == null) return index === s.index ? s : { ...s, index, dirty: { ...s.dirty, settings: 'settings' } }
+  const dirty = { ...s.dirty }
+  const rounds = s.rounds.map((r) => {
+    if (r.courseHandicap != null) return r
+    dirty[r.id] = 'rounds'
+    return { ...r, index, courseHandicap: whole(courseHandicap(index, r)) }
+  })
+  if (index !== s.index) dirty.settings = 'settings'
+  return { ...s, index, rounds, dirty }
 }
 
 export function put(kind, item) {
@@ -71,7 +92,7 @@ export const remove = (kind, id) => change(kind, id, { [kind]: getState()[kind].
 export const saveSettings = (settings) => change('settings', 'settings', settings)
 
 // ---------------------------------------------------------------------- sync
-const settingsOf = (s) => ({ name: s.name, trackers: s.trackers })
+const settingsOf = (s) => ({ name: s.name, trackers: s.trackers, handicap: s.handicap, index: s.index })
 const localItem = (s, kind, id) => (kind === 'settings' ? settingsOf(s) : s[kind].find((x) => x.id === id))
 
 export function outgoing(s) {
@@ -99,7 +120,7 @@ export function merge(s, sent, answer) {
     }
   }
   const settings = incoming.find((i) => i.kind === 'settings' && !i.deleted)
-  if (settings) Object.assign(next, { name: settings.data.name || '', trackers: settings.data.trackers || {} })
+  if (settings) Object.assign(next, { name: settings.data.name || '', trackers: settings.data.trackers || {}, handicap: settings.data.handicap || null, index: settings.data.index ?? null })
   return next
 }
 
@@ -125,10 +146,13 @@ export async function syncNow() {
       const sent = outgoing(getState())
       const answer = await callServer(code, 'sync', { items: sent, since: getState().cursor })
       if (getState().code !== code) return // signed out meanwhile
-      commit(merge(getState(), sent, answer))
+      commit(withHandicap(merge(getState(), sent, answer)))
       more = answer.more || Object.keys(getState().dirty).length > 0
     }
-    const { unread, courseSearch } = await callServer(code, 'me')
+    const { unread, courseSearch, player } = await callServer(code, 'me')
+    if (player !== getState().player) commit({ ...getState(), player })
+    sendWaiting()
+    loadMatches().catch(() => {})
     setSession({ unread, courseSearch, rejected: false, offline: false })
   } catch (err) {
     setSession(err.status === 401 ? { rejected: true } : { offline: true })
@@ -143,22 +167,25 @@ export async function syncNow() {
 
 export const markRead = () => { if (session.unread) setSession({ unread: 0 }) }
 export const server = (action, body) => callServer(getState().code, action, body)
+connect(server, syncSoon)
 
 export async function signIn(code) {
-  const { role, unread, courseSearch } = await callServer(code, 'me')
+  const { role, player, unread, courseSearch } = await callServer(code, 'me')
   const before = getState()
   // Rounds scored on this phone before codes existed go up with the player.
   const keep = role === 'player' && !before.code ? before : EMPTY
   const dirty = Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
   const answer = await callServer(code, 'sync', { since: 0 })
-  commit(merge({ ...EMPTY, ...keep, code, role, dirty, cursor: 0 }, [], answer))
+  commit(withHandicap(merge({ ...EMPTY, ...keep, code, role, player, dirty, cursor: 0 }, [], answer)))
   // A name typed here before is only needed if the server has none.
+  clearMatches()
   if (role === 'player' && getState().name && !answer.items.some((i) => i.kind === 'settings')) saveSettings({})
   setSession({ unread, courseSearch, rejected: false, offline: false })
   syncNow()
 }
 
 export function signOut() {
+  clearMatches()
   commit(EMPTY)
   setSession({ unread: 0, rejected: false })
 }

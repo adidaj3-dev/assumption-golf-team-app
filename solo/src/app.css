@@ -90,6 +90,7 @@ button:disabled { cursor: not-allowed; }
 .home .row:nth-child(3) .row-icon { --brick: #1d8045; }
 .home .row:nth-child(4) .row-icon { --brick: #b8500a; }
 .home .row:nth-child(5) .row-icon { --brick: #7a35b8; }
+.home .row:nth-child(6) .row-icon { --brick: #0f7f86; }
 
 /* Tie-dye along the top of every other screen. */
 .page::before, .scoring::before {
@@ -172,9 +173,14 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 .trend path { fill: none; }
 .trend .grid { stroke: var(--line); }
 .trend .cross { stroke: var(--edge); }
-.trend .line { stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.trend .dot { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
+.line-0 { --line-color: #c98500; }
+.line-1 { --line-color: #3987e5; }
+.trend .line { stroke: var(--line-color); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend .dot { fill: var(--line-color); stroke: var(--bg); stroke-width: 2; }
 .trend-read strong { font-size: 1.3rem; }
+.trend-read > span { margin-right: 1rem; }
+.trend-read small { display: block; color: var(--soft); font-size: 0.9rem; }
+.key { display: inline-block; width: 1rem; height: 0.25rem; margin-right: 0.4rem; border-radius: 2px; background: var(--line-color); vertical-align: middle; }
 
 .scorecard { margin: 1.25rem 0 0.75rem; text-align: center; }
 .scorecard thead th { padding: 0.5rem 0; color: var(--soft); font-size: 0.82rem; font-weight: 600; }
@@ -187,11 +193,12 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 .mark.double { outline: 1.5px solid var(--edge); outline-offset: 1.5px; }
 .mark.under.double { outline-color: var(--pink); }
 
-.holes-head, .hole-row { display: grid; grid-template-columns: 2.2rem 1fr 6rem; align-items: center; gap: 0.6rem; }
+.holes-head, .hole-row { display: grid; grid-template-columns: 1.7rem 1fr 4rem 3.2rem; align-items: center; gap: 0.5rem; }
 .holes-head { color: var(--soft); font-size: 0.88rem; }
 .hole-row { padding: 0.25rem 0; }
 .hole-row .choices { margin: 0; flex-wrap: nowrap; }
-.hole-row input:not([hidden], [type='checkbox'], [type='file']) { min-height: 2.9rem; margin: 0; }
+.hole-row .choices > * { padding-inline: 0; }
+.hole-row input:not([hidden], [type='checkbox'], [type='file']) { min-height: 2.9rem; margin: 0; padding-inline: 0.5rem; text-align: center; }
 .par-total { margin: 0.75rem 0; font-size: 1.2rem; font-weight: 750; }
 
 .shot h2 { margin: 1.2rem 0 0; font-size: 1.05rem; font-stretch: 100%; }
@@ -205,6 +212,49 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 .result { margin-bottom: 1rem; color: var(--gold); font-size: 1.2rem; }
 .result strong { font-size: 3.4rem; font-stretch: 115%; font-weight: 850; line-height: 1; }
 .video { display: block; width: 100%; margin: 1rem 0 0.5rem; aspect-ratio: 16 / 9; border: 0; border-radius: 1rem; background: var(--panel); }
+
+/* ------------------------------------------------------- handicaps, matches */
+.gross-net { display: flex; gap: 0.9rem; text-align: right; }
+.gross-net > span { min-width: 2rem; line-height: 1.1; }
+.row .gross-net small { font-size: 0.78rem; font-stretch: 100%; font-weight: 500; }
+.dots { color: var(--gold); letter-spacing: -0.05em; }
+.scorecard .dots { margin-left: 0.15rem; }
+.index { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.4rem; }
+.index strong { color: var(--gold); font-size: 4.4rem; font-stretch: 115%; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+.index span { color: var(--soft); max-width: 12rem; }
+.list th small { display: block; color: var(--soft); font-size: 0.85rem; }
+.list td small { color: var(--soft); font-weight: 500; }
+.player { position: relative; min-width: 0; margin: 1rem 0 0; padding: 0.4rem 0.9rem 0.9rem; border: 1px solid var(--line); border-radius: 0.9rem; }
+.player legend { padding: 0 0.4rem; margin-left: -0.4rem; font-weight: 750; }
+.player > .text { position: absolute; top: -1.9rem; right: 0.4rem; background: var(--bg); }
+.player label + label, .player div + label { margin-top: 0.6rem; }
+.name-handicap { display: grid; grid-template-columns: 1fr 5.5rem; gap: 0.6rem; }
+.name-handicap label + label { margin: 0; }
+.winner {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin: 1rem 0; padding: 1.4rem 1rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--panel); text-align: center;
+}
+.winner strong { font-size: 1.6rem; font-stretch: 112%; font-weight: 850; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.winner small { color: var(--soft); font-size: 0.95rem; }
+.winner.final { border: 0; padding: 2.2rem 1rem; background: linear-gradient(rgba(7, 6, 13, 0.62), rgba(7, 6, 13, 0.62)), url(/tie-dye.webp) center / cover; }
+.winner.final strong { font-size: 2.1rem; }
+.winner.final svg, .winner.final strong { color: var(--gold); }
+.winner.final small { color: var(--text); }
+.board td, .board thead th + th { padding-left: 0.6rem; }
+.board th { overflow-wrap: anywhere; }
+.board td:last-child { min-width: 3.4rem; font-size: 1.1rem; }
+.board .leading > :first-child, .board .leading > :last-child { color: var(--gold); font-weight: 750; }
+.board .member > * { border-top: 0; padding-top: 0; font-weight: 500; }
+.board .member th { padding-left: 0.9rem; }
+.board .member td:last-child { font-size: 1rem; }
+.scroll { overflow-x: auto; margin-bottom: 1rem; }
+.card { min-width: 19rem; text-align: center; }
+.lead { margin-bottom: 0.8rem; }
+.list + p, .page > p + label { margin-top: 0.8rem; }
+.card th, .card td { padding: 0.45rem 0.15rem; border-top: 1px solid var(--line); font-weight: 600; }
+.card thead th { border-top: 0; color: var(--soft); }
+.card tr > :first-child { position: sticky; left: 0; width: 5rem; max-width: 5rem; padding-right: 0.4rem; background: var(--bg); text-align: left; overflow-wrap: anywhere; }
+.card .dots { display: block; height: 0.6rem; font-size: 0.75rem; line-height: 0.6rem; }
 
 /* --------------------------------------------------------------- messages */
 .bubble { width: fit-content; max-width: 85%; margin-top: 0.7rem; padding: 0.7rem 1rem 0.5rem; border-radius: 1.2rem 1.2rem 1.2rem 0.3rem; background: var(--raised); }
@@ -235,7 +285,7 @@ progress { width: 100%; height: 0.6rem; margin-top: 0.8rem; accent-color: var(--
 }
 .tabs a {
   position: relative; flex: 1; max-width: 8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
-  color: var(--soft); font-size: 0.78rem; font-weight: 600; text-decoration: none;
+  color: var(--soft); font-size: clamp(0.68rem, 3.3vw, 0.78rem); font-weight: 600; text-decoration: none;
 }
 .tabs a[aria-current] { color: var(--gold); }
 .badge { position: absolute; top: 0.35rem; left: calc(50% + 0.4rem); min-width: 1.25rem; padding: 0 0.3rem; border-radius: 999px; background: var(--pink); color: #22000f; font-weight: 750; line-height: 1.25rem; text-align: center; }
@@ -262,6 +312,15 @@ progress { width: 100%; height: 0.6rem; margin-top: 0.8rem; accent-color: var(--
 .inline { display: grid; grid-template-columns: 1fr 9.5rem; align-items: center; }
 .inline h2 { margin: 0; }
 .green-note { color: var(--soft); }
+.standing { color: var(--gold); font-weight: 700; }
+.scoring-top { align-items: center; }
+.group { padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.stepper { display: grid; grid-template-columns: 1fr 3.2rem 3.4rem 3.2rem; align-items: center; gap: 0.4rem; padding: 0.6rem 0; }
+.stepper strong { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+.stepper small { display: block; color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.3; }
+.stepper button { min-height: 3.2rem; border-radius: 0.9rem; background: var(--raised); font-size: 1.5rem; line-height: 1; }
+.stepper button:disabled { color: #7d7596; }
+.stepper output { font-size: 1.7rem; font-weight: 800; line-height: 1; text-align: center; }
 .scoring-next { position: sticky; bottom: 0; display: flex; gap: 0.5rem; margin-top: auto; padding: 0.6rem 0 calc(0.75rem + env(safe-area-inset-bottom)); background: var(--bg); }
 .scoring-next button { flex: 1; min-height: 3.6rem; border-radius: 1.1rem; background: var(--gold); color: var(--ink); font-size: 1.15rem; }
 .scoring-next button:disabled { background: var(--raised); color: var(--soft); }

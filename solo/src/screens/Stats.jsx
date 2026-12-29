@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { formatToPar, handicap, playerStats } from '../golf.js'
+import { formatToPar, playerStats } from '../golf.js'
+import { formatIndex } from '../handicap.js'
 import { useStore } from '../store.js'
 import { Choices, Page, plural, shortDate, Stats as Numbers } from '../ui.jsx'
+import { Analysis } from './Handicap.jsx'
 
 const percent = (n) => (n == null ? null : `${n}%`)
 
 export default function Stats() {
-  const { rounds, trackers, role } = useStore()
+  const { rounds, trackers, role, index } = useStore()
   const [type, setType] = useState('all')
   const chosen = type === 'all' ? rounds : rounds.filter((r) => (r.type || 'casual') === type)
   const stats = playerStats(chosen)
-  const { index, rated } = handicap(rounds)
 
   if (!playerStats(rounds).rounds) {
     return (
@@ -23,17 +24,32 @@ export default function Stats() {
 
   return (
     <Page title="Stats">
-      <Choices label="Which rounds" value={type} onChange={setType} options={[['all', 'All rounds'], ['casual', 'Casual'], ['tournament', 'Tournament']]} />
+      <Choices label="Which rounds" value={type} onChange={setType} options={[['all', 'All'], ['casual', 'Casual'], ['tournament', 'Tournament'], ['match', 'Match']]} />
       {!stats.rounds ? <p>No finished {type} rounds yet.</p> : (
         <>
           <p className="muted">From {plural(stats.rounds, 'finished round')}.</p>
           {[['18-hole rounds', stats.eighteen], ['9-hole rounds', stats.nine]].map(([title, s]) => s && (
             <section key={title}>
               <h2>{title}</h2>
-              <Numbers items={[['Average', s.average], ['Avg to par', formatToPar(s.averageToPar)], ['Best', s.best]]} />
+              <table className="list">
+                <thead><tr><th scope="col">{plural(s.rounds, 'round')}</th><th scope="col">Gross</th><th scope="col">Net</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Average</th><td>{s.average}</td><td>{s.net?.average ?? '–'}</td></tr>
+                  <tr><th scope="row">Average to par</th><td>{formatToPar(s.averageToPar)}</td><td>{formatToPar(s.net?.averageToPar)}</td></tr>
+                  <tr><th scope="row">Best</th><td>{s.best}</td><td>{s.net?.best ?? '–'}</td></tr>
+                </tbody>
+              </table>
+              {s.net && <p>Your handicap takes off {s.net.gap} strokes a round. {Math.abs(s.net.averageToPar) < 0.05 ? 'You are playing right to it.' : `After that you average ${Math.abs(s.net.averageToPar)} ${s.net.averageToPar > 0 ? 'over' : 'under'} par.`}</p>}
             </section>
           ))}
-          {stats.trend.rounds.length >= 2 && <Trend {...stats.trend} />}
+          {stats.trend.rounds.length >= 2 && (
+            <LineChart
+              title={`Last ${stats.trend.rounds.length} ${stats.trend.holes}-hole rounds, to par`} points={stats.trend.rounds} format={formatToPar} read={(p) => `${p.course}, ${shortDate(p.at)}`}
+              lines={[['Gross', (p) => p.toPar], ...(stats.trend.rounds.some((p) => p.net != null) ? [['Net', (p) => p.netToPar]] : [])]}
+            />
+          )}
+
+          <Analysis rounds={chosen} />
 
           <h2>Every hole</h2>
           <Numbers
@@ -70,10 +86,9 @@ export default function Stats() {
         </>
       )}
 
-      <h2>Handicap estimate</h2>
-      {index != null
-        ? <><Numbers items={[['Estimate', index]]} /><p className="muted">From {plural(rated, 'rated round')}. It follows the World Handicap System's method, but it is not official.</p></>
-        : <p>Needs three full 18-hole rounds on courses with a rating and slope. You have {rated}.</p>}
+      <h2>Outdoor Handicap</h2>
+      <Numbers items={[['Right now', formatIndex(index)]]} />
+      <a className="secondary" href="#/handicap">Open Outdoor Handicap</a>
       {role === 'player' && !Object.values(trackers).some(Boolean) && <p><a href="#/settings">Turn on extra stats</a>, like putt length, tee club and penalties.</p>}
     </Page>
   )
@@ -96,51 +111,56 @@ function Bars({ rows }) {
   )
 }
 
-// Score to par, oldest to newest. The Rounds tab lists the same numbers.
-function Trend({ holes, rounds }) {
-  const [at, setAt] = useState(rounds.length - 1)
+// One or two lines over the same rounds, oldest to newest. The tables on the
+// page and the Rounds tab hold the same numbers.
+export function LineChart({ title, points, lines, format, read, note = 'Lower is better.' }) {
+  const [at, setAt] = useState(points.length - 1)
   const W = 340
   const H = 170
-  const left = 34
-  const values = rounds.map((r) => r.toPar)
-  const step = Math.max(1, Math.ceil((Math.max(...values) - Math.min(...values)) / 3))
-  const low = Math.floor(Math.min(...values) / step) * step
-  const high = Math.max(low + step, Math.ceil(Math.max(...values) / step) * step)
-  const x = (i) => left + 8 + (i * (W - left - 20)) / (rounds.length - 1)
+  const left = 38
+  const values = lines.map(([, get]) => points.map(get))
+  const known = values.flat().filter((v) => v != null)
+  const step = Math.max(1, Math.ceil((Math.max(...known) - Math.min(...known)) / 3))
+  const low = Math.floor(Math.min(...known) / step) * step
+  const high = Math.max(low + step, Math.ceil(Math.max(...known) / step) * step)
+  const x = (i) => left + 8 + (i * (W - left - 20)) / (points.length - 1)
   const y = (v) => 12 + ((high - v) * (H - 24)) / (high - low)
   const ticks = []
   for (let v = low; v <= high; v += step) ticks.push(v)
-  const shown = rounds[Math.min(at, rounds.length - 1)]
-  const place = Math.min(at, rounds.length - 1)
+  const place = Math.min(at, points.length - 1)
 
   function find(e) {
     const box = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - box.left) * W) / box.width
-    setAt(Math.min(rounds.length - 1, Math.max(0, Math.round(((px - left - 8) * (rounds.length - 1)) / (W - left - 20)))))
+    setAt(Math.min(points.length - 1, Math.max(0, Math.round(((px - left - 8) * (points.length - 1)) / (W - left - 20)))))
   }
   function onKey(e) {
     const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!move) return
     e.preventDefault()
-    setAt(Math.min(rounds.length - 1, Math.max(0, place + move)))
+    setAt(Math.min(points.length - 1, Math.max(0, place + move)))
   }
+  const path = (list) => list.map((v, i) => (v == null ? '' : `${i && list[i - 1] != null ? 'L' : 'M'}${x(i)} ${y(v)}`)).join('')
 
   return (
     <section>
-      <h2>Last {rounds.length} {holes}-hole rounds</h2>
-      <p className="trend-read" aria-live="polite"><strong>{formatToPar(shown.toPar)}</strong> {shown.strokes} at {shown.course}, {shortDate(shown.at)}</p>
+      <h2>{title}</h2>
+      <p className="trend-read" aria-live="polite">
+        {lines.map(([label], n) => <span key={label}>{lines.length > 1 && <i className={`key line-${n}`} />}<strong>{format(values[n][place])}</strong> {lines.length > 1 && label} </span>)}
+        <small>{read(points[place])}</small>
+      </p>
       <svg
         className="trend" viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0} onPointerMove={find} onPointerDown={find} onKeyDown={onKey}
-        aria-label={`Score to par over ${rounds.length} rounds, from ${formatToPar(values[0])} to ${formatToPar(values.at(-1))}. Use the arrow keys to read each one.`}
+        aria-label={`${title}: ${lines.map(([label], n) => `${label} from ${format(values[n][0])} to ${format(values[n].at(-1))}`).join(', ')}. Use the arrow keys to read each one.`}
       >
         {ticks.map((v) => (
-          <g key={v}><path className="grid" d={`M${left} ${y(v)}H${W}`} /><text x={left - 8} y={y(v) + 4} textAnchor="end">{formatToPar(v)}</text></g>
+          <g key={v}><path className="grid" d={`M${left} ${y(v)}H${W}`} /><text x={left - 8} y={y(v) + 4} textAnchor="end">{format(v)}</text></g>
         ))}
         <path className="cross" d={`M${x(place)} 6V${H - 6}`} />
-        <path className="line" d={`M${values.map((v, i) => `${x(i)} ${y(v)}`).join('L')}`} />
-        <circle className="dot" cx={x(place)} cy={y(shown.toPar)} r="5.5" />
+        {values.map((list, n) => <path key={lines[n][0]} className={`line line-${n}`} d={path(list)} />)}
+        {values.map((list, n) => list[place] != null && <circle key={lines[n][0]} className={`dot line-${n}`} cx={x(place)} cy={y(list[place])} r="5.5" />)}
       </svg>
-      <p className="muted">Lower is better.</p>
+      <p className="muted">{note}</p>
     </section>
   )
 }

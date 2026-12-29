@@ -1,6 +1,9 @@
 import { useState } from 'react'
-import { firstOpenHole, formatToPar, handicap, newestFirst, playerStats, summarize, TRACKERS } from '../golf.js'
+import { firstOpenHole, newestFirst, playerStats, summarize, TRACKERS } from '../golf.js'
+import { formatIndex } from '../handicap.js'
+import { useMatches } from '../matches.js'
 import { saveSettings, signIn, signOut, syncNow, useSession, useStore } from '../store.js'
+import { GrossNet } from './Rounds.jsx'
 import { Icon, Page, plural, Row, shortDate } from '../ui.jsx'
 
 const installed = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
@@ -77,16 +80,17 @@ export function Welcome() {
 }
 
 export function Home() {
-  const { name, rounds, role } = useStore()
+  const { name, rounds, role, index } = useStore()
+  const { list } = useMatches()
   const { unread } = useSession()
   const stats = playerStats(rounds)
-  const { index } = handicap(rounds)
+  const live = (list || []).filter((m) => m.status === 'live')
   const open = role === 'player' && newestFirst(rounds).find((r) => !r.completedAt)
   const last = newestFirst(rounds).find((r) => r.completedAt)
   const lead = stats.eighteen || stats.nine
   const facts = [
     lead && [lead.average, `${stats.eighteen ? '18' : '9'}-hole average`],
-    index != null && [index, 'Handicap est.'],
+    index != null && [formatIndex(index), 'Handicap'],
     stats.greensPct != null && [`${stats.greensPct}%`, 'Greens'],
     stats.puttsPer18 != null && [stats.puttsPer18, 'Putts per 18'],
   ].filter(Boolean).slice(0, 3)
@@ -112,10 +116,13 @@ export function Home() {
       )}
       <div className="rows">
         {open && <Row href="/start" icon="flag" title="Play a new round" />}
+        {live.map((m) => <Row key={m.id} href={`/match/${m.id}`} icon="trophy" title={m.name} sub={`Live now, ${m.courseName}`} live />)}
+        {role === 'player' && live.length === 0 && <Row href="/newmatch" icon="trophy" title="Play a match" sub="Friends, live leaderboard, one winner" />}
+        <Row href="/handicap" icon="chart" title="Outdoor Handicap" sub={index == null ? 'Add yours, or have it worked out' : 'What you get, and what to shoot to lower it'} />
         <Row href="/practice" icon="target" title="Practice" sub="13 scored tests, 74 video drills" />
         <Row href="/videos" icon="video" title="Swing videos" sub="Upload a swing and get notes on it" />
         {unread > 0 && <Row href="/messages" icon="chat" title={plural(unread, 'new message')} live />}
-        {last && <Row href={`/round/${last.id}`} icon="list" title="Last round" sub={`${last.courseName}, ${shortDate(last.startedAt)}`} end={formatToPar(summarize(last).toPar)} />}
+        {last && <Row href={`/round/${last.id}`} icon="list" title="Last round" sub={`${last.courseName}, ${shortDate(last.startedAt)}`} end={<GrossNet total={summarize(last)} />} />}
       </div>
     </main>
   )
