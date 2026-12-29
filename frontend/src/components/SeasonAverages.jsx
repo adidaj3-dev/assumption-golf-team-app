@@ -26,13 +26,13 @@ export default function SeasonAverages({ api, playerId, style }) {
       <h3 style={{ margin: '0 0 0.6rem' }}>By season</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
         <Tile label="Fall" value={fall.to_par} sub={count(fall.rounds)} />
-        <Tile label="Winter" value={winter.outdoor_to_par} sub={count(winter.rounds)} />
+        <Tile label="Off Season" value={winter.outdoor_to_par} sub={count(winter.rounds)} />
         <Tile label="Spring" value={spring.to_par} sub={count(spring.rounds)} />
       </div>
       <p style={{ ...shared.muted, margin: '0.7rem 0 0' }}>
         Average score to par. Fall and Spring count tournament rounds.
-        {winter.rounds > 0 && ` Winter is sim rounds as they'd score outdoors (${formatToPar(winter.sim_to_par)} on the sim).`}
-        {spring.from_winter && ' Spring opens at the winter average, which counts as 3 rounds and fades as tournament scores come in.'}
+        {winter.rounds > 0 && ` Off Season is sim rounds as they'd score outdoors (${formatToPar(winter.sim_to_par)} on the sim).`}
+        {spring.from_winter && ' Spring opens at the off season average, which counts as 3 rounds and fades as tournament scores come in.'}
         {simStats && ` Sim ${simStats}.`}
       </p>
     </div>

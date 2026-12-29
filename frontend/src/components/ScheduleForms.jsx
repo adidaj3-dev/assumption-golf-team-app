@@ -305,7 +305,7 @@ export function SeasonForm({ season, kind = 'fall', onSaved, onCancel }) {
       {!season && (
         <Choice
           label="Season"
-          options={[{ value: 'fall', label: 'Fall' }, { value: 'winter', label: 'Winter' }, { value: 'spring', label: 'Spring' }]}
+          options={[{ value: 'fall', label: 'Fall' }, { value: 'winter', label: 'Off Season' }, { value: 'spring', label: 'Spring' }]}
           value={form.kind}
           onChange={(v) => setForm({ ...form, kind: v })}
         />
