@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { getState, server, signIn, useStore } from '../store.js'
+import { getState, saveFirst, server, signIn, useStore } from '../store.js'
 
-// The coach's own app looks after everyone: pick whose golf, messages and
-// videos to see. A number means new messages.
+// The coach's own app looks after everyone: pick whose golf, notes and
+// videos to see. A number means new notes.
 export default function PlayerPicker() {
   const { player } = useStore()
   const [players, setPlayers] = useState([])
@@ -20,6 +20,7 @@ export default function PlayerPicker() {
     setBusy(id)
     setError(null)
     try {
+      await saveFirst()
       await signIn(getState().code, id)
     } catch (err) {
       setError(err.message)

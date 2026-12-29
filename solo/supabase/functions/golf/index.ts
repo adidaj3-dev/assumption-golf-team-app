@@ -2,7 +2,7 @@
 // code: one for each player, and one for the coach, who looks after all of them
 // and says which player each call is about. Everything is private to one player
 // and the coach, except matches, which belong to the players in them. The coach
-// can read a player's golf but never change it.
+// runs the app: whatever a player can do, the coach can do for them.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -81,7 +81,6 @@ async function me(person: Person) {
 async function sync(person: Person, { items = [], since = 0 }: Body) {
   if (!Array.isArray(items) || items.length > PAGE || !Number.isInteger(since)) throw new Refused(400, 'That could not be saved.')
   if (items.length) {
-    if (person.role !== 'player') throw new Refused(403, 'Only the player can change this.')
     const rows = items.map((i: Body) => {
       if (!isId(i?.id) || !KINDS.includes(i.kind)) throw new Refused(400, 'That could not be saved.')
       return { player_id: person.player_id, id: i.id, kind: i.kind, data: i.deleted ? null : i.data, deleted: !!i.deleted }
@@ -109,9 +108,11 @@ async function sendMessage(person: Person, { body, videoId }: Body) {
   return listMessages(person)
 }
 
+// A player can take back their own messages, and the coach any of them.
 async function deleteMessage(person: Person, { id }: Body) {
   if (!isId(id)) throw new Refused(400, 'Message not found.')
-  must(await db.from('messages').delete().eq('id', id).eq('player_id', person.player_id).eq('author', person.role).select('id'))
+  const authors = person.role === 'coach' ? ['coach', 'player'] : [person.role]
+  must(await db.from('messages').delete().eq('id', id).eq('player_id', person.player_id).in('author', authors).select('id'))
   return listMessages(person)
 }
 
@@ -178,7 +179,6 @@ async function finishVideo(person: Person, { id }: Body) {
 
 async function deleteVideo(person: Person, { id }: Body) {
   const video = await findVideo(person, id)
-  if (person.role !== 'player' && video.uploaded_by !== person.role) throw new Refused(403, 'Only the player can delete this.')
   await removeVideos([video])
   return listVideos(person)
 }
@@ -202,7 +202,6 @@ async function findMatch(person: Person, id: unknown) {
   if (!match) throw new Refused(404, 'Match not found. It may have been deleted.')
   return match
 }
-const onlyPlayers = (person: Person) => { if (person.role !== 'player') throw new Refused(403, 'Only the players can change a match.') }
 
 async function matchWithScores(match: Body) {
   const rows = must(await db.from('match_scores').select('slot, hole, data').eq('match_id', match.id)) as Body[]
@@ -213,11 +212,10 @@ async function matchWithScores(match: Body) {
 
 async function listMatches(person: Person) {
   const rows = must(await db.from('matches').select('*').contains('player_ids', [person.player_id]).order('created_at', { ascending: false }).limit(100)) as Body[]
-  return { matches: rows.map(matchOut), friends: person.role === 'player' ? await friendsOf(person) : [] }
+  return { matches: rows.map(matchOut), friends: await friendsOf(person) }
 }
 
 async function createMatch(person: Person, { id, data }: Body) {
-  onlyPlayers(person)
   const bad = new Refused(400, 'That match could not be started. Check the players and try again.')
   const players = data?.players
   if (!isId(id) || !isText(data?.name, 80) || !isText(data?.courseName, 80) || !isId(data?.format) || !['net', 'gross'].includes(data?.basis)) throw bad
@@ -238,7 +236,6 @@ async function createMatch(person: Person, { id, data }: Body) {
 }
 
 async function scoreMatch(person: Person, { id, changes }: Body) {
-  onlyPlayers(person)
   const match = await findMatch(person, id)
   if (!Array.isArray(changes) || changes.length > 200) throw new Refused(400, 'That score could not be saved.')
   const slots = new Set(['wolf', ...match.data.players.map((p: Body) => p.key), ...match.data.sides.map((s: Body) => s.key)])
@@ -254,7 +251,6 @@ async function scoreMatch(person: Person, { id, changes }: Body) {
 }
 
 async function finishMatch(person: Person, { id, result }: Body) {
-  onlyPlayers(person)
   const match = await findMatch(person, id)
   if (match.status === 'final') return matchWithScores(match)
   if (!isText(result?.headline, 200) || JSON.stringify(result).length > 5000) throw new Refused(400, 'That match could not be finished.')
@@ -277,16 +273,14 @@ async function finishMatch(person: Person, { id, result }: Body) {
 }
 
 async function reopenMatch(person: Person, { id }: Body) {
-  onlyPlayers(person)
   await findMatch(person, id)
   must(await db.from('matches').update({ status: 'live', result: null, finished_at: null }).eq('id', id).select('id'))
   return matchWithScores(await findMatch(person, id))
 }
 
 async function deleteMatch(person: Person, { id }: Body) {
-  onlyPlayers(person)
   const match = await findMatch(person, id)
-  if (match.created_by !== person.player_id) throw new Refused(403, 'Only the player who set up the match can delete it.')
+  if (person.role !== 'coach' && match.created_by !== person.player_id) throw new Refused(403, 'Only the player who set up the match can delete it.')
   must(await db.from('matches').delete().eq('id', id).select('id'))
   return { deleted: true }
 }

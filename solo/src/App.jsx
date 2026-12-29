@@ -18,10 +18,9 @@ const TABS = [
   ['match', 'Match', 'trophy'],
   ['stats', 'Stats', 'chart'],
   ['practice', 'Practice', 'target'],
-  ['messages', 'Messages', 'chat'],
+  ['messages', 'Notes', 'note'],
 ]
 const TAB_OF = { round: 'rounds', combine: 'practice', drill: 'practice', videos: 'messages', newmatch: 'match', handicap: 'stats' }
-const PLAYER_ONLY = ['play', 'start', 'course', 'newmatch']
 
 const readPath = () => window.location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
 
@@ -47,11 +46,10 @@ export default function App() {
   if (!store.code || rejected) return <>{warning}<SignIn /></>
   if (!store.name && store.role === 'player') return <>{warning}<Welcome /></>
 
-  const [requested, id, extra] = path
-  const section = store.role === 'coach' && PLAYER_ONLY.includes(requested) ? 'home' : requested
+  const [section, id, extra] = path
   if (section === 'play' && id) return <>{warning}<Play key={path.join('/')} id={id} editHole={extra} /></>
 
-  if (section === 'match' && extra === 'score' && store.role === 'player') return <>{warning}<MatchScore key={id} id={id} /></>
+  if (section === 'match' && extra === 'score') return <>{warning}<MatchScore key={id} id={id} /></>
 
   const screens = {
     start: <PlayStart key={id} picked={id} />,

@@ -85,7 +85,9 @@ test('the saved handicap follows new rounds, a GHIN number wins, and old rounds 
   assert.deepEqual([next.index, next.rounds[0].courseHandicap, Object.keys(next.dirty).sort()], [8, 8, ['r0', 'r1', 'r2', 'settings']])
   assert.equal(withHandicap({ ...next, dirty: {} }).dirty.settings, undefined)
   assert.equal(withHandicap({ ...next, handicap: { source: 'ghin', index: 5.5 } }).index, 5.5)
+  // The coach looking changes nothing; the coach changing something does.
   assert.equal(withHandicap({ ...start, role: 'coach' }).index, null)
+  assert.notEqual(withHandicap({ ...start, role: 'coach' }, true).index, null)
 })
 
 test('analysis compares net scores by how hard the hole is', () => {

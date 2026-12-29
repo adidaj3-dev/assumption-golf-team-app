@@ -2,10 +2,10 @@
 
 A Vegas-themed golf app for a few friends, kept apart from the Assumption team app: hole-by-hole
 scoring, scorecards, gross and net stats, an outdoor handicap, live matches, scored practice tests,
-the drill library, private messages and swing videos. Each player has their own code and private data.
+the drill library, private notes between player and coach (Golf Notes, `messages` in the code) and swing videos. Each player has their own code and private data.
 
-- **Who gets in.** Each player has an access code. One coach's code can read every player's golf,
-  send messages and comment on swings, but not change scores. The database keeps only a hash of
+- **Who gets in.** Each player has an access code. One coach's code opens every player and can
+  do anything they can, plus delete any note, video or match. The database keeps only a hash of
   each code. To set or replace one, hash the code in capitals without dashes and save it:
   `insert into people (player_id, role, code_hash) values ('p1', 'player', '<sha256 hex>') on conflict (player_id, role) do update set code_hash = excluded.code_hash;`
   A new player also needs a row in `players` (`p2`, `p3` and so on). Rows marked `test` are made-up

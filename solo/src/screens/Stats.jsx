@@ -17,7 +17,7 @@ export default function Stats() {
     return (
       <Page title="Stats">
         <p>{role === 'coach' ? 'No finished rounds yet.' : 'Finish a round and your numbers show up here.'}</p>
-        {role === 'player' && <a className="primary" href="#/start">Play a round</a>}
+        <a className="primary" href="#/start">Play a round</a>
       </Page>
     )
   }
@@ -89,7 +89,7 @@ export default function Stats() {
       <h2>Outdoor Handicap</h2>
       <Numbers items={[['Right now', formatIndex(index)]]} />
       <a className="secondary" href="#/handicap">Open Outdoor Handicap</a>
-      {role === 'player' && !Object.values(trackers).some(Boolean) && <p><a href="#/settings">Turn on extra stats</a>, like putt length, tee club and penalties.</p>}
+      {!Object.values(trackers).some(Boolean) && <p><a href="#/settings">Turn on extra stats</a>, like putt length, tee club and penalties.</p>}
     </Page>
   )
 }

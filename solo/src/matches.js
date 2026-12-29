@@ -97,6 +97,6 @@ export async function sendScores(id) {
   return work
 }
 
-export function sendWaiting() {
-  for (const [id, holes] of Object.entries(get().pending)) if (Object.keys(holes).length) sendScores(id).catch(() => {})
-}
+const unsent = () => Object.entries(get().pending).filter(([, holes]) => Object.keys(holes).length).map(([id]) => id)
+export const sendWaiting = () => { for (const id of unsent()) sendScores(id).catch(() => {}) }
+export const sendAll = () => Promise.all(unsent().map(sendScores))

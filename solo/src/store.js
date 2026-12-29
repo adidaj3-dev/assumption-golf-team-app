@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { callServer } from './api.js'
 import { clearFamily, keepFamily } from './family.js'
 import { courseHandicap, playingIndex, whole } from './handicap.js'
-import { clearMatches, connect, loadMatches, sendWaiting } from './matches.js'
+import { clearMatches, connect, loadMatches, sendAll, sendWaiting } from './matches.js'
 
 // The phone's own copy comes first, so scoring works with no signal. Changes
 // wait in `dirty` until the server has them.
@@ -66,15 +66,15 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 function change(kind, id, next) {
   const now = getState()
-  if (now.role !== 'player') return // the coach only looks
-  commit(withHandicap({ ...now, ...next, dirty: { ...now.dirty, [id]: kind } }))
+  commit(withHandicap({ ...now, ...next, dirty: { ...now.dirty, [id]: kind } }, true))
   syncSoon()
 }
 
 // Keeps the saved handicap up to date after every round, and gives a handicap
-// to rounds that were started before there was one.
-export function withHandicap(s) {
-  if (s.role !== 'player') return s
+// to rounds that were started before there was one. Just looking at a player's
+// golf as the coach changes nothing; it waits for the coach to change something.
+export function withHandicap(s, changing = false) {
+  if (s.role !== 'player' && !changing) return s
   const index = playingIndex(s)
   if (index == null) return index === s.index ? s : { ...s, index, dirty: { ...s.dirty, settings: 'settings' } }
   const dirty = { ...s.dirty }
@@ -185,7 +185,7 @@ export async function signIn(code, about) {
   const before = getState()
   // The same player with a new code keeps everything, unsent changes included.
   // Rounds scored on this phone before codes existed go up with the player.
-  const same = role === 'player' && before.role === role && before.player === player
+  const same = before.role === role && before.player === player
   const keep = same || (role === 'player' && !before.code) ? before : EMPTY
   const dirty = same ? before.dirty : Object.fromEntries(LISTS.flatMap((kind) => keep[kind].map((x) => [x.id, kind])))
   const answer = await callServer(code, 'sync', { since: 0, player })
@@ -197,6 +197,18 @@ export async function signIn(code, about) {
   if (role === 'player' && getState().name && !answer.items.some((i) => i.id === 'settings')) saveSettings({})
   setSession({ unread, courseSearch, rejected: false, offline: false })
   syncNow()
+}
+
+// The coach moves between players on one phone, so this player's changes have to
+// be online before the next player's golf takes their place.
+export async function saveFirst() {
+  for (let tries = 0; tries < 40 && Object.keys(getState().dirty).length; tries++) {
+    await syncNow()
+    if (session.offline || session.rejected) break
+    await new Promise((done) => setTimeout(done, 250))
+  }
+  if (Object.keys(getState().dirty).length) throw new Error('Your last changes are still waiting for a signal. Try again in a moment.')
+  await sendAll()
 }
 
 export function signOut() {

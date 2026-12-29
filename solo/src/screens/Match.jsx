@@ -16,7 +16,6 @@ const BASIS = [['net', 'Net'], ['gross', 'Gross']]
 // ------------------------------------------------------------------ the list
 export function Matches() {
   const { list } = useMatches()
-  const { role } = useStore()
   const [error, setError] = useState(null)
   useEffect(() => { loadMatches().then(() => setError(null), (err) => setError(err.message)) }, [])
   const live = (list || []).filter((m) => m.status === 'live')
@@ -25,7 +24,7 @@ export function Matches() {
   return (
     <Page title="Match">
       <p>Play a friend or a group, with a live leaderboard on every phone.</p>
-      {role === 'player' && <a className="primary" href="#/newmatch">Set up a match</a>}
+      <a className="primary" href="#/newmatch">Set up a match</a>
       {error && <p className="error" role="alert">{error}</p>}
       {live.length > 0 && <><h2>Live now</h2><div className="rows">{live.map((m) => <Row key={m.id} live href={`/match/${m.id}`} icon="trophy" title={m.name} sub={`${formatOf(m.format).name}, ${m.courseName}`} />)}</div></>}
       {done.length > 0 && <><h2>Results</h2><div className="rows">{done.map((m) => <Row key={m.id} href={`/match/${m.id}`} icon="trophy" title={m.result.headline} sub={`${m.name}, ${m.courseName}, ${shortDate(m.createdAt)}`} />)}</div></>}
@@ -219,7 +218,7 @@ export function MatchPage({ id }) {
       {error && <p className="note">Not up to date: {error.status === 0 ? 'no signal' : error.message}.</p>}
       {waiting > 0 && <p className="note">Some scores are waiting for a signal. They send themselves.</p>}
 
-      {role === 'player' && !final && <a className={settled.done ? 'secondary' : 'primary'} href={`#/match/${id}/score`}>Enter scores</a>}
+      {!final && <a className={settled.done ? 'secondary' : 'primary'} href={`#/match/${id}/score`}>Enter scores</a>}
 
       <h2>Leaderboard</h2>
       <Choices label="Show" value={view} onChange={setBasis} options={BASIS} />
@@ -233,11 +232,11 @@ export function MatchPage({ id }) {
       <HoleTable match={match} scores={scores} />
 
       {failed && <p className="error" role="alert">{failed}</p>}
-      {role === 'player' && !final && <button className={settled.done ? 'primary' : 'secondary'} disabled={busy} onClick={finish}>{busy ? 'Saving' : 'End match and post the result'}</button>}
+      {!final && <button className={settled.done ? 'primary' : 'secondary'} disabled={busy} onClick={finish}>{busy ? 'Saving' : 'End match and post the result'}</button>}
       {final && match.ownRound && <p className="muted">Everyone with the app has this round in their own rounds, stats and handicap.</p>}
       {final && !match.ownRound && <p className="muted">Teams shared a ball or a drive, so this one stays out of stats and handicaps.</p>}
-      {role === 'player' && final && <button className="secondary" disabled={busy} onClick={() => act(() => reopenMatch(id))}>Fix a score</button>}
-      {role === 'player' && match.by === player && (
+      {final && <button className="secondary" disabled={busy} onClick={() => act(() => reopenMatch(id))}>Fix a score</button>}
+      {(role === 'coach' || match.by === player) && (
         <button className="danger" disabled={busy} onClick={() => { if (window.confirm(`Delete this match for everyone?${final && match.ownRound ? ' Rounds already saved from it stay.' : ''}`)) act(async () => { await deleteMatch(id); swap('/match') }) }}>Delete match</button>
       )}
     </Page>
