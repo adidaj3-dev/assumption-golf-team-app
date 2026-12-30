@@ -62,7 +62,7 @@ It also works in any computer browser.
 
 **Make an account.**
 
-1. On the sign-in page, tap **Need an account? Sign up**.
+1. On the sign-in page, tap **Create an account**.
 2. Enter your full name, pick your team, and add your email and a password of at least 6 characters.
 3. Tap **Sign up**. If the app tells you to check your email, tap the link in it.
 4. Come back and sign in. You stay signed in on that phone.
