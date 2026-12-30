@@ -1,0 +1,46 @@
+/* The sign-in and new password screens: the player in full view, with the box
+   below them on a phone and beside them on a wide screen. */
+.login {
+  --header: 68px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100vh - var(--header));
+  min-height: calc(100dvh - var(--header));
+  background: #00325c;
+}
+
+/* Fills whatever height the box leaves free, and runs a little way behind it. */
+.login-photo {
+  flex: 1 0 12.5rem;
+  width: 100%;
+  margin-bottom: -1.5rem;
+  background-size: cover;
+}
+
+.login-box {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: 360px;
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+}
+
+.login-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  margin-top: 0.35rem;
+}
+
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .login { align-items: flex-end; justify-content: center; }
+  .login-photo { position: absolute; inset: 0; margin: 0; }
+  .login-box { width: 340px; margin: 0.6rem 12vw 0.6rem 0; padding: 1.25rem 1.5rem; }
+}
