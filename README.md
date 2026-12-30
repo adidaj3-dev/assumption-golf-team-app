@@ -33,6 +33,7 @@ want to see where they stand. This app puts all of it in one place.
 | **Player Profiles** | Photo, bio and stats, plus private notes and swing videos between a player and the coach |
 | **Athletic department link** | A no-login page to look at the team and book the sim bay |
 | **Fundraiser** | A public giving page, with the coach's private gift and pledge books behind it |
+| **Recruiting** | An AI assistant that reads recruiting email, sorts recruits and drafts replies for the coach to approve |
 
 # How to use the app
 
@@ -46,7 +47,7 @@ want to see where they stand. This app puts all of it in one place.
 [Lineups](#coach-lineups) · [Tournaments and results](#coach-tournaments-and-results) ·
 [Team events](#coach-team-events) · [Rounds and live scoring](#coach-rounds-and-live-scoring) ·
 [Drills](#coach-drills) · [Off season](#coach-off-season) · [Profiles](#coach-profiles) ·
-[Links to share](#coach-links-to-share) · [Fundraiser](#coach-fundraiser)
+[Links to share](#coach-links-to-share) · [Fundraiser](#coach-fundraiser) · [Recruiting](#coach-recruiting)
 
 **Reference:** [Who can do what](#who-can-do-what) · [How the numbers work](#how-the-numbers-work) ·
 [Common questions](#common-questions)
@@ -384,6 +385,13 @@ never takes money. Every donate button leads to Assumption's own giving page. Th
 giving link, deadline and Athletics' approval are in, and the sample numbers are cleared.
 [FUNDRAISER.md](FUNDRAISER.md) has the full steps.
 
+## Coach: recruiting
+
+**Coach tools > Recruiting** has four tabs. **Review** holds replies waiting for you and anything to look at,
+**Recruits** lists everyone by graduation year, **My rules** has your standards and what replies should say, and
+**Setup** shows what is connected. No email is sent until you press **Send** on that reply.
+[RECRUITING.md](RECRUITING.md) has the setup steps and how it works.
+
 # Reference
 
 ## Who can do what
@@ -399,7 +407,7 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 | See a player's notes and swing videos | Their own | Their own | Everyone's |
 | Set up seasons, tournaments, team events, qualifiers and lineups | | | ✓ |
 | Fix or delete rounds, and enter them for others | | | ✓ |
-| Manage drills, off season settings, links and the fundraiser | | | ✓ |
+| Manage drills, off season settings, links, the fundraiser and recruiting | | | ✓ |
 
 ## How the numbers work
 

@@ -62,7 +62,7 @@ class FakeSupabase:
                 row.update(json.loads(request.content))
             return httpx.Response(200, json=rows)
         if request.method == "DELETE":
-            self.tables[name] = [r for r in self.tables[name] if not any(r is gone for gone in rows)]
+            self.tables[name] = [r for r in self.tables.get(name, []) if not any(r is gone for gone in rows)]
             return httpx.Response(200, json=rows)
         assert request.method == "GET"
         if "players!player_id(" in request.url.params.get("select", ""):
@@ -108,6 +108,10 @@ class FakeSupabase:
         if operator == "neq":
             return str(actual) != wanted
         if operator in ("gte", "gt", "lt", "lte"):  # ISO timestamps in one time zone sort as text
+            if actual is None:
+                return False
+            if isinstance(actual, (int, float)):
+                wanted = float(wanted)
             return {"gte": actual >= wanted, "gt": actual > wanted, "lt": actual < wanted, "lte": actual <= wanted}[operator]
         if operator == "in":
             return str(actual) in [v.strip('"') for v in wanted.strip("()").split(",")]
