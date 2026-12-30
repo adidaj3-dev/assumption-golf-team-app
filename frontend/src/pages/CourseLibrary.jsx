@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import CoursePicker from '../components/CoursePicker.jsx'
+import CoursePicker, { BackupCredit, fromBackup } from '../components/CoursePicker.jsx'
 import { ui } from '../components/scheduleUi.jsx'
 
 const total = (holes, key) => holes.reduce((sum, h) => sum + (h[key] || 0), 0)
@@ -65,6 +65,7 @@ function Card({ course }) {
           ))}
         </tbody>
       </table>
+      {fromBackup(course.external_id) && <BackupCredit />}
     </>
   )
 }

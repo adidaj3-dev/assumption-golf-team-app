@@ -43,6 +43,18 @@ function byCourse(rows) {
   return [...groups.values()]
 }
 
+// Courses from the backup source must carry this credit (their data license).
+export const fromBackup = (externalId) => String(externalId || '').startsWith('ogapi:')
+export function BackupCredit() {
+  return (
+    <p style={{ ...styles.hint, fontSize: '0.8rem' }}>
+      <a href="https://opengolfapi.org/attribution" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+        © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI
+      </a>
+    </p>
+  )
+}
+
 // Searchable course picker. Type a name; saved courses show first, then the
 // national course database. Picking an online course asks which tee box, then
 // copies the course with every tee into the app's own database.
@@ -91,22 +103,22 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
     return () => clearTimeout(timer)
   }, [query])
 
-  async function runOnline(q, ticket) {
-    const key = q.toLowerCase()
+  async function runOnline(q, ticket, backup = false) {
+    const key = q.toLowerCase() + (backup ? ' (backup)' : '')
     let o = onlineCache.current[key]
     if (!o) {
-      o = await api(`/course-search?q=${encodeURIComponent(q)}&online=true`)
+      o = await api(`/course-search?q=${encodeURIComponent(q)}&online=true${backup ? '&backup=true' : ''}`)
       if (!o.online_error) onlineCache.current[key] = o
     }
     if (ticket !== latestSearch.current) return
-    setResults((prev) => (prev ? { ...prev, online: o.online, online_error: o.online_error, onlineSearched: true } : prev))
+    setResults((prev) => (prev ? { ...prev, online: o.online, online_error: o.online_error, from_backup: o.from_backup, onlineSearched: true } : prev))
   }
 
-  async function searchOnlineClick() {
+  async function searchOnlineClick(backup = false) {
     setError(null)
     setSearching(true)
     try {
-      await runOnline(query.trim(), latestSearch.current)
+      await runOnline(query.trim(), latestSearch.current, backup)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -217,7 +229,8 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
         <div style={styles.panel}>
           <div style={styles.panelTitle}>{openCourse.label}</div>
           <div style={styles.hint}>Which tees?</div>
-          {openCourse.tees.length === 0 && <div style={styles.hint}>No full scorecards are available for this course.</div>}
+          {openCourse.tees.length === 0 && <div style={styles.hint}>No complete scorecards are available for this course.</div>}
+          {fromBackup(openCourse.external_id) && <BackupCredit />}
           {openCourse.tees.map((t) => (
             <button
               key={t.tee_name + t.gender}
@@ -269,7 +282,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
 
           {results && results.online.length > 0 && (
             <div style={styles.panel}>
-              <div style={styles.panelTitle}>Course database</div>
+              <div style={styles.panelTitle}>{results.from_backup ? 'Backup course source' : 'Course database'}</div>
               {results.online.map((c) => (
                 <button
                   key={c.external_id}
@@ -291,10 +304,17 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
           )}
 
           {results && !searching && results.saved.length > 0 && !results.onlineSearched && results.online_enabled && (
-            <button type="button" style={styles.linkBtn} onClick={searchOnlineClick}>
+            <button type="button" style={styles.linkBtn} onClick={() => searchOnlineClick()}>
               Not listed? Search the course database
             </button>
           )}
+
+          {results && !searching && results.onlineSearched && !results.from_backup && results.online.length > 0 && (
+            <button type="button" style={styles.linkBtn} onClick={() => searchOnlineClick(true)}>
+              Still not listed? Try the backup source
+            </button>
+          )}
+          {(results?.from_backup ? results.online.length > 0 : showSaved.some((g) => fromBackup(g.key))) && <BackupCredit />}
 
           {results && !searching && results.saved.length === 0 && results.online.length === 0 &&
             (results.onlineSearched || !results.online_enabled) && (
@@ -306,6 +326,9 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
                   ? 'Online course search isn\'t turned on yet, so only saved courses show.'
                   : 'Try just the club name, or add it manually.'}
             </p>
+          )}
+          {results?.from_backup && !searching && results.saved.length > 0 && results.online.length === 0 && (
+            <p style={styles.hint}>The course database and the backup source have no other matches.</p>
           )}
           {results && results.onlineSearched && results.online_error && (results.saved.length > 0 || results.online.length > 0) && (
             <p style={styles.hint}>{results.online_error}</p>
