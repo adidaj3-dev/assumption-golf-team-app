@@ -10,7 +10,7 @@ export const SEASONS = [
 const STORAGE_KEY = 'season'
 
 // Used until the season dates load, or if a season has none.
-const USUAL = { fall: ['09-01', '10-31'], spring: ['03-01', '05-31'] }
+const USUAL = { fall: ['08-23', '10-25'], spring: ['02-27', '05-22'] }
 
 // The season the app opens on: fall or spring between their first and last
 // days, off season training the rest of the year. A year with no dates yet
