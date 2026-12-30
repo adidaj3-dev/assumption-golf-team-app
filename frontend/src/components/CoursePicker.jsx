@@ -103,22 +103,22 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
     return () => clearTimeout(timer)
   }, [query])
 
-  async function runOnline(q, ticket, backup = false) {
-    const key = q.toLowerCase() + (backup ? ' (backup)' : '')
+  async function runOnline(q, ticket) {
+    const key = q.toLowerCase()
     let o = onlineCache.current[key]
     if (!o) {
-      o = await api(`/course-search?q=${encodeURIComponent(q)}&online=true${backup ? '&backup=true' : ''}`)
+      o = await api(`/course-search?q=${encodeURIComponent(q)}&online=true`)
       if (!o.online_error) onlineCache.current[key] = o
     }
     if (ticket !== latestSearch.current) return
     setResults((prev) => (prev ? { ...prev, online: o.online, online_error: o.online_error, from_backup: o.from_backup, onlineSearched: true } : prev))
   }
 
-  async function searchOnlineClick(backup = false) {
+  async function searchOnlineClick() {
     setError(null)
     setSearching(true)
     try {
-      await runOnline(query.trim(), latestSearch.current, backup)
+      await runOnline(query.trim(), latestSearch.current)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -150,6 +150,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
       })
     } catch (err) {
       setError(err.message)
+      delete onlineCache.current[query.trim().toLowerCase()] // out of lookups: searching again asks the backup source
     } finally {
       setLoadingTees(null)
     }
@@ -228,8 +229,8 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
       {openCourse ? (
         <div style={styles.panel}>
           <div style={styles.panelTitle}>{openCourse.label}</div>
-          <div style={styles.hint}>Which tees?</div>
-          {openCourse.tees.length === 0 && <div style={styles.hint}>No complete scorecards are available for this course.</div>}
+          {openCourse.tees.length > 0 && <div style={styles.hint}>Which tees?</div>}
+          {openCourse.tees.length === 0 && <div style={styles.hint}>{fromBackup(openCourse.external_id) ? "The backup source's card for this course is incomplete, so it can't be saved. Try again tomorrow." : 'No full scorecards are available for this course.'}</div>}
           {fromBackup(openCourse.external_id) && <BackupCredit />}
           {openCourse.tees.map((t) => (
             <button
@@ -304,16 +305,11 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
           )}
 
           {results && !searching && results.saved.length > 0 && !results.onlineSearched && results.online_enabled && (
-            <button type="button" style={styles.linkBtn} onClick={() => searchOnlineClick()}>
+            <button type="button" style={styles.linkBtn} onClick={searchOnlineClick}>
               Not listed? Search the course database
             </button>
           )}
 
-          {results && !searching && results.onlineSearched && !results.from_backup && results.online.length > 0 && (
-            <button type="button" style={styles.linkBtn} onClick={() => searchOnlineClick(true)}>
-              Still not listed? Try the backup source
-            </button>
-          )}
           {(results?.from_backup ? results.online.length > 0 : showSaved.some((g) => fromBackup(g.key))) && <BackupCredit />}
 
           {results && !searching && results.saved.length === 0 && results.online.length === 0 &&
@@ -328,7 +324,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
             </p>
           )}
           {results?.from_backup && !searching && results.saved.length > 0 && results.online.length === 0 && (
-            <p style={styles.hint}>The course database and the backup source have no other matches.</p>
+            <p style={styles.hint}>The course database is out of lookups for today, and the backup source has no other matches.</p>
           )}
           {results && results.onlineSearched && results.online_error && (results.saved.length > 0 || results.online.length > 0) && (
             <p style={styles.hint}>{results.online_error}</p>

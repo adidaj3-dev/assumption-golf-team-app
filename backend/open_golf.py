@@ -1,9 +1,10 @@
 """
 The backup course source: OpenGolfAPI (https://opengolfapi.org), free and open.
 
-Used when the main course service is out of lookups, down, or doesn't have a
-course. Its cards are community data and some are wrong, so a tee only counts
-if every hole is there and the pars and yards add up to the tee's own totals.
+Used only when the main course service is out of lookups for the day (the
+coach's rule). Its cards are community data and some are wrong, so a course we
+already have is never offered, and a new one is only accepted whole: every hole
+of every tee is there, and the pars and yards add up to each tee's own totals.
 
 The data is ODbL 1.0: keep CREDIT visible wherever these courses are shown.
 A key is optional (OPEN_GOLF_API_KEY); without one it allows 1,000 requests a day.
@@ -48,13 +49,21 @@ def _plain(name: Optional[str]) -> str:
     return " ".join(w for w in words if w not in ("the", "golf", "country", "club", "course", "links", "at", "and", "cc", "gc"))
 
 
+def _same(name: str, city: Optional[str], state: Optional[str], ours: dict) -> bool:
+    """Whether we already have this course. One course of a club we have, such as
+    "Pinehills Jones" next to "Pinehills", counts too when the town matches."""
+    if ours.get("state") != state:
+        return False
+    have, new = _plain(ours.get("club_name") or str(ours.get("name") or "").split(" · ")[0]), _plain(name)
+    return bool(have) and (have == new or (ours.get("city") == city and set(have.split()) <= set(new.split())))
+
+
 def search(q: str, known: list) -> list:
-    """Matches for q, without the courses in `known` (same name and state)."""
-    have = {(_plain(c.get("club_name") or str(c.get("name") or "").split(" · ")[0]), c.get("state")) for c in known}
+    """Matches for q, without the courses we already have."""
     found = []
     for c in get("/api/v1/courses/search", {"q": q, "limit": 15}).get("courses") or []:
         name = c.get("course_name") or c.get("name")
-        if c.get("id") and name and (_plain(name), c.get("state")) not in have:
+        if c.get("id") and name and not any(_same(name, c.get("city"), c.get("state"), k) for k in known):
             found.append({
                 "external_id": f"{PREFIX}{c['id']}", "club_name": name, "course_name": None,
                 "city": c.get("city"), "state": c.get("state"),
@@ -93,7 +102,7 @@ def _card(tee: dict, holes: list) -> Optional[list]:
 
 
 def fetch(external_id: str) -> dict:
-    """One course in the main service's shape, with only the tees that check out."""
+    """One course in the main service's shape. No tees if any of them is incomplete."""
     c = get(f"/api/v1/courses/{urllib.parse.quote(external_id.removeprefix(PREFIX), safe='')}")
     holes = sorted((h for h in c.get("holes_data") or [] if _whole(h.get("number"))), key=lambda h: h["number"])
     tees = {"male": [], "female": []}
@@ -101,11 +110,13 @@ def fetch(external_id: str) -> dict:
         for t in c.get("tees") or []:
             card = _card(t, holes)
             gender = str(t.get("gender") or "").lower()
-            if card and gender in tees and t.get("tee_name"):
-                tees[gender].append({
-                    "tee_name": t["tee_name"], "total_yards": t["yardage"], "par_total": t["par"],
-                    "course_rating": t.get("course_rating"), "slope_rating": t.get("slope"), "holes": card,
-                })
+            if not card or gender not in tees or not t.get("tee_name"):
+                tees = {"male": [], "female": []}
+                break
+            tees[gender].append({
+                "tee_name": t["tee_name"], "total_yards": t["yardage"], "par_total": t["par"],
+                "course_rating": t.get("course_rating"), "slope_rating": t.get("slope"), "holes": card,
+            })
     return {
         "club_name": c.get("club_name") or c.get("course_name"), "course_name": c.get("course_name"),
         "location": {"city": c.get("city"), "state": c.get("state")}, "tees": tees,

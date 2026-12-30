@@ -390,16 +390,16 @@ def _holes_payload(course_id: str, tee_name: str, holes: list) -> list:
 
 
 @app.get("/course-search")
-def course_search(q: str, online: bool = False, backup: bool = False, player=Depends(get_current_player)):
+def course_search(q: str, online: bool = False, player=Depends(get_current_player)):
     """Search our saved courses. The online course service is only queried
     when asked (online=true) — each call counts against the daily limit, so
     the app only goes online when nothing saved matches or the user asks.
 
-    The backup source (open_golf.py) answers when the main one can't or finds
-    nothing, or when asked (backup=true)."""
+    The backup source (open_golf.py) answers only when the main one is out of
+    lookups for the day."""
     q = q.strip()
     if len(q) < 2:
-        return {"saved": [], "online": [], "online_enabled": True, "online_error": None, "from_backup": False}
+        return {"saved": [], "online": [], "online_enabled": bool(GOLF_COURSE_API_KEY), "online_error": None, "from_backup": False}
     saved = (
         supabase.table("courses")
         .select("id, name, external_id, gender, city, state, tee_name, course_rating, slope_rating")
@@ -410,7 +410,7 @@ def course_search(q: str, online: bool = False, backup: bool = False, player=Dep
         .data
     )
     online_results, online_error, from_backup = [], None, False
-    if online and not backup and GOLF_COURSE_API_KEY and len(q) >= 3:
+    if online and GOLF_COURSE_API_KEY and len(q) >= 3:
         try:
             data = _course_api_get("/v1/search", {"search_query": q})
             for c in (data.get("courses") or [])[:15]:
@@ -424,14 +424,16 @@ def course_search(q: str, online: bool = False, backup: bool = False, player=Dep
                 })
         except HTTPException as e:
             online_error = e.detail
-    if online and not online_results and len(q) >= 3:
-        try:
-            online_results = open_golf.search(q, saved)
-            from_backup, online_error = True, None
-        except HTTPException as e:
-            online_error = online_error or e.detail
+            if e.status_code == 429:
+                try:
+                    online_results = open_golf.search(q, _fetch_all(
+                        lambda: supabase.table("courses").select("name, club_name, city, state").order("id")
+                    ))
+                    from_backup, online_error = True, None
+                except HTTPException:
+                    pass  # the main source's message says it better
     return {
-        "saved": saved, "online": online_results, "online_enabled": True,
+        "saved": saved, "online": online_results, "online_enabled": bool(GOLF_COURSE_API_KEY),
         "online_error": online_error, "from_backup": from_backup,
     }
 

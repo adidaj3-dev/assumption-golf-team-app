@@ -1,4 +1,4 @@
-"""Backup course source: it answers when the main one can't, and only cards that add up get in."""
+"""Backup course source: only when the main one is out of lookups, and only whole courses get in."""
 import pytest
 from fastapi import HTTPException
 
@@ -58,9 +58,10 @@ def test_cards_that_do_not_add_up_are_left_out(monkeypatch):
     assert _tees(monkeypatch, _course(holes_data=[{**_hole(n), "par": 5} for n in range(1, 19)])) == []
     assert _tees(monkeypatch, _course(tees=[_tee("Black", "Female", 7200, par=73)])) == []
     # Aliante: the holes are 140 yards short of the total. A few yards is only rounding.
-    assert _tees(monkeypatch, _course(tees=[_tee("Black", "Male", 7340), _tee("Green", "Male", 5405)])) == [("Green", "male")]
-    # Bethpage: a tee with no yards for its holes, and one hole missing.
-    assert _tees(monkeypatch, _course(tees=[_tee("Regulation", "Male", 6704)])) == []
+    assert _tees(monkeypatch, _course(tees=[_tee("Black", "Male", 7340)])) == []
+    assert _tees(monkeypatch, _course(tees=[_tee("Black", "Male", 7205)])) == [("Black", "male")]
+    # Bethpage: one tee has no yards for its holes, so the whole course is out.
+    assert _tees(monkeypatch, _course(tees=[_tee("Black", "Male", 7200), _tee("Regulation", "Male", 6704)])) == []
     assert _tees(monkeypatch, _course(holes_data=[_hole(n) for n in range(1, 18)])) == []
     assert _tees(monkeypatch, _course(holes_data=[_hole(n) if n != 9 else {**_hole(n), "yardages": {}} for n in range(1, 19)])) == []
 
@@ -73,22 +74,35 @@ def test_yards_listed_under_another_name_match_by_total(monkeypatch):
 FOUND = [{"id": "rt", "course_name": "Red Tail Golf Club", "city": "Devens", "state": "MA"}]
 
 
-@pytest.mark.parametrize("result", [[], HTTPException(429, "limit"), HTTPException(502, "down")])
-def test_search_falls_back(api, db, monkeypatch, result):
-    _main(monkeypatch, result)
+LIMIT = HTTPException(429, "limit")
+
+
+def test_the_backup_answers_when_lookups_run_out(api, db, monkeypatch):
+    _main(monkeypatch, LIMIT)
     _backup(monkeypatch, found=FOUND)
     got = api.get("/course-search?q=red tail&online=true").json()
     assert got["from_backup"] and got["online_error"] is None
     assert got["online"][0]["external_id"] == "ogapi:rt"
 
 
-def test_main_source_comes_first_unless_the_backup_is_asked_for(api, db, monkeypatch):
-    _main(monkeypatch, [{"id": "m1", "club_name": "Red Tail Golf Club", "location": {"state": "OH"}}])
+@pytest.mark.parametrize("result", [[], HTTPException(502, "down"), [{"id": "m1", "club_name": "Red Tail"}]])
+def test_the_backup_is_not_used_otherwise(api, db, monkeypatch, result):
+    _main(monkeypatch, result)
+    monkeypatch.setattr(open_golf, "get", lambda *a, **k: pytest.fail("asked the backup source"))
+    assert not api.get("/course-search?q=red tail&online=true").json()["from_backup"]
+
+
+@pytest.mark.parametrize("ours, hidden", [
+    ({"club_name": "The Red Tail Golf Course", "city": "Ayer", "state": "MA"}, True),
+    ({"club_name": "Red Tail", "city": "Avon", "state": "OH"}, False),
+    ({"club_name": "Tail", "city": "Devens", "state": "MA"}, True),   # one course of a club we have
+    ({"club_name": "Tail", "city": "Boston", "state": "MA"}, False),
+])
+def test_a_course_we_have_is_never_offered(api, db, monkeypatch, ours, hidden):
+    _main(monkeypatch, LIMIT)
     _backup(monkeypatch, found=FOUND)
-    assert api.get("/course-search?q=red tail&online=true").json()["online"][0]["external_id"] == "m1"
-    assert api.get("/course-search?q=red tail&online=true&backup=true").json()["online"][0]["external_id"] == "ogapi:rt"
-    db.add("courses", {"id": "s", "name": "Red Tail Golf Course · Black (Men)", "state": "MA", "external_id": "m2"})
-    assert api.get("/course-search?q=red tail&online=true&backup=true").json()["online"] == []  # already saved
+    db.add("courses", {"id": "s", "name": f"{ours['club_name']} · Black (Men)", **ours})
+    assert (api.get("/course-search?q=red tail golf club&online=true").json()["online"] == []) is hidden
 
 
 def test_both_down_says_why(api, db, monkeypatch):
