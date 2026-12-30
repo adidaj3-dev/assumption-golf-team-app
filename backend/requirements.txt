@@ -3,4 +3,5 @@ uvicorn[standard]==0.30.6
 supabase>=2.18,<3
 pydantic>=2.11.7,<3
 python-dotenv==1.0.1
+anthropic>=2.25,<3  # the recruiting assistant
 tzdata  # time zones, for hosts that do not ship them

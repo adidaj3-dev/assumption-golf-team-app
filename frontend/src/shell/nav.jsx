@@ -8,6 +8,7 @@ import Practice from '../pages/Practice.jsx'
 import Profiles from '../pages/Profiles.jsx'
 import QualifierGroups from '../pages/QualifierGroups.jsx'
 import QualifierRound from '../pages/QualifierRound.jsx'
+import Recruiting from '../pages/Recruiting.jsx'
 import ScoreEntry from '../pages/ScoreEntry.jsx'
 import SeasonCalendar from '../pages/SeasonCalendar.jsx'
 import Standings from '../pages/Standings.jsx'
@@ -137,6 +138,10 @@ export const SECTIONS = [
   {
     key: 'fundraiser', label: 'Fundraiser', photo: 'campus', icon: 'heart', group: 'Coach tools', roles: ['coach'], seasons: ALL,
     render: () => <Fundraiser />,
+  },
+  {
+    key: 'recruiting', label: 'Recruiting', photo: 'campus', icon: 'mail', group: 'Coach tools', roles: ['coach'], seasons: ALL,
+    render: (p) => <Recruiting recruitId={p.params.recruit} go={p.go} />,
   },
   {
     key: 'team', label: 'Team & Live Rounds', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,

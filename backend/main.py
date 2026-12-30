@@ -4550,3 +4550,9 @@ app.router.on_startup.append(tournament_scores.start_checking)
 import fundraiser  # noqa: E402
 
 app.include_router(fundraiser.router)
+
+# The recruiting assistant. It stays idle until ANTHROPIC_API_KEY is set.
+import recruiting  # noqa: E402
+
+app.include_router(recruiting.router)
+app.router.on_startup.append(recruiting.start_checking)

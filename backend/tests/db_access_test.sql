@@ -62,7 +62,8 @@ from unnest(array['sim_settings', 'bay_bookings', 'sim_combines', 'sim_tournamen
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
 
 select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_temp.try(who, null, format(verb, t)), 'denied')
-from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdie_events']) t,
+from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdie_events',
+                  'recruiting_settings', 'recruits', 'recruit_messages', 'recruit_drafts']) t,
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
 
 -- The fundraiser's tables, with the shapes backend/fundraiser.py writes
@@ -83,6 +84,26 @@ do $$ begin
     delete from campaign_people where slug = 'pat';
     raise exception 'FAIL: deleted someone who has gifts recorded';
 exception when foreign_key_violation then null; end $$;
+
+-- Recruiting: one settings row, no email read twice, one open reply per recruit
+insert into recruits (id, full_name) values ('00000000-0000-0000-0000-0000000000d1', 'Sam');
+insert into recruit_messages (id, recruit_id, direction, outlook_id)
+    values ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1', 'in', 'x');
+insert into recruit_drafts (recruit_id, message_id, body)
+    values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2', 'Hi');
+do $$ begin
+    insert into recruit_messages (direction, outlook_id) values ('in', 'x');
+    raise exception 'FAIL: the same email was saved twice';
+exception when unique_violation then null; end $$;
+do $$ begin
+    insert into recruit_drafts (recruit_id, message_id, body)
+        select recruit_id, message_id, 'Hi again' from recruit_drafts;
+    raise exception 'FAIL: a recruit had two open replies';
+exception when unique_violation then null; end $$;
+do $$ begin
+    insert into recruiting_settings (id) values (2);
+    raise exception 'FAIL: a second settings row was saved';
+exception when check_violation then null; end $$;
 
 -- The one sim bay
 insert into bay_bookings (starts_at, ends_at) values ('2027-01-12 18:00-05', '2027-01-12 20:00-05'), ('2027-01-12 20:00-05', '2027-01-12 21:00-05');
