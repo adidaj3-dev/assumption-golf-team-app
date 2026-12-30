@@ -219,7 +219,7 @@ def test_combine_targets_are_reachable():
 
 def test_speed_ladder_from_when_it_was_5_drives_keeps_its_percentage(db, api):
     add_player(db)
-    for drives in (5, 10):
+    for drives in (5, 15):
         db.add("combine_sessions", {
             "id": str(uuid4()), "player_id": PLAYER, "combine_type": "speed_accuracy_ladder",
             "attempts": ["near"] * drives, "total_points": drives, "completed_at": "2026-10-01T12:00:00+00:00",
@@ -227,7 +227,7 @@ def test_speed_ladder_from_when_it_was_5_drives_keeps_its_percentage(db, api):
     assert api.get("/combine-standings?team=men").json()[0]["combine_score_pct"] == 50
     summary = api.get(f"/players/{PLAYER}/combines/summary").json()
     ladder = next(c for c in summary if c["slug"] == "speed_accuracy_ladder")
-    assert (ladder["average"], ladder["best"], ladder["max_points"]) == (10, 10, 20)
+    assert (ladder["average"], ladder["best"], ladder["max_points"]) == (15, 15, 30)
 
 
 def test_drill_board_covers_every_result(db, api):

@@ -1995,16 +1995,19 @@ COMBINE_DEFINITIONS = {
         "name": "Speed + Accuracy Ladder",
         "category": "Driver",
         "objective": "Improve swing speed and accuracy.",
-        "instructions": "Hit 2 drives at each of 5 speed levels, each level faster than the last (10 total).",
+        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide.",
         "scoring_type": "sum_points",
-        "attempts": 10,
-        "attempt_labels": [f"Speed Level {n} — Drive {i}" for n in range(1, 6) for i in (1, 2)],
+        "attempts": 15,
+        "attempt_labels": [
+            f"Round {n} — {speed}" for n in (1, 2, 3)
+            for speed in ("70% Speed", "80% Speed", "90% Speed", "100% Speed", "Max Intent")
+        ],
         "results": [
             {"code": "fairway", "label": "Fairway", "points": 2},
             {"code": "near", "label": "Near Fairway", "points": 1},
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
-        "max_points": 20,
+        "max_points": 30,
         "benchmarks": [
             {"level": "D1", "range": "12-16"},
             {"level": "PGA", "range": "16-20"},
@@ -2300,7 +2303,7 @@ def _score_combine_attempts(slug: str, attempts: list[str]) -> int:
 
 def _combine_points(session: dict, definition: dict) -> float:
     """A session's points on the combine's current scale. A combine's number
-    of shots can change (Speed + Accuracy Ladder went from 5 drives to 10),
+    of shots can change (Speed + Accuracy Ladder went from 5 drives to 15),
     and an older, shorter session must not count as if the rest were misses."""
     points = session["total_points"]
     logged = len(session.get("attempts") or [])
