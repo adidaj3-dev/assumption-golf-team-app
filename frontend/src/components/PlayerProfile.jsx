@@ -177,7 +177,7 @@ function RoundsTab({ api, playerId, onOpen }) {
       <h3 style={ui.h3}>Rounds</h3>
       {rounds.length === 0 && <p style={ui.muted}>No rounds yet.</p>}
       {rounds.map((r) => (
-        <button key={r.id} style={ui.row} disabled={r.is_summary} onClick={() => onOpen(r.id)}>
+        <button key={r.id} style={ui.row} onClick={() => onOpen(r.id)}>
           <div>
             <div style={ui.rowTitle}>{r.course_name}</div>
             <div style={ui.rowSub}>

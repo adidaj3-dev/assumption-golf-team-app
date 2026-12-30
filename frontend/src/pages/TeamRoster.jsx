@@ -39,10 +39,14 @@ export default function TeamRoster({ onBack, player }) {
     authedFetch(`/players/${p.id}/rounds`).then(setRounds).catch((err) => setError(err.message))
   }
 
+  function loadRounds() {
+    authedFetch(`/players/${selectedPlayer.id}/rounds`).then(setRounds).catch((err) => setError(err.message))
+  }
+
   function reloadRounds() {
     setView('rounds')
     setRounds(null)
-    authedFetch(`/players/${selectedPlayer.id}/rounds`).then(setRounds).catch((err) => setError(err.message))
+    loadRounds()
   }
 
   async function toggleQualifying(round) {
@@ -73,6 +77,7 @@ export default function TeamRoster({ onBack, player }) {
         editable={isCoach}
         onBack={() => setView('rounds')}
         onDeleted={reloadRounds}
+        onSaved={loadRounds}
       />
     )
   }
@@ -108,8 +113,7 @@ export default function TeamRoster({ onBack, player }) {
                   <div key={r.id} style={styles.roundRowWrap}>
                     <button
                       style={styles.roundRow}
-                      onClick={() => { if (!r.is_summary) { setSelectedRoundId(r.id); setView('scorecard') } }}
-                      disabled={r.is_summary}
+                      onClick={() => { setSelectedRoundId(r.id); setView('scorecard') }}
                     >
                       <div>
                         <div style={styles.roundCourse}>

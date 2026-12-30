@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { supabase } from '../supabaseClient.js'
+import { openedFromReset, supabase } from '../supabaseClient.js'
 import ErrorBoundary from '../components/ErrorBoundary.jsx'
 import Header from '../components/Header.jsx'
 import Login from '../pages/Login.jsx'
+import NewPassword from '../pages/NewPassword.jsx'
 import { SEAL_URL } from '../theme.js'
 import Backdrop from './Backdrop.jsx'
 import Icon from './Icon.jsx'
@@ -19,11 +20,15 @@ export default function SignedInApp() {
   const [session, setSession] = useState(undefined)
   const [player, setPlayer] = useState(null)
   const [profileError, setProfileError] = useState(false)
+  const [resetting, setResetting] = useState(openedFromReset)
   const userId = session?.user.id
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setResetting(true)
+      setSession(s)
+    })
     return () => listener.subscription.unsubscribe()
   }, [])
 
@@ -38,6 +43,7 @@ export default function SignedInApp() {
   }, [userId])
 
   if (session === null) return <><Header /><Login /></>
+  if (session && resetting) return <><Header /><NewPassword onDone={() => setResetting(false)} /></>
 
   if (!session || !player) {
     return (

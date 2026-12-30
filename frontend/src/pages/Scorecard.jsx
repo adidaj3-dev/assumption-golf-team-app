@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
 import { shared } from '../ui.js'
+import { api } from '../api.js'
+import RoundTotalsFields, { totalsForm, totalsPayload, totalsReady } from '../components/RoundTotalsFields.jsx'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -21,7 +23,7 @@ async function authedFetch(path, options = {}) {
 }
 
 // `fetcher` lets the athletic department link load a card without a sign-in.
-export default function Scorecard({ roundId, onBack, editable, onDeleted, fetcher = authedFetch }) {
+export default function Scorecard({ roundId, onBack, editable, onDeleted, onSaved, fetcher = authedFetch }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -83,6 +85,7 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted, fetche
       setEditing(false)
       setDraft(null)
       load()
+      onSaved?.()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -113,6 +116,21 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted, fetche
     )
   }
   if (!data) return <div style={styles.page}><p>Loading…</p></div>
+
+  if (data.totals) {
+    return (
+      <TotalsCard
+        key={roundId}
+        roundId={roundId}
+        data={data}
+        editable={editable}
+        onBack={onBack}
+        onSaved={() => { load(); onSaved?.() }}
+        onDelete={deleteRound}
+        deleting={deleting}
+      />
+    )
+  }
 
   const rows = editing ? draft : data.holes
   const played = rows.filter((h) => h.strokes !== null)
@@ -263,6 +281,83 @@ export default function Scorecard({ roundId, onBack, editable, onDeleted, fetche
           </button>
           <button style={styles.linkBtn} onClick={cancelEditing}>Cancel</button>
         </div>
+      )}
+    </div>
+  )
+}
+
+// A round entered as totals, with no hole-by-hole card behind it.
+function TotalsCard({ roundId, data, editable, onBack, onSaved, onDelete, deleting }) {
+  const [form, setForm] = useState(null) // the values being edited, or null
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  const t = data.totals
+  const scoreOnly = data.round_type === 'qualifier'
+  const made = (hit, total) => (hit == null ? '—' : total == null ? hit : `${hit}/${total}`)
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      await api(`/rounds/${roundId}/totals`, { method: 'PUT', body: totalsPayload(form, scoreOnly) })
+      setForm(null)
+      onSaved()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.topRow}>
+        <button style={styles.linkBtn} onClick={onBack}>← Back</button>
+        {editable && data.can_edit && !form && (
+          <div style={styles.topActions}>
+            <button style={styles.editBtn} onClick={() => setForm(totalsForm(t))}>Edit scores</button>
+            <button style={styles.deleteBtn} onClick={onDelete} disabled={deleting}>
+              {deleting ? 'Deleting…' : 'Delete Round'}
+            </button>
+          </div>
+        )}
+      </div>
+      <h2>{data.course_name}</h2>
+      <p style={styles.subtitle}>
+        {new Date(data.started_at).toLocaleDateString()} · Totals only, no hole-by-hole card
+      </p>
+
+      {form ? (
+        <>
+          <RoundTotalsFields value={form} onChange={setForm} scoreOnly={scoreOnly} />
+          {error && <p style={styles.error} role="alert">{error}</p>}
+          <div style={styles.editActions}>
+            <button style={styles.button} onClick={save} disabled={saving || !totalsReady(form)}>
+              {saving ? 'Saving…' : 'Save Changes'}
+            </button>
+            <button style={{ ...styles.linkBtn, marginBottom: 0 }} onClick={() => { setForm(null); setError(null) }}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div style={styles.summaryRow}>
+            <SummaryStat label="Score" value={t.strokes} />
+            <SummaryStat label="Par" value={t.course_par ?? '—'} />
+            <SummaryStat label="To par" value={t.course_par == null ? '—' : formatToPar(t.strokes - t.course_par)} />
+          </div>
+          {[t.putts, t.fairways_hit, t.gir_hit].some((v) => v != null) && (
+            <div style={styles.summaryRow}>
+              <SummaryStat label="Putts" value={t.putts ?? '—'} />
+              <SummaryStat label="Fairways" value={made(t.fairways_hit, t.fairways_total)} />
+              <SummaryStat label="GIR" value={made(t.gir_hit, t.gir_total)} />
+            </div>
+          )}
+          {editable && !data.can_edit && (
+            <p style={{ ...shared.muted, marginTop: '1rem' }}>
+              This is a tournament score. To change it, open the tournament from Tournament Results.
+            </p>
+          )}
+        </>
       )}
     </div>
   )
