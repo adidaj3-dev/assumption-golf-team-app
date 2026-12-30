@@ -115,6 +115,8 @@ class FakeSupabase:
             return {"gte": actual >= wanted, "gt": actual > wanted, "lt": actual < wanted, "lte": actual <= wanted}[operator]
         if operator == "in":
             return str(actual) in [v.strip('"') for v in wanted.strip("()").split(",")]
+        if condition.startswith("ilike.%"):
+            return condition[7:-1].lower() in str(actual or "").lower()
         raise NotImplementedError(f"fake database doesn't know the filter {condition!r}")
 
 

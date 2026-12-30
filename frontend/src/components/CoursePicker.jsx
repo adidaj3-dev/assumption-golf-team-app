@@ -43,6 +43,18 @@ function byCourse(rows) {
   return [...groups.values()]
 }
 
+// Courses from the backup source must carry this credit (their data license).
+export const fromBackup = (externalId) => String(externalId || '').startsWith('ogapi:')
+export function BackupCredit() {
+  return (
+    <p style={{ ...styles.hint, fontSize: '0.8rem' }}>
+      <a href="https://opengolfapi.org/attribution" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+        © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI
+      </a>
+    </p>
+  )
+}
+
 // Searchable course picker. Type a name; saved courses show first, then the
 // national course database. Picking an online course asks which tee box, then
 // copies the course with every tee into the app's own database.
@@ -99,7 +111,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
       if (!o.online_error) onlineCache.current[key] = o
     }
     if (ticket !== latestSearch.current) return
-    setResults((prev) => (prev ? { ...prev, online: o.online, online_error: o.online_error, onlineSearched: true } : prev))
+    setResults((prev) => (prev ? { ...prev, online: o.online, online_error: o.online_error, from_backup: o.from_backup, onlineSearched: true } : prev))
   }
 
   async function searchOnlineClick() {
@@ -138,6 +150,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
       })
     } catch (err) {
       setError(err.message)
+      delete onlineCache.current[query.trim().toLowerCase()] // out of lookups: searching again asks the backup source
     } finally {
       setLoadingTees(null)
     }
@@ -216,8 +229,9 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
       {openCourse ? (
         <div style={styles.panel}>
           <div style={styles.panelTitle}>{openCourse.label}</div>
-          <div style={styles.hint}>Which tees?</div>
-          {openCourse.tees.length === 0 && <div style={styles.hint}>No full scorecards are available for this course.</div>}
+          {openCourse.tees.length > 0 && <div style={styles.hint}>Which tees?</div>}
+          {openCourse.tees.length === 0 && <div style={styles.hint}>{fromBackup(openCourse.external_id) ? "The backup source's card for this course is incomplete, so it can't be saved. Try again tomorrow." : 'No full scorecards are available for this course.'}</div>}
+          {fromBackup(openCourse.external_id) && <BackupCredit />}
           {openCourse.tees.map((t) => (
             <button
               key={t.tee_name + t.gender}
@@ -269,7 +283,7 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
 
           {results && results.online.length > 0 && (
             <div style={styles.panel}>
-              <div style={styles.panelTitle}>Course database</div>
+              <div style={styles.panelTitle}>{results.from_backup ? 'Backup course source' : 'Course database'}</div>
               {results.online.map((c) => (
                 <button
                   key={c.external_id}
@@ -296,6 +310,8 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
             </button>
           )}
 
+          {(results?.from_backup ? results.online.length > 0 : showSaved.some((g) => fromBackup(g.key))) && <BackupCredit />}
+
           {results && !searching && results.saved.length === 0 && results.online.length === 0 &&
             (results.onlineSearched || !results.online_enabled) && (
             <p style={styles.hint}>
@@ -306,6 +322,9 @@ export default function CoursePicker({ value, savedCourses = [], onSelect }) {
                   ? 'Online course search isn\'t turned on yet, so only saved courses show.'
                   : 'Try just the club name, or add it manually.'}
             </p>
+          )}
+          {results?.from_backup && !searching && results.saved.length > 0 && results.online.length === 0 && (
+            <p style={styles.hint}>The course database is out of lookups for today, and the backup source has no other matches.</p>
           )}
           {results && results.onlineSearched && results.online_error && (results.saved.length > 0 || results.online.length > 0) && (
             <p style={styles.hint}>{results.online_error}</p>

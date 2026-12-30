@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
+import open_golf
+
 load_dotenv()
 
 # ---------------------------------------------------------------------------
@@ -319,6 +321,8 @@ def _course_api_get(path: str, params: Optional[dict] = None):
 
 
 def _fetch_online_course(external_id: str) -> dict:
+    if str(external_id).startswith(open_golf.PREFIX):
+        return open_golf.fetch(str(external_id))
     data = _course_api_get(f"/v1/courses/{urllib.parse.quote(str(external_id), safe='')}")
     if isinstance(data, dict) and isinstance(data.get("course"), dict):
         return data["course"]
@@ -389,10 +393,13 @@ def _holes_payload(course_id: str, tee_name: str, holes: list) -> list:
 def course_search(q: str, online: bool = False, player=Depends(get_current_player)):
     """Search our saved courses. The online course service is only queried
     when asked (online=true) — each call counts against the daily limit, so
-    the app only goes online when nothing saved matches or the user asks."""
+    the app only goes online when nothing saved matches or the user asks.
+
+    The backup source (open_golf.py) answers only when the main one is out of
+    lookups for the day."""
     q = q.strip()
     if len(q) < 2:
-        return {"saved": [], "online": [], "online_enabled": bool(GOLF_COURSE_API_KEY), "online_error": None}
+        return {"saved": [], "online": [], "online_enabled": bool(GOLF_COURSE_API_KEY), "online_error": None, "from_backup": False}
     saved = (
         supabase.table("courses")
         .select("id, name, external_id, gender, city, state, tee_name, course_rating, slope_rating")
@@ -402,7 +409,7 @@ def course_search(q: str, online: bool = False, player=Depends(get_current_playe
         .execute()
         .data
     )
-    online_results, online_error = [], None
+    online_results, online_error, from_backup = [], None, False
     if online and GOLF_COURSE_API_KEY and len(q) >= 3:
         try:
             data = _course_api_get("/v1/search", {"search_query": q})
@@ -417,7 +424,18 @@ def course_search(q: str, online: bool = False, player=Depends(get_current_playe
                 })
         except HTTPException as e:
             online_error = e.detail
-    return {"saved": saved, "online": online_results, "online_enabled": bool(GOLF_COURSE_API_KEY), "online_error": online_error}
+            if e.status_code == 429:
+                try:
+                    online_results = open_golf.search(q, _fetch_all(
+                        lambda: supabase.table("courses").select("name, club_name, city, state").order("id")
+                    ))
+                    from_backup, online_error = True, None
+                except HTTPException:
+                    pass  # the main source's message says it better
+    return {
+        "saved": saved, "online": online_results, "online_enabled": bool(GOLF_COURSE_API_KEY),
+        "online_error": online_error, "from_backup": from_backup,
+    }
 
 
 @app.get("/course-tees")

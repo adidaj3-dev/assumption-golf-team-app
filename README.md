@@ -86,6 +86,8 @@ New accounts are always player accounts. Captain and coach access is set up sepa
 1. Switch to **Fall** or **Spring**, then tap **Individual Practice**.
 2. Find the course. Saved courses show first; type to search by name. If nothing saved matches, the app looks
    in the online course database. Tap **Not listed? Search the course database** to look there yourself.
+   When that database is out of lookups for the day, a free backup source answers instead. It never offers a
+   course we already have, and a course with an incomplete card can't be saved.
 3. Pick your tee, then tap **Start Round**.
 4. On each hole, tap your strokes. Putts, **Fairway hit** and **Green in regulation** are optional, but they
    are what your stats are built from. Tap **Next hole**.

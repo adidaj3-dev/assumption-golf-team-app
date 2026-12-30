@@ -174,6 +174,7 @@ export function Settings() {
         Eric Kilby, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noreferrer">CC BY-SA 2.0</a>, resized.{theme.credits.map(([what, url, who, license, licenseUrl]) => (
           <span key={url}> {what}: <a href={url} target="_blank" rel="noreferrer">{who}</a>, <a href={licenseUrl} target="_blank" rel="noreferrer">{license}</a>, cropped and resized.</span>
         ))}
+        {' '}Some course cards: <a href="https://opengolfapi.org/attribution" target="_blank" rel="noreferrer">© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI</a>.
       </p>
       <button className="danger" onClick={leave}>Sign out</button>
     </Page>
