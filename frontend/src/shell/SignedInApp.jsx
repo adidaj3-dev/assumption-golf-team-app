@@ -103,7 +103,7 @@ function Shell({ session, player }) {
     <div className="seasons" role="group" aria-label="Season">
       {SEASONS.map((s) => (
         <button key={s.kind} aria-pressed={season.kind === s.kind} onClick={() => season.choose(s.kind)}>
-          {s.kind === 'winter' ? 'Winter' : s.label}
+          {s.short || s.label}
         </button>
       ))}
     </div>

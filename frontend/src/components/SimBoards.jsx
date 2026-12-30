@@ -43,7 +43,7 @@ export function WinterStandings({ api, team, meId }) {
   useEffect(() => { api('/sim/standings').then(setBoards).catch((err) => setError(err.message)) }, [api])
   if (error) return <p style={ui.error}>{error}</p>
   if (!boards) return <p style={ui.muted}>Loading…</p>
-  if (boards[team].length === 0) return <p style={ui.muted}>No sim scores yet this winter.</p>
+  if (boards[team].length === 0) return <p style={ui.muted}>No sim scores yet this off season.</p>
   return boards[team].map((r) => (
     <Row
       key={r.player_id} row={r} meId={meId} title={r.full_name}
@@ -77,7 +77,7 @@ export function SimSection({ api, team, onTeam, meId, onOpen, children }) {
       {data && live.length === 0 && <p style={ui.muted}>No tournament is on right now.</p>}
       {live.map((t) => <TournamentRow key={t.id} t={t} onOpen={onOpen} />)}
       {data && children?.(data)}
-      <h3 style={ui.sectionTitle}>Winter leaderboard</h3>
+      <h3 style={ui.sectionTitle}>Off season leaderboard</h3>
       <Choice label="Team" options={TEAMS} value={team} onChange={onTeam} />
       <WinterStandings api={api} team={team} meId={meId} />
       <p style={{ ...ui.muted, marginTop: '0.75rem' }}>

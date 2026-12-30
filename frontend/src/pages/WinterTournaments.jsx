@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { addDays, mondayOf } from '../bay.js'
+import CoursePicker from '../components/CoursePicker.jsx'
 import { SimSection, SimTournament } from '../components/SimBoards.jsx'
 import { Field, FormActions, ui } from '../components/scheduleUi.jsx'
 import { todayIso } from '../scheduleApi.js'
@@ -23,7 +24,7 @@ export default function WinterTournaments({ player, tournamentId, go, onTeam }) 
       <SimSection api={api} team={team} onTeam={setTeam} meId={player.id} onOpen={open}>
         {(data) => isCoach && (data.season
           ? <button style={shared.secondary} onClick={() => setCreating({ season: data.season, earlier: data.tournaments })}>Add a weekly tournament</button>
-          : <p style={ui.muted}>Set the winter season's dates under Winter Settings first.</p>)}
+          : <p style={ui.muted}>Set the off season's dates under Off Season Settings first.</p>)}
       </SimSection>
     </div>
   )
@@ -167,7 +168,32 @@ function TournamentForm({ tournament, season, earlier = [], onSaved, onDeleted, 
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [courses, setCourses] = useState([])
+  const [filled, setFilled] = useState(null)
+  useEffect(() => { api('/courses').then(setCourses).catch(() => {}) }, []) // searching still works without the list
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  // The picked tee fills in the course, and that team's par and rating.
+  async function pickCourse({ id }) {
+    if (!id) return
+    setError(null)
+    try {
+      const c = await api(`/courses/${id}`)
+      const side = c.gender === 'female' ? 'women' : 'men'
+      const full = c.holes.length === 18
+      setForm((f) => ({
+        ...f,
+        course_name: c.name.replace(/ · [^·]*$/, ''),
+        ...(full && { [`${side}_par`]: c.holes.reduce((sum, h) => sum + h.par, 0), [`${side}_rating`]: c.course_rating ?? '' }),
+      }))
+      const other = side === 'men' ? 'women' : 'men'
+      setFilled(full
+        ? `Filled in the ${side}'s par and rating from the ${c.tee_name || 'saved'} tee. Pick a ${other}'s tee to fill in theirs.`
+        : 'That tee has 9 holes, so enter the par yourself.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
   const input = (key, label, props = {}) => (
     <Field label={label}><input style={ui.input} value={form[key] ?? ''} onChange={set(key)} {...props} /></Field>
   )
@@ -206,7 +232,11 @@ function TournamentForm({ tournament, season, earlier = [], onSaved, onDeleted, 
     <form style={ui.page} onSubmit={submit}>
       <h2>{tournament ? 'Edit tournament' : 'Add a weekly tournament'}</h2>
       {input('name', 'Name', { required: true, maxLength: 80 })}
-      {input('course_name', 'Course in GSPro', { required: true, maxLength: 120 })}
+      <div onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && e.preventDefault()}>
+        <CoursePicker value="" savedCourses={courses} onSelect={pickCourse} />
+      </div>
+      {filled && <p style={ui.muted} role="status">{filled}</p>}
+      {input('course_name', 'Course name in GSPro', { required: true, maxLength: 120 })}
       <div style={ui.pair}>
         {input('start_date', 'First day', { type: 'date', required: true })}
         {input('end_date', 'Last day', { type: 'date', required: true, min: form.start_date })}

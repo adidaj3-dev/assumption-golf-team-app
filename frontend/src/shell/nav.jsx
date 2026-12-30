@@ -1,5 +1,6 @@
 import BaySchedule from '../pages/BaySchedule.jsx'
 import CoachDashboard from '../pages/CoachDashboard.jsx'
+import CourseLibrary from '../pages/CourseLibrary.jsx'
 import CourseSetup from '../pages/CourseSetup.jsx'
 import Fundraiser from '../pages/Fundraiser.jsx'
 import Lineup from '../pages/Lineup.jsx'
@@ -45,16 +46,20 @@ export const SECTIONS = [
   },
 
   {
-    key: 'bay', label: 'Bay Schedule', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'calendar', bottom: 'Bay', group: 'Winter', seasons: WINTER,
+    key: 'bay', label: 'Bay Schedule', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'calendar', bottom: 'Bay', group: 'Off Season', seasons: WINTER,
     render: (p) => <BaySchedule player={p.player} go={p.go} />,
   },
   {
-    key: 'sim-tournament', label: 'Weekly Tournament', photo: 'mensTeam', womenPhoto: 'womensTeam', icon: 'trophy', bottom: 'Tournament', group: 'Winter', seasons: WINTER,
+    key: 'sim-tournament', label: 'Weekly Tournament', photo: 'mensTeam', womenPhoto: 'womensTeam', icon: 'trophy', bottom: 'Tournament', group: 'Off Season', seasons: WINTER,
     render: (p) => <WinterTournaments player={p.player} tournamentId={p.params.tournament} go={p.go} onTeam={p.onTeam} />,
   },
   {
-    key: 'sim-combines', label: 'Weekly Combines', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'target', group: 'Winter', seasons: WINTER,
+    key: 'sim-combines', label: 'Weekly Combines', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'target', group: 'Off Season', seasons: WINTER,
     render: (p) => <WinterCombines player={p.player} go={p.go} onTeam={p.onTeam} />,
+  },
+  {
+    key: 'courses', label: 'Find a Course', photo: 'yardageBook', womenPhoto: 'womensBunker', icon: 'flag', group: 'Off Season', seasons: WINTER,
+    render: () => <CourseLibrary />,
   },
 
   {
@@ -117,7 +122,7 @@ export const SECTIONS = [
   },
 
   {
-    key: 'winter-settings', label: 'Winter Settings', photo: 'mensSim', icon: 'pencil', group: 'Coach tools', roles: ['coach'], seasons: WINTER,
+    key: 'winter-settings', label: 'Off Season Settings', photo: 'mensSim', icon: 'pencil', group: 'Coach tools', roles: ['coach'], seasons: WINTER,
     render: () => <WinterSettings />,
   },
   {

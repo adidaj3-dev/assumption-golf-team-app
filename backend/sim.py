@@ -1,5 +1,5 @@
 """
-Winter / Sim: the bay schedule, weekly combines, weekly tournaments, and the
+Off Season Training (kind 'winter'): the bay schedule, weekly combines, weekly tournaments, and the
 formula that turns a sim score into an outdoor one.
 
 Included at the bottom of main.py, like profiles.py, and for the same reason
@@ -524,7 +524,7 @@ def get_sim_tournament(tournament_id: UUID, player=Depends(main.get_current_play
 def _sim_tournament_payload(body: SimTournamentIn) -> dict:
     season = main._get_season(body.season_id)
     if season["kind"] != "winter":
-        raise HTTPException(400, "Sim tournaments belong to the winter season")
+        raise HTTPException(400, "Sim tournaments belong to the off season")
     if body.end_date < body.start_date:
         raise HTTPException(400, "The tournament can't end before it starts")
     main._check_in_season(season, body.start_date, body.end_date)

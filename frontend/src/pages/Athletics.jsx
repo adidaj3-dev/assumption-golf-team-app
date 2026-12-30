@@ -13,7 +13,7 @@ import { colors } from '../theme.js'
 const TABS = [
   ['players', 'Players'],
   ['bay', 'Sim Bay'],
-  ['winter', 'Winter'],
+  ['winter', 'Off Season'],
   ['schedule', 'Tournaments'],
   ['standings', 'Standings'],
   ['lineups', 'Lineups'],

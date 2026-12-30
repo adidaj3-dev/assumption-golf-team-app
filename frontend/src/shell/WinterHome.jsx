@@ -11,7 +11,7 @@ export default function WinterHome({ player, go }) {
   return (
     <div className="home">
       <header className="home-head">
-        <h1>Winter / Sim</h1>
+        <h1>Off Season Training</h1>
         <p>{now ? (now.in_use_now ? 'The bay is in use right now' : 'The bay is open right now') : `Welcome back, ${player.full_name.split(' ')[0]}`}</p>
       </header>
       <nav className="bands" aria-label="Main sections">
@@ -21,6 +21,7 @@ export default function WinterHome({ player, go }) {
           live={!!now?.tournament} onClick={() => go('sim-tournament', now?.tournament ? { tournament: now.tournament.id } : {})}
         />
         <Band icon="target" title="Weekly Combines" note={combineNote(now?.combines)} onClick={() => go('sim-combines')} />
+        <Band icon="flag" title="Find a Course" note="Search any course and see every tee" onClick={() => go('courses')} />
       </nav>
     </div>
   )

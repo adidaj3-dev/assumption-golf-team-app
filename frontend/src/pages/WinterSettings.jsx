@@ -38,14 +38,14 @@ export default function WinterSettings() {
 
   return (
     <div style={ui.page}>
-      <h2 style={ui.heading}>Winter settings</h2>
+      <h2 style={ui.heading}>Off season settings</h2>
       {error && <p style={ui.error} role="alert">{error}</p>}
       <BookingWindow s={s} save={save} />
       <Strokes key={`${s.men_strokes}/${s.women_strokes}`} s={s} save={save} />
       <Conditions s={s} save={save} />
-      <h3 style={ui.sectionTitle}>Winter dates</h3>
+      <h3 style={ui.sectionTitle}>Off season dates</h3>
       <p style={ui.muted}>
-        {s.season ? `${s.season.name} runs ${formatDateRange(s.season.start_date, s.season.end_date)}.` : 'No winter season is set up for this year.'}
+        {s.season ? `${s.season.name} runs ${formatDateRange(s.season.start_date, s.season.end_date)}.` : 'No off season is set up for this year.'}
       </p>
       <button style={shared.small} onClick={() => setEditingSeason(true)}>{s.season ? 'Change dates' : 'Set the dates'}</button>
     </div>
@@ -119,7 +119,7 @@ function Strokes({ s, save }) {
             Save strokes
           </button>
         )}
-        <button style={ui.secondaryBtn} onClick={() => save({ strokes_locked: !locked })}>{locked ? 'Unlock to change' : 'Lock for the winter'}</button>
+        <button style={ui.secondaryBtn} onClick={() => save({ strokes_locked: !locked })}>{locked ? 'Unlock to change' : 'Lock for the off season'}</button>
       </div>
       <h4 style={{ margin: '0 0 0.3rem' }}>Check against fall</h4>
       <CheckText name="Men" check={s.check.men} locked={locked} onUse={() => save({ men_strokes: s.check.men.suggested })} />
