@@ -207,7 +207,16 @@ function WolfDecisionPanel({ eventId, teams }) {
   const [holeNumber, setHoleNumber] = useState(1)
   const [saving, setSaving] = useState(null) // team id currently saving
   const [error, setError] = useState(null)
-  const [savedHoles, setSavedHoles] = useState({}) // teamId -> last saved hole number
+  const [picks, setPicks] = useState({}) // `${teamId}:${hole}` -> partner's id, or null for a lone wolf
+
+  // Anyone in the group can record a pick, so show what others saved too.
+  useEffect(() => {
+    authedFetch(`/events/${eventId}/wolf-decisions`)
+      .then((rows) => setPicks(Object.fromEntries(
+        rows.map((d) => [`${d.event_team_id}:${d.hole_number}`, d.partner_player_id]),
+      )))
+      .catch((err) => setError(err.message))
+  }, [eventId])
 
   async function saveDecision(team, wolfPlayerId, partnerPlayerId) {
     setSaving(team.id)
@@ -222,7 +231,7 @@ function WolfDecisionPanel({ eventId, teams }) {
           partner_player_id: partnerPlayerId || null,
         },
       })
-      setSavedHoles((prev) => ({ ...prev, [team.id]: holeNumber }))
+      setPicks((prev) => ({ ...prev, [`${team.id}:${Number(holeNumber)}`]: partnerPlayerId || null }))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -247,10 +256,12 @@ function WolfDecisionPanel({ eventId, teams }) {
       {error && <p style={styles.error}>{error}</p>}
 
       {teams.map((t) => {
-        if (t.members.length < 2) return null
+        if (t.members.length < 2 || !(Number(holeNumber) >= 1)) return null
         const wolfIndex = (Number(holeNumber) - 1) % t.members.length
         const wolf = t.members[wolfIndex]
         const others = t.members.filter((m) => m.player_id !== wolf.player_id)
+        const pick = picks[`${t.id}:${Number(holeNumber)}`] // undefined until someone saves this hole
+        const chip = (picked) => ({ ...styles.rosterChip, ...(picked ? styles.rosterChipActive : {}) })
 
         return (
           <div key={t.id} style={styles.wolfCard}>
@@ -260,7 +271,8 @@ function WolfDecisionPanel({ eventId, teams }) {
               {others.map((o) => (
                 <button
                   key={o.player_id}
-                  style={styles.rosterChip}
+                  style={chip(pick === o.player_id)}
+                  aria-pressed={pick === o.player_id}
                   disabled={saving === t.id}
                   onClick={() => saveDecision(t, wolf.player_id, o.player_id)}
                 >
@@ -268,14 +280,15 @@ function WolfDecisionPanel({ eventId, teams }) {
                 </button>
               ))}
               <button
-                style={styles.rosterChip}
+                style={chip(pick === null)}
+                aria-pressed={pick === null}
                 disabled={saving === t.id}
                 onClick={() => saveDecision(t, wolf.player_id, null)}
               >
                 Lone Wolf
               </button>
             </div>
-            {savedHoles[t.id] === Number(holeNumber) && <p style={styles.savedNote}>Saved for hole {holeNumber} ✓</p>}
+            {pick !== undefined && <p style={styles.savedNote}>Saved for hole {holeNumber} ✓</p>}
           </div>
         )
       })}
@@ -423,7 +436,6 @@ function CreateEvent({ formats, courses, onCancel, onCreated }) {
 
 function EventDetail({ eventId, player, onPlay, onBack }) {
   const isCoach = player.role === 'coach'
-  const canCallWolf = isCoach || player.role === 'captain' // wolf calls
   const [event, setEvent] = useState(null)
   const [roster, setRoster] = useState(null)
   const [selectedPlayerIds, setSelectedPlayerIds] = useState([])
@@ -524,6 +536,8 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
   }
 
   const isOver = event.status === 'completed'
+  // Players record the picks in their own group; the coach can in every group.
+  const wolfGroups = event.teams.filter((t) => isCoach || t.members.some((m) => m.player_id === player.id))
 
   const isPlayable = PLAYABLE_FORMATS.includes(event.format_type)
 
@@ -684,8 +698,8 @@ function EventDetail({ eventId, player, onPlay, onBack }) {
         </>
       )}
 
-      {event.format_type === 'wolf' && canCallWolf && !isOver && (
-        <WolfDecisionPanel eventId={eventId} teams={event.teams} />
+      {event.format_type === 'wolf' && !isOver && wolfGroups.length > 0 && (
+        <WolfDecisionPanel eventId={eventId} teams={wolfGroups} />
       )}
 
       {isCoach && !isOver && (

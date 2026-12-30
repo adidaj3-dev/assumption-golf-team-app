@@ -1,16 +1,25 @@
 import { useState } from 'react'
-import { supabase } from '../supabaseClient.js'
-import { colors, fonts, SEAL_URL, PHOTOS } from '../theme.js'
+import { linkError, supabase } from '../supabaseClient.js'
+import { SEAL_URL } from '../theme.js'
+import { loginStyles as styles } from './loginStyles.js'
 
 export default function Login() {
-  const [mode, setMode] = useState('signin') // 'signin' or 'signup'
+  const [mode, setMode] = useState('signin') // 'signin', 'signup' or 'forgot'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [team, setTeam] = useState('')
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(
+    linkError ? 'That email link is no longer good. If you forgot your password, ask for a new link.' : null,
+  )
   const [loading, setLoading] = useState(false)
-  const [checkEmail, setCheckEmail] = useState(false)
+  const [checkEmail, setCheckEmail] = useState(null) // the message to show after an email went out
+
+  function switchTo(next) {
+    setMode(next)
+    setError(null)
+    setCheckEmail(null)
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -35,8 +44,20 @@ export default function Login() {
         }
 
         if (!data.session) {
-          setCheckEmail(true)
+          setCheckEmail(`We sent a confirmation link to ${email}. Click it, then come back here and sign in.`)
         }
+      } else if (mode === 'forgot') {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/`,
+        })
+        if (resetError) {
+          throw new Error(resetError.status === 429
+            ? 'Too many emails were sent. Wait a while, then try again.'
+            : "We couldn't send the email. Try again later, or ask your coach.")
+        }
+        setCheckEmail(
+          `If ${email} has an account, a link to set a new password is on its way. Check your junk folder too.`,
+        )
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
         if (signInError) throw signInError
@@ -53,8 +74,8 @@ export default function Login() {
       <div style={styles.backdrop}>
         <div style={styles.page}>
           <h2>Check your email</h2>
-          <p>We sent a confirmation link to {email}. Click it, then come back here and sign in.</p>
-          <button style={styles.linkBtn} onClick={() => { setCheckEmail(false); setMode('signin') }}>
+          <p>{checkEmail}</p>
+          <button style={styles.linkBtn} onClick={() => switchTo('signin')}>
             Back to sign in
           </button>
         </div>
@@ -69,7 +90,7 @@ export default function Login() {
           <img src={SEAL_URL} alt="Assumption University" style={styles.seal} />
           <div>
             <div style={styles.eyebrow}>ASSUMPTION GREYHOUNDS</div>
-            <h2 style={styles.heading}>{mode === 'signin' ? 'Sign in' : 'Create account'}</h2>
+            <h2 style={styles.heading}>{{ signin: 'Sign in', signup: 'Create account', forgot: 'Reset password' }[mode]}</h2>
           </div>
         </div>
 
@@ -107,97 +128,40 @@ export default function Login() {
           required
         />
 
-        <label style={styles.label}>Password</label>
-        <input
-          type="password"
-          style={styles.input}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={6}
-          required
-        />
+        {mode === 'forgot' ? (
+          <p>We'll email you a link to set a new password.</p>
+        ) : (
+          <>
+            <label style={styles.label}>Password</label>
+            <input
+              type="password"
+              style={styles.input}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
+              required
+            />
+          </>
+        )}
 
         {error && <p style={styles.error}>{error}</p>}
 
         <button style={styles.button} disabled={loading}>
-          {loading ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Sign up'}
+          {loading ? 'Please wait…' : { signin: 'Sign in', signup: 'Sign up', forgot: 'Email me a link' }[mode]}
         </button>
       </form>
 
-      <button
-        style={styles.linkBtn}
-        onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-      >
-        {mode === 'signin' ? "Need an account? Sign up" : 'Already have an account? Sign in'}
+      {mode === 'signin' && (
+        <button style={styles.linkBtn} onClick={() => switchTo('forgot')}>Forgot your password?</button>
+      )}
+      <button style={styles.linkBtn} onClick={() => switchTo(mode === 'signin' ? 'signup' : 'signin')}>
+        {{
+          signin: 'Need an account? Sign up',
+          signup: 'Already have an account? Sign in',
+          forgot: 'Back to sign in',
+        }[mode]}
       </button>
       </div>
     </div>
   )
-}
-
-const styles = {
-  backdrop: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '1.5rem 1rem',
-    backgroundImage: `linear-gradient(160deg, rgba(0,50,92,0.35), rgba(0,50,92,0.5)), url(${PHOTOS.teeShot.url})`,
-    backgroundSize: 'cover',
-    backgroundPosition: PHOTOS.teeShot.position,
-  },
-  page: {
-    fontFamily: fonts.body,
-    padding: '2rem 1.75rem',
-    maxWidth: 380,
-    width: '100%',
-    background: colors.white,
-    borderRadius: '1rem',
-    boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
-  },
-  brandRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.9rem',
-    marginBottom: '1.25rem',
-  },
-  seal: { width: 48, height: 48, objectFit: 'contain', flexShrink: 0 },
-  eyebrow: {
-    color: colors.textMuted,
-    fontSize: '0.65rem',
-    fontWeight: 700,
-    letterSpacing: '0.09em',
-  },
-  heading: { margin: '0.15rem 0 0', fontSize: '1.25rem' },
-  label: { display: 'block', marginTop: '1rem', fontWeight: 600, color: colors.black },
-  input: {
-    width: '100%',
-    padding: '0.75rem',
-    fontSize: '1.1rem',
-    marginTop: '0.25rem',
-    boxSizing: 'border-box',
-    border: `1px solid ${colors.gray}`,
-    borderRadius: '0.4rem',
-  },
-  button: {
-    width: '100%',
-    padding: '1rem',
-    marginTop: '1.5rem',
-    background: colors.primary,
-    color: colors.white,
-    border: 'none',
-    borderRadius: '0.5rem',
-    fontSize: '1.1rem',
-    fontWeight: 600,
-  },
-  linkBtn: {
-    width: '100%',
-    marginTop: '1rem',
-    background: 'none',
-    border: 'none',
-    color: colors.primary,
-    textDecoration: 'underline',
-    fontSize: '0.95rem',
-  },
-  error: { color: colors.error, marginTop: '0.75rem' },
 }

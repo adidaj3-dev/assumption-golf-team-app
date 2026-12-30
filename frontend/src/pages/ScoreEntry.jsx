@@ -2,6 +2,7 @@ import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import CoursePicker from '../components/CoursePicker.jsx'
 import { Question, ScoringScreen, StrokePicker, TilePicker, YES_NO } from '../components/Scoring.jsx'
+import RoundTotalsFields, { BLANK_TOTALS, totalsPayload, totalsReady } from '../components/RoundTotalsFields.jsx'
 import RoundSummary from './RoundSummary.jsx'
 import { shared } from '../ui.js'
 
@@ -41,6 +42,12 @@ function FORMAT_LABEL(value) {
   return map[value] || value
 }
 
+// The first hole without this entry yet, or the last hole when all have one.
+function firstOpenHole(scorecard, field = 'strokes') {
+  const index = scorecard.holes.findIndex((h) => h[field] === null)
+  return index === -1 ? scorecard.holes.length - 1 : index
+}
+
 function range(start, end) {
   const out = []
   for (let i = start; i <= end; i++) out.push(i)
@@ -73,10 +80,7 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
   const [forPlayer, setForPlayer] = useState(null) // coach-only: entering a round on behalf of this player
   const [teamRoster, setTeamRoster] = useState(null)
   const [quickEntry, setQuickEntry] = useState(false) // coach-for-player only: skip hole-by-hole, enter one set of totals
-  const [quickForm, setQuickForm] = useState({
-    courseName: '', coursePar: '', strokes: '', putts: '',
-    fairwaysHit: '', fairwaysTotal: '', girHit: '', girTotal: '', isQualifying: false,
-  })
+  const [quickForm, setQuickForm] = useState({ ...BLANK_TOTALS, isQualifying: false })
   const [quickSaving, setQuickSaving] = useState(false)
   const [quickSaved, setQuickSaved] = useState(false)
 
@@ -160,17 +164,9 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
       // at the first hole missing MY stats (putts), not strokes, since
       // strokes aren't mine to enter here.
       const amBeingMarked = resumableRound.marked_by && resumableRound.marked_by !== player.id
-      let resumeIndex = sortedHoles.length - 1
-      for (let i = 0; i < scorecard.holes.length; i++) {
-        const notYetDone = amBeingMarked ? scorecard.holes[i].putts === null : scorecard.holes[i].strokes === null
-        if (notYetDone) {
-          resumeIndex = i
-          break
-        }
-      }
       setHoles(sortedHoles)
       setCourseName(course.name)
-      setHoleIndex(resumeIndex)
+      setHoleIndex(firstOpenHole(scorecard, amBeingMarked ? 'putts' : 'strokes'))
       setRoundType(resumableRound.round_type)
       setSelectedCourseId(resumableRound.course_id)
       if (resumableRound.event_id) setSelectedEventId(resumableRound.event_id)
@@ -227,9 +223,21 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
         }),
       })
 
-      setHoles(sortedHoles)
-      setCourseName(course.name)
-      setHoleIndex(0)
+      // A team's shared card may already be going on a teammate's phone, so
+      // pick it up where they are, on the course it was started on.
+      let playing = { name: course.name, holes: sortedHoles }
+      let openAt = 0
+      if (r.event_team_id) {
+        if (r.course_id !== selectedCourseId) {
+          const started = await apiCall(`/courses/${r.course_id}`)
+          playing = { name: started.name, holes: started.holes.sort((a, b) => a.hole_number - b.hole_number) }
+        }
+        openAt = firstOpenHole(await apiCall(`/rounds/${r.id}/scorecard`))
+      }
+
+      setHoles(playing.holes)
+      setCourseName(playing.name)
+      setHoleIndex(openAt)
       setRound(r)
     } catch (err) {
       setError(err.message)
@@ -245,22 +253,12 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
         body: JSON.stringify({
           for_player_id: forPlayer.id,
           round_type: roundType,
-          course_name: quickForm.courseName,
-          course_par: Number(quickForm.coursePar),
-          strokes: Number(quickForm.strokes),
-          putts: scoreOnly || quickForm.putts === '' ? null : Number(quickForm.putts),
-          fairways_hit: scoreOnly || quickForm.fairwaysHit === '' ? null : Number(quickForm.fairwaysHit),
-          fairways_total: scoreOnly || quickForm.fairwaysTotal === '' ? null : Number(quickForm.fairwaysTotal),
-          gir_hit: scoreOnly || quickForm.girHit === '' ? null : Number(quickForm.girHit),
-          gir_total: scoreOnly || quickForm.girTotal === '' ? null : Number(quickForm.girTotal),
+          ...totalsPayload(quickForm, scoreOnly),
           is_qualifying: quickForm.isQualifying,
         }),
       })
       setQuickSaved(true)
-      setQuickForm({
-        courseName: '', coursePar: '', strokes: '', putts: '',
-        fairwaysHit: '', fairwaysTotal: '', girHit: '', girTotal: '', isQualifying: false,
-      })
+      setQuickForm({ ...BLANK_TOTALS, isQualifying: false })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -573,82 +571,7 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
 
           {forPlayer && player.role === 'coach' && quickEntry ? (
             <>
-              <label style={styles.label}>Course name</label>
-              <input
-                style={styles.input}
-                value={quickForm.courseName}
-                onChange={(e) => setQuickForm({ ...quickForm, courseName: e.target.value })}
-                placeholder="e.g. Pleasant Valley"
-              />
-              <label style={styles.label}>Course par</label>
-              <input
-                style={styles.input}
-                type="number"
-                inputMode="numeric"
-                value={quickForm.coursePar}
-                onChange={(e) => setQuickForm({ ...quickForm, coursePar: e.target.value })}
-                placeholder="e.g. 72"
-              />
-              <label style={styles.label}>Total score shot</label>
-              <input
-                style={styles.input}
-                type="number"
-                inputMode="numeric"
-                value={quickForm.strokes}
-                onChange={(e) => setQuickForm({ ...quickForm, strokes: e.target.value })}
-              />
-              {!scoreOnly && (
-                <>
-                  <label style={styles.label}>Total putts</label>
-                  <input
-                    style={styles.input}
-                    type="number"
-                    inputMode="numeric"
-                    value={quickForm.putts}
-                    onChange={(e) => setQuickForm({ ...quickForm, putts: e.target.value })}
-                  />
-                  <label style={styles.label}>Fairways hit (made / total)</label>
-                  <div style={styles.pairRow}>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      value={quickForm.fairwaysHit}
-                      onChange={(e) => setQuickForm({ ...quickForm, fairwaysHit: e.target.value })}
-                      placeholder="made"
-                    />
-                    <span>/</span>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      value={quickForm.fairwaysTotal}
-                      onChange={(e) => setQuickForm({ ...quickForm, fairwaysTotal: e.target.value })}
-                      placeholder="total"
-                    />
-                  </div>
-                  <label style={styles.label}>Greens hit (made / total)</label>
-                  <div style={styles.pairRow}>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      value={quickForm.girHit}
-                      onChange={(e) => setQuickForm({ ...quickForm, girHit: e.target.value })}
-                      placeholder="made"
-                    />
-                    <span>/</span>
-                    <input
-                      style={styles.pairInput}
-                      type="number"
-                      inputMode="numeric"
-                      value={quickForm.girTotal}
-                      onChange={(e) => setQuickForm({ ...quickForm, girTotal: e.target.value })}
-                      placeholder="total"
-                    />
-                  </div>
-                </>
-              )}
+              <RoundTotalsFields value={quickForm} onChange={setQuickForm} scoreOnly={scoreOnly} />
               <ToggleRow
                 label="Count toward qualifying average"
                 value={quickForm.isQualifying}
@@ -661,7 +584,7 @@ export default function ScoreEntry({ session, player, start, eventId, roundId, o
               <button
                 style={styles.button}
                 onClick={submitQuickRound}
-                disabled={quickSaving || !quickForm.courseName || !quickForm.coursePar || !quickForm.strokes}
+                disabled={quickSaving || !totalsReady(quickForm)}
               >
                 {quickSaving ? 'Saving…' : 'Save Round'}
               </button>
@@ -711,8 +634,6 @@ function ToggleRow({ label, value, onChange }) {
 
 const styles = {
   page: shared.page,
-  label: shared.label,
-  input: shared.input,
   button: shared.primary,
   toggleRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' },
   toggleBtn: { ...shared.small, minWidth: '4rem', minHeight: 46, marginLeft: '0.5rem' },
@@ -739,6 +660,4 @@ const styles = {
   entryModeRow: { ...shared.segments, marginTop: '1rem' },
   entryModeBtn: shared.segment,
   entryModeBtnActive: shared.segmentOn,
-  pairRow: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' },
-  pairInput: { ...shared.input, flex: 1, minWidth: 0, marginTop: 0 },
 }

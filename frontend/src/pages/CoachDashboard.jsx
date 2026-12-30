@@ -62,7 +62,11 @@ export default function CoachDashboard({ onTeam }) {
     setPlayerRounds(null)
     setError(null)
     setView('rounds')
-    authedFetch(`/players/${p.player_id}/rounds`)
+    loadRounds(p.player_id)
+  }
+
+  function loadRounds(playerId) {
+    authedFetch(`/players/${playerId}/rounds`)
       .then(setPlayerRounds)
       .catch((err) => setError(err.message))
   }
@@ -109,6 +113,7 @@ export default function CoachDashboard({ onTeam }) {
         roundId={selectedRoundId}
         editable
         onBack={() => setView(returnView)}
+        onSaved={returnView === 'rounds' ? () => loadRounds(selectedPlayer.id) : undefined}
         onDeleted={() => {
           setView(returnView)
           if (returnView === 'live') openLive()
@@ -179,7 +184,7 @@ export default function CoachDashboard({ onTeam }) {
                     <div>
                       <div style={styles.roundCourse}>{r.course_name}</div>
                       <div style={styles.roundDate}>
-                        {new Date(r.started_at).toLocaleDateString()} · {r.holes_played} holes {r.completed ? '' : '(in progress)'}
+                        {new Date(r.started_at).toLocaleDateString()} · {r.is_summary ? 'quick entry' : `${r.holes_played} holes`} {r.completed ? '' : '(in progress)'}
                       </div>
                     </div>
                     <div style={styles.roundScore}>{formatToPar(r.score_to_par)}</div>

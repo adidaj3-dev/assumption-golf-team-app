@@ -137,8 +137,8 @@ These are the team's own competitions. The coach sets them up, and they show on 
 
 1. Open the event and tap **Enter scores**, then **Start Round**.
 2. Score it like a practice round. Only the strokes are needed.
-3. In scrambles, Alternate Shot and Chapman, the team shares one card. Keep it on one phone, because it opens
-   back at hole 1 on a teammate's.
+3. In scrambles, Alternate Shot and Chapman, the team shares one card. If a teammate takes over on another
+   phone, it opens at the first hole without a score. Use one phone at a time.
 4. The leaderboard on the event's page updates every 10 seconds.
 
 | Format | How it is scored |
@@ -156,7 +156,8 @@ These are the team's own competitions. The coach sets them up, and they show on 
 | Greyhound Cup | Two sides. Every 6 holes is worth 3 points, or 1.5 each if tied. Total holes won breaks a tie |
 | Wolf | The wolf rotates each hole and picks a partner or goes alone. A winning side gets 1 point each; a lone wolf who wins gets 4 |
 
-In Wolf, a captain in the group records who the wolf picked, under **Wolf Decisions** on the event's page.
+In Wolf, anyone in the group records who the wolf picked, under **Wolf Decisions** on the event's page. The pick
+saved for that hole is highlighted. The coach can record picks for every group.
 
 ## Standings
 
@@ -322,11 +323,10 @@ leaderboard without a login. **Turn off link** stops it right away.
   10 seconds.
 - **Look anyone up:** on **Team & Live Rounds**, tap a player for every round, or **View Combines** for their
   combines, where you can delete a bad entry.
-- **Fix or delete a round:** open a hole-by-hole scorecard from there, then **Edit scores** or
-  **Delete Round**. Deleting can't be undone.
+- **Fix or delete a round:** open it from there, then **Edit scores** or **Delete Round**. Deleting can't be
+  undone. Scores from a tournament on the schedule are changed on that tournament's page instead.
 - **Enter a round for a player:** use **Enter a Round for a Player**. **Hole by Hole** is the full card.
-  **Quick Score Entry** takes only the totals. Check those before saving, because a quick round can't be opened
-  or deleted in the app later.
+  **Quick Score Entry** takes only the totals.
 - **Count a round as a qualifier:** go to **My Stats > Team Roster**, pick the player, and tap
   **Mark as Qualifier** under the round.
 - **Type in a course** the search can't find with **Add a Course**.
@@ -395,7 +395,7 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 | Keep and sign a qualifier card | ✓ | ✓ | |
 | Book the sim bay once it is open | ✓ | ✓ | Any time |
 | Add and edit calendar events | | ✓ | ✓ |
-| Record Wolf picks for their own group | | ✓ | If in the group |
+| Record Wolf picks | Their group | Their group | Every group |
 | See a player's notes and swing videos | Their own | Their own | Everyone's |
 | Set up seasons, tournaments, team events, qualifiers and lineups | | | ✓ |
 | Fix or delete rounds, and enter them for others | | | ✓ |
@@ -416,7 +416,9 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 
 ## Common questions
 
-**I forgot my password.** There is no reset button in the app yet. Ask the coach.
+**I forgot my password.** Tap **Forgot your password?** on the sign-in page, type your email, and tap
+**Email me a link**. The link opens a page where you choose a new password. Check your junk folder if it doesn't
+come. If the app says it couldn't send the email, ask the coach.
 
 **The Qualifier screen says I'm not in a group.** The coach hasn't saved the groups yet, or you are the only one
 in yours.
@@ -460,6 +462,9 @@ Requires a free Supabase project, Python 3.10+, and Node 18+. The repo includes 
    (Already have a database? Run the newest file in `backend/migrations/` instead.)
    Enable email sign-in. Players get a row in `players` when they sign up in the app. Set your own `role` to
    `coach` there, and a captain's to `captain`; the app has no screen for this.
+   For **Forgot your password?** to reach players, add the app's address under Authentication > URL
+   Configuration, and connect your own email sender under Authentication > Emails > SMTP Settings. Supabase's
+   built-in sender only delivers to members of your Supabase organization.
 2. **Backend:**
    ```bash
    cd backend

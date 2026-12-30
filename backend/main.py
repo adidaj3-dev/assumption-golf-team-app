@@ -204,19 +204,23 @@ class LineupRoundIn(BaseModel):
     strokes: int
 
 
-class QuickRoundIn(BaseModel):
-    """Coach entering a round for a player without going hole-by-hole —
-    course name + par typed directly, plus round totals."""
-    for_player_id: UUID
-    round_type: str
-    course_name: str
-    course_par: int
-    strokes: int
+class RoundTotalsIn(BaseModel):
+    """A round kept as totals instead of hole-by-hole, course name + par
+    typed directly."""
+    course_name: str = Field(min_length=1)
+    course_par: int = Field(gt=0)
+    strokes: int = Field(gt=0)
     putts: Optional[int] = None
     fairways_hit: Optional[int] = None
     fairways_total: Optional[int] = None
     gir_hit: Optional[int] = None
     gir_total: Optional[int] = None
+
+
+class QuickRoundIn(RoundTotalsIn):
+    """Coach entering a round for a player without going hole-by-hole."""
+    for_player_id: UUID
+    round_type: str
     is_qualifying: bool = False
 
 
@@ -1670,6 +1674,25 @@ def add_lineup_round(lineup_event_id: UUID, entry_id: UUID, body: LineupRoundIn,
     }).execute().data[0]
 
 
+def _totals_columns(body: RoundTotalsIn, is_qualifier: bool) -> dict:
+    """The rounds columns for typed-in totals. Qualifiers keep the score only."""
+    for made, total, name in (
+        (body.fairways_hit, body.fairways_total, "Fairways"), (body.gir_hit, body.gir_total, "Greens"),
+    ):
+        if made is not None and total is not None and made > total:
+            raise HTTPException(400, f"{name} hit can't be more than the total")
+    return {
+        "summary_course_name": body.course_name,
+        "summary_par": body.course_par,
+        "summary_strokes": body.strokes,
+        "summary_putts": None if is_qualifier else body.putts,
+        "summary_fairways_hit": None if is_qualifier else body.fairways_hit,
+        "summary_fairways_total": None if is_qualifier else body.fairways_total,
+        "summary_gir_hit": None if is_qualifier else body.gir_hit,
+        "summary_gir_total": None if is_qualifier else body.gir_total,
+    }
+
+
 @app.post("/rounds/quick")
 def quick_round(body: QuickRoundIn, player=Depends(get_current_player)):
     """Coach-only: logs a round for a player without hole-by-hole entry —
@@ -1686,16 +1709,27 @@ def quick_round(body: QuickRoundIn, player=Depends(get_current_player)):
         "round_type": body.round_type,
         "is_qualifying": body.is_qualifying or is_qualifier,
         "completed_at": now_iso,
-        "summary_course_name": body.course_name,
-        "summary_par": body.course_par,
-        "summary_strokes": body.strokes,
-        "summary_putts": None if is_qualifier else body.putts,
-        "summary_fairways_hit": None if is_qualifier else body.fairways_hit,
-        "summary_fairways_total": None if is_qualifier else body.fairways_total,
-        "summary_gir_hit": None if is_qualifier else body.gir_hit,
-        "summary_gir_total": None if is_qualifier else body.gir_total,
+        **_totals_columns(body, is_qualifier),
     }).execute().data[0]
     return row
+
+
+@app.put("/rounds/{round_id}/totals")
+def update_round_totals(round_id: UUID, body: RoundTotalsIn, player=Depends(get_current_player)):
+    """Coach-only: corrects a round that was entered as totals."""
+    _require_coach(player)
+    rows = supabase.table("rounds").select("*").eq("id", str(round_id)).execute().data
+    if not rows:
+        raise HTTPException(404, "Round not found")
+    if rows[0]["summary_strokes"] is None:
+        raise HTTPException(400, "This round was scored hole by hole, so fix it on its scorecard")
+    if rows[0].get("schedule_tournament_id"):
+        # The tournament's own page saves all of its scores together.
+        raise HTTPException(400, "This is a tournament score. Change it on the tournament's page")
+    return (
+        supabase.table("rounds").update(_totals_columns(body, rows[0]["round_type"] == "qualifier"))
+        .eq("id", str(round_id)).execute().data[0]
+    )
 
 
 @app.patch("/rounds/{round_id}/qualifying")
@@ -2438,6 +2472,27 @@ def round_scorecard(round_id: UUID, player=Depends(get_current_player)):
     if not round_row:
         raise HTTPException(404, "Round not found")
     # Any signed-in teammate can view any round — small-team transparency.
+
+    if round_row["summary_strokes"] is not None:
+        # Entered as totals: there is no course or hole-by-hole card behind it.
+        return {
+            "course_name": round_row["summary_course_name"] or "Unknown course",
+            "started_at": round_row["started_at"],
+            "completed_at": round_row["completed_at"],
+            "round_type": round_row["round_type"],
+            "can_edit": player["role"] == "coach" and not round_row.get("schedule_tournament_id"),
+            "holes": [],
+            "totals": {
+                "course_name": round_row["summary_course_name"],
+                "course_par": round_row["summary_par"],
+                "strokes": round_row["summary_strokes"],
+                "putts": round_row["summary_putts"],
+                "fairways_hit": round_row["summary_fairways_hit"],
+                "fairways_total": round_row["summary_fairways_total"],
+                "gir_hit": round_row["summary_gir_hit"],
+                "gir_total": round_row["summary_gir_total"],
+            },
+        }
 
     course = supabase.table("courses").select("name").eq("id", round_row["course_id"]).single().execute().data
     all_holes = (
@@ -3754,7 +3809,13 @@ class WolfDecisionIn(BaseModel):
 @app.post("/events/{event_id}/wolf-decision")
 def submit_wolf_decision(event_id: UUID, body: WolfDecisionIn, player=Depends(get_current_player)):
     """Any member of the wolf group (event_team) can log that hole's
-    decision — same trust model as the shared team scorecard."""
+    decision — same trust model as the shared team scorecard. The coach can
+    log it for any group."""
+    if not (
+        supabase.table("event_teams").select("id")
+        .eq("id", str(body.event_team_id)).eq("event_id", str(event_id)).execute().data
+    ):
+        raise HTTPException(404, "That group isn't in this event")
     members = (
         supabase.table("event_team_members")
         .select("player_id")
@@ -3762,8 +3823,13 @@ def submit_wolf_decision(event_id: UUID, body: WolfDecisionIn, player=Depends(ge
         .execute()
         .data
     )
-    if not any(m["player_id"] == player["id"] for m in members):
+    group = {m["player_id"] for m in members}
+    if player["role"] != "coach" and player["id"] not in group:
         raise HTTPException(403, "Not in this wolf group")
+    if not {str(p) for p in (body.wolf_player_id, body.partner_player_id) if p} <= group:
+        raise HTTPException(400, "The wolf and partner have to be in this group")
+    if body.wolf_player_id == body.partner_player_id:
+        raise HTTPException(400, "The wolf can't be their own partner")
 
     existing = (
         supabase.table("wolf_hole_decisions")

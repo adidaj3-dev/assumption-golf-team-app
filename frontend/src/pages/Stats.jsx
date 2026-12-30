@@ -91,7 +91,7 @@ export default function Stats({ player }) {
         ) : (
           list.map((r) => (
             <div key={r.id} style={styles.roundRow}>
-              <button style={styles.roundRowClickable} onClick={() => r.is_summary ? null : openScorecard(r.id, view)} disabled={r.is_summary}>
+              <button style={styles.roundRowClickable} onClick={() => openScorecard(r.id, view)}>
                 <div>
                   <div style={styles.roundCourse}>
                     {r.course_name} {r.round_type === 'qualifier' && <span style={styles.badge}>Qualifier</span>}
