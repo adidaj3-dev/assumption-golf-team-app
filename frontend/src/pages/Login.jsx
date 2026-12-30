@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { linkError, supabase } from '../supabaseClient.js'
 import { SEAL_URL } from '../theme.js'
+import LoginScreen from './LoginScreen.jsx'
 import { loginStyles as styles } from './loginStyles.js'
 
 export default function Login() {
@@ -71,28 +72,25 @@ export default function Login() {
 
   if (checkEmail) {
     return (
-      <div style={styles.backdrop}>
-        <div style={styles.page}>
-          <h2>Check your email</h2>
-          <p>{checkEmail}</p>
-          <button style={styles.linkBtn} onClick={() => switchTo('signin')}>
-            Back to sign in
-          </button>
-        </div>
-      </div>
+      <LoginScreen>
+        <h2>Check your email</h2>
+        <p>{checkEmail}</p>
+        <button style={styles.linkBtn} onClick={() => switchTo('signin')}>
+          Back to sign in
+        </button>
+      </LoginScreen>
     )
   }
 
   return (
-    <div style={styles.backdrop}>
-      <div style={styles.page}>
-        <div style={styles.brandRow}>
-          <img src={SEAL_URL} alt="Assumption University" style={styles.seal} />
-          <div>
-            <div style={styles.eyebrow}>ASSUMPTION GREYHOUNDS</div>
-            <h2 style={styles.heading}>{{ signin: 'Sign in', signup: 'Create account', forgot: 'Reset password' }[mode]}</h2>
-          </div>
+    <LoginScreen>
+      <div style={styles.brandRow}>
+        <img src={SEAL_URL} alt="Assumption University" style={styles.seal} />
+        <div>
+          <div style={styles.eyebrow}>ASSUMPTION GREYHOUNDS</div>
+          <h2 style={styles.heading}>{{ signin: 'Sign in', signup: 'Create account', forgot: 'Reset password' }[mode]}</h2>
         </div>
+      </div>
 
       <form onSubmit={handleSubmit}>
         {mode === 'signup' && (
@@ -151,17 +149,18 @@ export default function Login() {
         </button>
       </form>
 
-      {mode === 'signin' && (
-        <button style={styles.linkBtn} onClick={() => switchTo('forgot')}>Forgot your password?</button>
-      )}
-      <button style={styles.linkBtn} onClick={() => switchTo(mode === 'signin' ? 'signup' : 'signin')}>
-        {{
-          signin: 'Need an account? Sign up',
-          signup: 'Already have an account? Sign in',
-          forgot: 'Back to sign in',
-        }[mode]}
-      </button>
+      <div className="login-links">
+        {mode === 'signin' && (
+          <button style={styles.linkBtn} onClick={() => switchTo('forgot')}>Forgot your password?</button>
+        )}
+        <button style={styles.linkBtn} onClick={() => switchTo(mode === 'signin' ? 'signup' : 'signin')}>
+          {{
+            signin: 'Create an account',
+            signup: 'Already have an account? Sign in',
+            forgot: 'Back to sign in',
+          }[mode]}
+        </button>
       </div>
-    </div>
+    </LoginScreen>
   )
 }
