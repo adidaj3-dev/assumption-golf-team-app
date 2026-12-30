@@ -4,6 +4,8 @@ A Vegas-themed golf app for a few friends, kept apart from the Assumption team a
 scoring, scorecards, gross and net stats, an outdoor handicap, live matches, scored practice tests,
 the drill library, private notes between player and coach (Golf Notes, `messages` in the code) and swing videos. Each player has their own code and private data.
 
+How to use every feature is in [GUIDE.md](GUIDE.md). Update it when a screen changes.
+
 - **Who gets in.** Each player has an access code. One coach's code opens every player and can
   do anything they can, plus delete any note, video or match. The database keeps only a hash of
   each code. To set or replace one, hash the code in capitals without dashes and save it:
