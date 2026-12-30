@@ -1995,16 +1995,19 @@ COMBINE_DEFINITIONS = {
         "name": "Speed + Accuracy Ladder",
         "category": "Driver",
         "objective": "Improve swing speed and accuracy.",
-        "instructions": "Hit 5 drives each at increasing speed levels.",
+        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide.",
         "scoring_type": "sum_points",
-        "attempts": 5,
-        "attempt_labels": ["Speed Level 1", "Speed Level 2", "Speed Level 3", "Speed Level 4", "Speed Level 5"],
+        "attempts": 15,
+        "attempt_labels": [
+            f"Round {n} — {speed}" for n in (1, 2, 3)
+            for speed in ("70% Speed", "80% Speed", "90% Speed", "100% Speed", "Max Intent")
+        ],
         "results": [
             {"code": "fairway", "label": "Fairway", "points": 2},
             {"code": "near", "label": "Near Fairway", "points": 1},
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
-        "max_points": 10,
+        "max_points": 30,
         "benchmarks": [
             {"level": "D1", "range": "12-16"},
             {"level": "PGA", "range": "16-20"},
@@ -2298,6 +2301,18 @@ def _score_combine_attempts(slug: str, attempts: list[str]) -> int:
     return total_points
 
 
+def _combine_points(session: dict, definition: dict) -> float:
+    """A session's points on the combine's current scale. A combine's number
+    of shots can change (Speed + Accuracy Ladder went from 5 drives to 15),
+    and an older, shorter session must not count as if the rest were misses."""
+    points = session["total_points"]
+    logged = len(session.get("attempts") or [])
+    expected = definition.get("attempts")
+    if not logged or not expected or logged == expected:
+        return points
+    return round(points * expected / logged, 1)
+
+
 class CombineEditIn(BaseModel):
     attempts: list[str]
 
@@ -2565,7 +2580,7 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
     sessions = _fetch_all(
         lambda: (
             supabase.table("combine_sessions")
-            .select("combine_type, total_points, completed_at")
+            .select("combine_type, attempts, total_points, completed_at")
             .eq("player_id", str(player_id))
             .order("id")
         )
@@ -2592,7 +2607,7 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
             })
             continue
 
-        points = [a["total_points"] for a in attempts_list]
+        points = [_combine_points(a, defn) for a in attempts_list]
         results.append({
             "slug": slug,
             "name": defn["name"],
@@ -2846,7 +2861,7 @@ def _combine_standings_score(player_id: str) -> Optional[float]:
     different combines comparable on one scale."""
     sessions = (
         supabase.table("combine_sessions")
-        .select("combine_type, total_points")
+        .select("combine_type, attempts, total_points")
         .eq("player_id", player_id)
         .execute()
         .data
@@ -2859,7 +2874,7 @@ def _combine_standings_score(player_id: str) -> Optional[float]:
         definition = COMBINE_DEFINITIONS.get(s["combine_type"])
         if not definition:
             continue
-        percentages.append(100 * s["total_points"] / definition["max_points"])
+        percentages.append(100 * _combine_points(s, definition) / definition["max_points"])
 
     if not percentages:
         return None
@@ -2875,7 +2890,7 @@ def _compute_combine_standings_scores(player_ids: list[str]) -> dict:
     sessions = _fetch_all(
         lambda: (
             supabase.table("combine_sessions")
-            .select("player_id, combine_type, total_points")
+            .select("player_id, combine_type, attempts, total_points")
             .in_("player_id", player_ids)
             .order("id")
         )
@@ -2887,7 +2902,7 @@ def _compute_combine_standings_scores(player_ids: list[str]) -> dict:
         if not definition:
             continue
         percentages_by_player.setdefault(s["player_id"], []).append(
-            100 * s["total_points"] / definition["max_points"]
+            100 * _combine_points(s, definition) / definition["max_points"]
         )
 
     results = {}
