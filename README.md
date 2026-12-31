@@ -34,6 +34,7 @@ want to see where they stand. This app puts all of it in one place.
 | **Athletic department link** | A no-login page to look at the team and book the sim bay |
 | **Fundraiser** | A public giving page, with the coach's private gift and pledge books behind it |
 | **Recruiting** | An AI assistant that reads recruiting email, sorts recruits and drafts replies for the coach to approve |
+| **Assistant Coach** | Player worth, next year's lineup, prospects, family cost and athletic aid, budget, and written reports once an AI is connected (coach only) |
 
 # How to use the app
 
@@ -47,7 +48,8 @@ want to see where they stand. This app puts all of it in one place.
 [Lineups](#coach-lineups) · [Tournaments and results](#coach-tournaments-and-results) ·
 [Team events](#coach-team-events) · [Rounds and live scoring](#coach-rounds-and-live-scoring) ·
 [Drills](#coach-drills) · [Off season](#coach-off-season) · [Profiles](#coach-profiles) ·
-[Links to share](#coach-links-to-share) · [Fundraiser](#coach-fundraiser) · [Recruiting](#coach-recruiting)
+[Links to share](#coach-links-to-share) · [Fundraiser](#coach-fundraiser) · [Recruiting](#coach-recruiting) ·
+[Assistant coach](#coach-assistant-coach)
 
 **Reference:** [Who can do what](#who-can-do-what) · [How the numbers work](#how-the-numbers-work) ·
 [Common questions](#common-questions)
@@ -389,10 +391,33 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 
 ## Coach: recruiting
 
-**Coach tools > Recruiting** has four tabs. **Review** holds replies waiting for you, with kind declines grouped to send together,
-**Recruits** lists everyone by graduation year, **My rules** has your standards and what replies should say, and
+**Coach tools > Recruiting** has five tabs. **Review** holds replies waiting for you, with kind declines grouped to send together,
+**Recruits** lists everyone by graduation year, **Prospects** lists players you are looking for, **My rules** has your standards and what replies should say, and
 **Setup** shows what is connected. No email is sent until you press **Send** on that reply.
 [RECRUITING.md](RECRUITING.md) has the setup steps and how it works.
+
+**Prospects** ranks high school players, transfers and players you are watching by how many strokes a round your
+team would save in the year they arrive.
+
+- **Bring in a list** reads rows copied from a spreadsheet, or a CSV file: a ranking, or tournament results. You
+  see what it found before it saves. Bring the same list in again later and it shows who is climbing.
+- The scoring average comes from results in the last year once there are 3 rounds. Before that it uses the
+  average you typed or the list gave.
+- Say yes, maybe or no, and why. A player you said no to comes back if their scoring gets clearly better.
+- The app never collects from a ranking or tour site by itself.
+
+## Coach: assistant coach
+
+**Coach tools > Assistant Coach** is only for the coach.
+
+- **Team**: each player's scoring, how often they count, how many strokes they are worth, and what next year's
+  team looks like after the seniors leave.
+- **Aid**: what a year would cost a family, and how much athletic aid is used each year. It is for planning. The
+  financial aid office gives the official figure.
+- **Budget**: planned and real costs by kind and by tournament.
+- **Reports**: written advice each Monday, and answers to your questions. This part needs an AI connected, and
+  players' names are never sent to it.
+- **Setup**: your aid budget, players wanted in each class, the cost of a year and merit levels. Start here.
 
 # Reference
 
@@ -409,7 +434,7 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 | See a player's notes and swing videos | Their own | Their own | Everyone's |
 | Set up seasons, tournaments, team events, qualifiers and lineups | | | ✓ |
 | Fix or delete rounds, and enter them for others | | | ✓ |
-| Manage drills, off season settings, links, the fundraiser and recruiting | | | ✓ |
+| Manage drills, off season settings, links, the fundraiser, recruiting and the assistant coach | | | ✓ |
 
 ## How the numbers work
 
@@ -417,6 +442,9 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 - **Scoring average in My Stats** counts every finished round of every kind. **Standings** leave out rounds
   that weren't a full 9 or 18.
 - **Qualifying average** counts qualifiers, tournaments, and rounds the coach marks.
+- **Expected team score** adds five players' averages and takes away the score that is usually the worst, because
+  the best 4 of 5 count. Players who score unevenly are allowed for.
+- **Strokes saved** is how much lower that score gets with a prospect in the five, in the year they arrive.
 - **A blank putt, fairway or green is never a miss.** It is left out.
 - **Fall** counts tournament rounds only. **Off Season** is your weekly sim tournament scores, turned into
   outdoor ones.

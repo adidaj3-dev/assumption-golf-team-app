@@ -61,7 +61,7 @@ export const ui = {
   muted: { ...shared.muted, margin: '0.4rem 0' },
   error: shared.error,
 
-  choiceRow: { ...shared.segments, marginBottom: '0.75rem' },
+  choiceRow: { ...shared.segments, flexWrap: 'wrap', marginBottom: '0.75rem' },
   choice: shared.segment,
   choiceActive: shared.segmentOn,
 

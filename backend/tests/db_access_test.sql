@@ -63,7 +63,9 @@ from unnest(array['sim_settings', 'bay_bookings', 'sim_combines', 'sim_tournamen
 
 select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_temp.try(who, null, format(verb, t)), 'denied')
 from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdie_events',
-                  'recruiting_settings', 'recruits', 'recruit_messages', 'recruit_drafts', 'ai_usage']) t,
+                  'recruiting_settings', 'recruits', 'recruit_messages', 'recruit_drafts', 'ai_usage',
+                  'coach_settings', 'prospects', 'prospect_results', 'prospect_rankings', 'prospect_decisions',
+                  'aid_awards', 'budget_items', 'coach_reports']) t,
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
 
 -- The fundraiser's tables, with the shapes backend/fundraiser.py writes

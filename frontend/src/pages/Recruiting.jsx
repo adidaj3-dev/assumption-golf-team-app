@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import LetDowns from '../components/LetDowns.jsx'
+import Prospects from '../components/Prospects.jsx'
 import RecruitDetail from '../components/RecruitDetail.jsx'
 import FactsForm from '../components/RecruitFactsForm.jsx'
 import RecruitingEmail from '../components/RecruitingEmail.jsx'
@@ -72,7 +73,8 @@ export default function Recruiting({ recruitId, go }) {
   const tabs = [
     { value: 'review', label: waiting ? `Review (${waiting})` : 'Review' },
     { value: 'recruits', label: 'Recruits' },
-    { value: 'rules', label: 'My rules' },
+    { value: 'prospects', label: 'Prospects' },
+    { value: 'rules', label: 'My\u00a0rules' },
     { value: 'setup', label: 'Setup' },
   ]
   return (
@@ -83,6 +85,7 @@ export default function Recruiting({ recruitId, go }) {
       {reading && <p style={ui.muted} role="status">Reading new emails. Each one takes a minute or two.</p>}
       {tab === 'review' && <Review data={data} open={open} run={run} onSetup={() => setTab('setup')} go={setInside} />}
       {tab === 'recruits' && <RecruitList recruits={data.recruits} open={open} onAdd={() => setInside('add')} />}
+      {tab === 'prospects' && <Prospects />}
       {tab === 'rules' && <RecruitingRules settings={data.settings} run={run} />}
       {tab === 'setup' && <RecruitingSetup data={data} run={run} />}
     </div>
