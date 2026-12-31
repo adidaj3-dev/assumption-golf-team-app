@@ -4574,3 +4574,14 @@ import recruiting  # noqa: E402
 
 app.include_router(recruiting.router)
 app.router.on_startup.append(recruiting.start_checking)
+
+# The assistant coach and the prospect list. The numbers need no AI. The written
+# reports stay off until the shared AI connection has a key.
+import assistant_coach  # noqa: E402
+import coach_ai  # noqa: E402
+import scouting  # noqa: E402
+
+app.include_router(assistant_coach.router)
+app.include_router(coach_ai.router)
+app.include_router(scouting.router)
+app.router.on_startup.append(coach_ai.start_writing)

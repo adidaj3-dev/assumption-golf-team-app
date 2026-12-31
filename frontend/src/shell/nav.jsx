@@ -1,3 +1,4 @@
+import AssistantCoach from '../pages/AssistantCoach.jsx'
 import BaySchedule from '../pages/BaySchedule.jsx'
 import CoachDashboard from '../pages/CoachDashboard.jsx'
 import CourseLibrary from '../pages/CourseLibrary.jsx'
@@ -142,6 +143,10 @@ export const SECTIONS = [
   {
     key: 'recruiting', label: 'Recruiting', photo: 'campus', icon: 'mail', group: 'Coach tools', roles: ['coach'], seasons: ALL,
     render: (p) => <Recruiting recruitId={p.params.recruit} go={p.go} />,
+  },
+  {
+    key: 'assistant', label: 'Assistant Coach', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'chart', group: 'Coach tools', roles: ['coach'], seasons: ALL,
+    render: (p) => <AssistantCoach onTeam={p.onTeam} />,
   },
   {
     key: 'team', label: 'Team & Live Rounds', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'people', group: 'Coach tools', roles: ['coach'], seasons: ALL,

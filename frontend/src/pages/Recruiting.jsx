@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
+import Prospects from '../components/Prospects.jsx'
 import RecruitDetail from '../components/RecruitDetail.jsx'
 import RecruitingRules from '../components/RecruitingRules.jsx'
 import RecruitingSetup from '../components/RecruitingSetup.jsx'
@@ -48,7 +49,8 @@ export default function Recruiting({ recruitId, go }) {
   const tabs = [
     { value: 'review', label: waiting ? `Review (${waiting})` : 'Review' },
     { value: 'recruits', label: 'Recruits' },
-    { value: 'rules', label: 'My rules' },
+    { value: 'prospects', label: 'Prospects' },
+    { value: 'rules', label: 'My\u00a0rules' },
     { value: 'setup', label: 'Setup' },
   ]
   return (
@@ -59,6 +61,7 @@ export default function Recruiting({ recruitId, go }) {
       {reading && <p style={ui.muted} role="status">Reading new emails. Each one takes a minute or two.</p>}
       {tab === 'review' && <Review data={data} open={open} run={run} onSetup={() => setTab('setup')} />}
       {tab === 'recruits' && <RecruitList recruits={data.recruits} open={open} />}
+      {tab === 'prospects' && <Prospects />}
       {tab === 'rules' && <RecruitingRules settings={data.settings} run={run} />}
       {tab === 'setup' && <RecruitingSetup data={data} run={run} />}
     </div>
