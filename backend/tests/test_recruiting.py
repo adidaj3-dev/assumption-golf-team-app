@@ -1,4 +1,4 @@
-"""The recruiting assistant, with Claude and Outlook played by stand-ins."""
+"""The recruiting assistant, with the AI and Outlook played by stand-ins."""
 import io
 import json
 import zipfile
@@ -8,6 +8,7 @@ import httpx
 import httpx2
 import pytest
 
+import ai as shared_ai
 import main
 import outlook
 import recruiting
@@ -48,7 +49,7 @@ def ai(monkeypatch):
 @pytest.fixture
 def inbox(db, monkeypatch):
     """Outlook, connected. Holds what arrives and records what is sent."""
-    box = {"new": [], "sent": [], "error": None}
+    box = {"new": [], "sent": [], "error": None, "filed": []}
     monkeypatch.setattr(outlook, "configured", lambda: True)
     monkeypatch.setattr(outlook, "new_messages", lambda cursor: (box["new"], "next"))
     monkeypatch.setattr(outlook, "attachments", lambda _id: ([], []))
@@ -57,9 +58,16 @@ def inbox(db, monkeypatch):
         if box["error"]:
             raise box["error"]
         box["sent"].append((outlook_id, text))
+
+    def file_away(ids):
+        if isinstance(box["filed"], Exception):
+            raise box["filed"]
+        box["filed"] += ids
+        return ids
     monkeypatch.setattr(outlook, "reply", reply)
+    monkeypatch.setattr(outlook, "file_away", file_away)
     db.add("recruiting_settings", {"id": 1, "paused": False, "criteria": None, "guidance": None, "signature": None,
-                                   "mail_cursor": None, "checked_at": None, "check_error": None})
+                                   "mail_cursor": None, "checked_at": None, "check_error": None, "filing_error": None})
     return box
 
 
@@ -231,7 +239,7 @@ def test_online_check(db, api, ai, inbox):
     recruiting.run_once()
     assert "It shows 78." in " ".join(only(db.tables["recruits"])["review_reasons"])
 
-    ai["checks"] = recruiting_ai.AiError("Too slow.")  # a check that fails doesn't stop the reply
+    ai["checks"] = shared_ai.AiError("Too slow.")  # a check that fails doesn't stop the reply
     ai["reading"] = reading(results=[{"tournament": "Other", "date": None, "scores": "70", "finish": None}])
     inbox["new"] = [email(2)]
     recruiting.run_once()
@@ -247,10 +255,134 @@ def test_promises_are_pointed_out(db, api, ai, inbox):
     assert recruiting._warnings("Thanks for writing. Good luck this spring!") == []
 
 
+def test_only_those_who_pass_are_searched_for(db, api, ai, inbox):
+    results = [{"tournament": "Pinebrook", "date": None, "scores": "70", "finish": None}]
+    for n, average in enumerate((88, 76, None), 1):
+        ai["reading"] = reading(scoring_average=average, results=results)
+        inbox["new"] = [email(n, from_email=f"{n}@example.com")]
+        recruiting.run_once()
+    assert "checks" not in [name for name, _ in ai["asked"]]
+
+    ai["checks"] = [{"claim": "a", "status": "different", "found": "It shows 78.", "source_url": "https://x.example"}]
+    close = next(r for r in db.tables["recruits"] if r["fit"] == "close")
+    after = api.post(f"/recruiting/recruits/{close['id']}/check-online").json()  # unless the coach asks
+    assert after["checks"] and any("It shows 78." in n for n in after["review_reasons"])
+
+
+# --- easy let-downs, approved as a group ---
+
+def test_let_downs_leave_out_anything_that_needs_a_look(db, api, ai, inbox):
+    cases = {"plain": {"questions": ["Any openings?"]}, "odd": {"concerns": ["Two different averages"]}, "good": {"scoring_average": 72}}
+    for n, (name, facts) in enumerate(cases.items(), 1):
+        ai["reading"] = reading(**{"scoring_average": 90, "full_name": name, **facts})
+        inbox["new"] = [email(n, from_email=f"{n}@example.com")]
+        recruiting.run_once()
+    ai["reading"], ai["reply"] = reading(scoring_average=90, full_name="promise"), "We can offer a scholarship."
+    inbox["new"] = [email(4, from_email="4@example.com")]
+    recruiting.run_once()
+    let_down = only(api.get("/recruiting/let-downs").json())
+    assert (let_down["name"], let_down["questions"], let_down["can_send"]) == ("plain", ["Any openings?"], True)
+    assert [r["full_name"] for r in api.get("/recruiting").json()["recruits"] if r["let_down"]] == ["plain"]
+
+
+def test_new_rules_do_not_turn_an_interested_reply_into_a_let_down(db, api, ai, inbox):
+    inbox["new"] = [email()]
+    recruiting.run_once()
+    strict = {**CRITERIA, "men": {**CRITERIA["men"], "scoring_meets": 65, "scoring_close": 66}}
+    api.put("/recruiting/settings", json={"criteria": strict})
+    assert only(db.tables["recruits"])["fit"] == "below"
+    assert api.get("/recruiting/let-downs").json() == []
+
+
+def test_answered_email_is_filed_away_and_a_better_golfer_comes_back(db, api, ai, inbox):
+    ai["reading"] = reading(scoring_average=90)
+    inbox["new"] = [email()]
+    recruiting.run_once()
+    recruiting.run_once()
+    assert inbox["filed"] == []  # not until it's answered
+    draft = only(db.tables["recruit_drafts"])
+    api.post(f"/recruiting/drafts/{draft['id']}/send", json={"body": draft["body"]})
+    recruiting.run_once()
+    recruiting.run_once()
+    assert inbox["filed"] == ["m1"] and only(db.tables["recruits"])["stage"] == "closed"
+
+    ai["reading"], inbox["new"] = reading(scoring_average=73), [email(2)]
+    recruiting.run_once()
+    recruit = only(db.tables["recruits"])
+    assert recruit["stage"] == "new" and "turned them down before" in recruit["review_reasons"][0]
+
+
+def test_no_permission_to_move_email_stops_nothing(db, api, ai, inbox):
+    inbox["new"], inbox["filed"] = [email()], outlook.NotAllowed("Ask IT.")
+    recruiting.run_once()
+    draft = only(db.tables["recruit_drafts"])
+    api.post(f"/recruiting/drafts/{draft['id']}/send", json={"body": "Hi"})
+    inbox["new"] = [email(2, from_email="b@example.com")]
+    recruiting.run_once()
+    status = api.get("/recruiting").json()["status"]
+    assert (status["filing_error"], status["check_error"]) == ("Ask IT.", None)
+    assert len(db.tables["recruits"]) == 2
+    inbox["filed"] = []
+    recruiting.run_once()
+    assert inbox["filed"] == ["m1"]
+    assert api.get("/recruiting").json()["status"]["filing_error"] is None
+
+
+# --- with no AI at all ---
+
+@pytest.fixture
+def no_ai(ai, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    return ai
+
+
+def test_everything_else_works_without_an_ai(db, api, no_ai, inbox):
+    inbox["new"] = [email(), email(2, from_email="b@example.com")]
+    recruiting.run_once()
+    page = api.get("/recruiting").json()
+    assert [m["status"] for m in page["inbox"]] == ["new", "new"] and page["status"]["check_error"] is None
+    assert not page["status"]["ai"]["configured"]
+
+    first, second = sorted(db.tables["recruit_messages"], key=lambda m: m["sent_at"])
+    assert api.get(f"/recruiting/emails/{first['id']}").json()["body"] == "Hi coach"
+    facts = {"full_name": "Owen Marsh", "team": "men", "email": "owen@example.com", "scoring_average": 88, "gpa": 3.5, "grad_year": 2028}
+    after = api.post(f"/recruiting/emails/{first['id']}/facts", json=facts).json()
+    assert after["fit"] == "below" and after["draft"]["body"].startswith("Hi Owen,")
+    assert api.post(f"/recruiting/emails/{first['id']}/facts", json=facts).status_code == 409
+    let_down = only(api.get("/recruiting/let-downs").json())
+    assert api.post(f"/recruiting/drafts/{let_down['id']}/send", json={"body": let_down["body"]}).status_code == 200
+    assert inbox["sent"] == [("m1", let_down["body"])]
+    assert api.delete(f"/recruiting/emails/{second['id']}").status_code == 200
+    assert api.post("/recruiting/samples").status_code == 409
+    assert no_ai["asked"] == []
+
+
+def test_a_second_email_typed_in_updates_the_same_recruit(db, api, no_ai, inbox):
+    api.post("/recruiting/recruits", json={"full_name": "Owen Marsh", "email": "Owen@example.com", "gpa": 3.5})
+    assert only(db.tables["recruits"])["fit"] == "unknown"
+    inbox["new"] = [email()]
+    recruiting.run_once()
+    message = only(db.tables["recruit_messages"])
+    after = api.post(f"/recruiting/emails/{message['id']}/facts", json={
+        "full_name": "Owen Marsh", "email": "owen@example.com", "team": "men", "scoring_average": 73, "grad_year": 2028}).json()
+    assert (only(db.tables["recruits"])["gpa"], after["fit"]) == (3.5, "meets")
+    assert "scoring_average" in after["coach_set"] and api.post("/recruiting/recruits", json={"full_name": " "}).status_code == 400
+
+
+@pytest.mark.parametrize("fit", ["meets", "close", "below", "unknown"])
+@pytest.mark.parametrize("writer", ["Owen Marsh", "Dana Marsh", None])
+def test_plain_replies(fit, writer):
+    recruit = {**reading(gpa=None).model_dump(), "fit": fit}
+    text = recruiting_ai.template_reply(recruit, {"from_name": writer}, "Coach")
+    assert text.startswith("Hi Dana," if writer == "Dana Marsh" else "Hi Owen,") and text.endswith("\n\nCoach")
+    assert ("about Owen" in text) == (writer == "Dana Marsh")
+    assert recruiting._warnings(text) == [] and "None" not in text
+
+
 # --- when things go wrong ---
 
 def test_bad_email_is_given_up_on_after_three_tries(db, api, ai, inbox):
-    ai["reading"] = recruiting_ai.AiError("No good.")
+    ai["reading"] = shared_ai.AiError("No good.")
     inbox["new"] = [email()]
     for _ in range(5):
         recruiting.run_once()
@@ -263,7 +395,7 @@ def test_bad_email_is_given_up_on_after_three_tries(db, api, ai, inbox):
 
 
 def test_outage_does_not_use_up_tries(db, api, ai, inbox):
-    ai["reading"] = recruiting_ai.AiDown("Claude is down.")
+    ai["reading"] = shared_ai.AiDown("Claude is down.")
     inbox["new"] = [email()]
     for _ in range(5):
         recruiting.run_once()
@@ -349,16 +481,17 @@ def test_saving_rules_regrades_everyone(db, api, ai, inbox):
 # --- the Claude calls themselves, against a pretend Claude server ---
 
 @pytest.fixture
-def claude(monkeypatch):
+def claude(db, monkeypatch):
     calls, answers = [], []
 
     def handle(request):
         calls.append(json.loads(request.content))
         return httpx2.Response(200, json={
-            "id": "msg", "type": "message", "role": "assistant", "model": recruiting_ai.MODEL,
-            "usage": {"input_tokens": 1, "output_tokens": 1}, "stop_sequence": None, **answers.pop(0)})
+            "id": "msg", "type": "message", "role": "assistant", "model": calls[-1]["model"],
+            "usage": {"input_tokens": 1000, "output_tokens": 200}, "stop_sequence": None, **answers.pop(0)})
     http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handle))
-    monkeypatch.setattr(recruiting_ai, "_client", lambda: anthropic.Anthropic(api_key="test", http_client=http, max_retries=0))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(shared_ai, "_client", lambda: anthropic.Anthropic(api_key="test", http_client=http, max_retries=0))
     return calls, answers
 
 
@@ -371,11 +504,12 @@ def test_reading_call(claude):
     assert calls[0]["output_config"]["format"]["type"] == "json_schema" and calls[0]["output_config"]["effort"] == "medium"
     assert "document" in [b["type"] for b in calls[0]["messages"][0]["content"]]
     assert "tools" not in calls[0]
+    assert calls[0]["model"] == "claude-haiku-5-5" and "fallbacks" not in calls[0]
 
 
 def test_cut_off_answer_is_an_error(claude):
     claude[1].append({"stop_reason": "max_tokens", "content": [{"type": "text", "text": '{"kind": "rec'}]})
-    with pytest.raises(recruiting_ai.AiError):
+    with pytest.raises(shared_ai.AiError):
         recruiting_ai.read_email(email(), [])
 
 
@@ -388,19 +522,20 @@ def test_online_check_needs_a_real_page(claude):
             {"type": "web_search_result", "url": page, "title": "Results", "encrypted_content": "x", "page_age": None}]},
     ]
     findings = [
-        {"claim": "a", "status": "confirmed", "found": "Yes", "source_url": page},
-        {"claim": "b", "status": "confirmed", "found": "Yes", "source_url": "https://made-up.example/x"},
-        {"claim": "c", "status": "different", "found": "No", "source_url": "https://golf.example"},
-        {"claim": "d", "status": "not_found", "found": "Nothing", "source_url": None},
+        {"claim": "a", "status": "confirmed", "same_person": "Class of 2028", "found": "Yes", "source_url": page},
+        {"claim": "b", "status": "confirmed", "same_person": "Class of 2028", "found": "Yes", "source_url": "https://made-up.example/x"},
+        {"claim": "c", "status": "different", "same_person": "Fernwick MA", "found": "No", "source_url": "https://golf.example"},
+        {"claim": "d", "status": "not_found", "found": "Nothing", "source_url": None, "same_person": None},
+        {"claim": "e", "status": "confirmed", "same_person": None, "found": "Same name", "source_url": page},
     ]
     answers += [
         {"stop_reason": "pause_turn", "content": search},
         {"stop_reason": "tool_use", "content": [
-            {"type": "tool_use", "id": "t1", "name": "save_findings", "input": {"findings": findings}}]},
+            {"type": "tool_use", "id": "t1", "name": "save_answer", "input": {"findings": findings}}]},
     ]
     recruit = {**reading().model_dump(), "results": [], "rankings": [], "gpa": 3.6, "phone": "555-0142"}
     found = recruiting_ai.check_online(recruit)
-    assert [f["status"] for f in found] == ["confirmed", "not_found", "not_found", "not_found"]
+    assert [f["status"] for f in found] == ["confirmed", "not_found", "not_found", "not_found", "not_found"]
     assert "555-0142" not in json.dumps(calls[0]) and "3.6" not in json.dumps(calls[0]["messages"])
 
 
@@ -472,3 +607,19 @@ def test_reply(graph, answer, error):
     with pytest.raises(outlook.OutlookError) as caught:
         outlook.reply("A", "Hello")
     assert type(caught.value) is error
+
+
+def test_filing_away(graph):
+    seen, routes = graph
+    routes.update({
+        "/move": httpx.Response(201, json={}),
+        "childFolders": httpx.Response(200, json={"value": []}),
+        "/mailFolders?": httpx.Response(200, json={"value": []}),
+        "/mailFolders": httpx.Response(201, json={"id": "NEW"}),
+    })
+    assert outlook.file_away(["A", "B"]) == ["A", "B"]
+    assert json.loads(seen[-1].content) == {"destinationId": "NEW"} and "/messages/B/move" in str(seen[-1].url)
+    assert outlook.file_away([]) == []
+    routes["/move"] = httpx.Response(403)
+    with pytest.raises(outlook.NotAllowed):
+        outlook.file_away(["A"])
