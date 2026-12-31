@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { shared } from '../ui.js'
-import { useForm, useSaving } from './fundraiserUi.jsx'
+import { useSaving } from './fundraiserUi.jsx'
+import FactsForm from './RecruitFactsForm.jsx'
 import { Fit, showDate, showHandicap, STAGES, TEAM } from './recruitingUi.jsx'
-import { Field, FormActions, ui } from './scheduleUi.jsx'
+import { Field, ui } from './scheduleUi.jsx'
 
 const CHECK = { confirmed: 'Confirmed', different: 'Different', not_found: 'Not found' }
 
@@ -57,11 +58,15 @@ export default function RecruitDetail({ id, onBack }) {
 
           <Reply key={`${data.draft?.id} ${data.draft?.status}`} recruit={data} send={send} />
           {editing
-            ? <FactsForm recruit={data} send={send} onDone={() => setEditing(false)} />
+            ? (
+              <FactsForm recruit={data} title="Change facts" note="What you change here stays, even if a later email says something else."
+                onCancel={() => setEditing(false)}
+                onSave={async (body) => { if (await send(`/recruits/${id}`, { method: 'PATCH', body })) setEditing(false) }} />
+            )
             : <Facts recruit={data} onEdit={() => setEditing(true)} />}
-          <Checks recruit={data} />
+          <Checks recruit={data} send={send} />
 
-          <h3 style={ui.sectionTitle}>Emails</h3>
+          {data.messages.length > 0 && <h3 style={ui.sectionTitle}>Emails</h3>}
           {[...data.messages].reverse().map((m) => (
             <details key={m.id} style={shared.row}>
               <summary style={{ cursor: 'pointer' }}>
@@ -107,14 +112,16 @@ function Reply({ recruit, send }) {
   const rewriteForm = (
     <details style={{ marginTop: '1rem' }}>
       <summary style={{ cursor: 'pointer', fontWeight: 650 }}>{draft ? 'Have it written again' : 'Draft a reply'}</summary>
-      <Field label="Tell it what to change or say (optional)">
-        <textarea rows={2} maxLength={2000} style={ui.input} value={note} onChange={(e) => setNote(e.target.value)}
-          placeholder="Ask about their spring schedule, and keep it shorter" />
-      </Field>
+      {recruit.ai ? (
+        <Field label="Tell it what to change or say (optional)">
+          <textarea rows={2} maxLength={2000} style={ui.input} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Ask about their spring schedule, and keep it shorter" />
+        </Field>
+      ) : <p style={ui.muted}>No AI is connected, so this starts you off with a plain reply to edit.</p>}
       <button style={{ ...shared.small, marginTop: '0.6rem' }} disabled={saving} onClick={rewrite}>{saving ? 'Working…' : 'Write it'}</button>
     </details>
   )
-  if (!draft) return rewriteForm
+  if (!draft) return recruit.messages.some((m) => m.direction === 'in') ? rewriteForm : null
 
   const canSend = recruit.is_sample || draft.by_outlook
   async function copy() {
@@ -177,39 +184,8 @@ function Facts({ recruit: r, onEdit }) {
   )
 }
 
-const TEXT = [['full_name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['high_school', 'High school'], ['hometown', 'Hometown'],
-  ['intended_major', 'Major'], ['test_scores', 'Test scores'], ['current_college', 'College now, if a transfer'], ['coach_notes', 'My notes']]
-const NUMBERS = [['grad_year', 'Class of', 1], ['scoring_average', 'Scoring average', 0.01], ['handicap', 'Handicap (plus is negative)', 0.1],
-  ['gpa', 'GPA', 0.01], ['gpa_scale', 'GPA is out of', 0.1]]
-
-function FactsForm({ recruit, send, onDone }) {
-  const { form, bind } = useForm(recruit)
+function Checks({ recruit: r, send }) {
   const [saving, run] = useSaving()
-  async function submit(e) {
-    e.preventDefault()
-    const body = { team: form.team || null, stage: form.stage }
-    for (const [field] of TEXT) body[field] = form[field] || (field === 'full_name' ? '' : null)
-    for (const [field] of NUMBERS) body[field] = form[field] === '' || form[field] == null ? null : Number(form[field])
-    if (await run(() => send(`/recruits/${recruit.id}`, { method: 'PATCH', body }))) onDone()
-  }
-  return (
-    <form onSubmit={submit}>
-      <h3 style={ui.sectionTitle}>Change facts</h3>
-      <p style={ui.muted}>What you change here stays, even if a later email says something else.</p>
-      <div style={ui.pair}>
-        <Field label="Stage"><select {...bind('stage')}>{STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Field>
-        <Field label="Team"><select {...bind('team')}><option value="">Not known</option><option value="men">Men</option><option value="women">Women</option></select></Field>
-        {NUMBERS.map(([field, label, step]) => <Field key={field} label={label}><input type="number" step={step} {...bind(field)} /></Field>)}
-      </div>
-      {TEXT.map(([field, label]) => (
-        <Field key={field} label={label}>{field === 'coach_notes' ? <textarea rows={3} maxLength={4000} {...bind(field)} /> : <input maxLength={300} {...bind(field)} />}</Field>
-      ))}
-      <FormActions saving={saving} saveLabel="Save" onCancel={onDone} />
-    </form>
-  )
-}
-
-function Checks({ recruit: r }) {
   if (r.results.length + r.rankings.length === 0) return null
   return (
     <>
@@ -221,6 +197,11 @@ function Checks({ recruit: r }) {
         </div>
       ))}
       {r.rankings.map((k) => <p key={k.source} style={{ margin: '0.3rem 0' }}>{k.source}: {k.rank}</p>)}
+      {r.can_check_online && (
+        <button style={shared.small} disabled={saving} onClick={() => run(() => send(`/recruits/${r.id}/check-online`, { method: 'POST' }))}>
+          {saving ? 'Searching. This can take two minutes…' : r.checks.length > 0 ? 'Check online again' : 'Check these online'}
+        </button>
+      )}
       {r.checks.length > 0 && (
         <>
           <h3 style={ui.sectionTitle}>What public pages say</h3>
@@ -228,7 +209,7 @@ function Checks({ recruit: r }) {
           {r.checks.map((c, i) => (
             <div key={i} style={ui.card}>
               <div style={ui.cardTop}><span style={ui.cardName}>{c.claim}</span><span style={ui.finish}>{CHECK[c.status]}</span></div>
-              <div style={ui.cardMeta}>{c.found}</div>
+              <div style={ui.cardMeta}>{c.found}{c.same_person && ` Same golfer because: ${c.same_person}`}</div>
               {c.source_url && <a href={c.source_url} target="_blank" rel="noopener noreferrer">See the page</a>}
             </div>
           ))}

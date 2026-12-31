@@ -1,7 +1,8 @@
 """The coach's Outlook mailbox, through Microsoft Graph.
 
 Needs two permissions from the school's IT department, limited to this one
-mailbox: Mail.Read and Mail.Send. RECRUITING.md has the exact request. Until
+mailbox: Mail.ReadWrite and Mail.Send. With Mail.Read in place of the first,
+everything works except filing answered emails away. RECRUITING.md has the exact request. Until
 the four settings below exist, configured() is False and nothing here runs.
 
 It only looks in one folder (OUTLOOK_FOLDER, "Recruiting" unless changed), so
@@ -27,6 +28,10 @@ class OutlookError(Exception):
     """Something went wrong that the coach should hear about, in plain words."""
 
 
+class NotAllowed(OutlookError):
+    """IT hasn't given the app permission to move email."""
+
+
 class MaybeSent(OutlookError):
     """Outlook never confirmed, so the email may or may not have gone out."""
 
@@ -37,6 +42,10 @@ def configured() -> bool:
 
 def folder_name() -> str:
     return os.environ.get("OUTLOOK_FOLDER") or "Recruiting"
+
+
+def done_folder_name() -> str:
+    return os.environ.get("OUTLOOK_DONE_FOLDER") or "Recruiting - answered"
 
 
 def _client() -> httpx.Client:
@@ -75,7 +84,7 @@ def _headers(client: httpx.Client) -> dict:
 def _get(client: httpx.Client, url: str, **params) -> httpx.Response:
     answer = client.get(url, headers=_headers(client), params=params or None)
     if answer.status_code in (401, 403):
-        raise OutlookError("Outlook refused access to the mailbox. Ask IT to check the app's Mail.Read permission.")
+        raise OutlookError("Outlook refused access to the mailbox. Ask IT to check the app's Mail.ReadWrite permission.")
     return answer
 
 
@@ -85,15 +94,20 @@ def _json(answer: httpx.Response) -> dict:
     return answer.json()
 
 
-def _folder_id(client: httpx.Client) -> str:
-    name = folder_name()
-    if name.lower() == "inbox":
-        return "inbox"
+def _find_folder(client: httpx.Client, name: str) -> str | None:
     wanted = f"displayName eq '{name.replace(chr(39), chr(39) * 2)}'"
     for place in ("mailFolders", "mailFolders/inbox/childFolders"):
         found = _json(_get(client, f"{_mailbox()}/{place}", **{"$filter": wanted}))["value"]
         if found:
             return found[0]["id"]
+    return None
+
+
+def _folder_id(client: httpx.Client) -> str:
+    name = folder_name()
+    found = "inbox" if name.lower() == "inbox" else _find_folder(client, name)
+    if found:
+        return found
     raise OutlookError(f'There is no folder called "{name}" in Outlook yet. Make one and it will be picked up.')
 
 
@@ -160,6 +174,35 @@ def attachments(outlook_id: str) -> tuple[list, list]:
                 continue
             files.append((a["name"], a.get("contentType") or "", answer.content))
     return files, skipped
+
+
+def file_away(outlook_ids: list) -> list:
+    """Moves answered emails out of the way, into a folder of their own. Nothing
+    is deleted, so any of them can be dragged back. Returns the ones that are
+    dealt with; the rest can be tried again."""
+    if not outlook_ids:
+        return []
+    done = []
+    with _client() as client:
+        folder = _find_folder(client, done_folder_name())
+        if not folder:
+            answer = _post(client, f"{_mailbox()}/mailFolders", {"displayName": done_folder_name()})
+            if answer.status_code != 201:
+                raise OutlookError(f"Outlook wouldn't make a folder for answered emails ({answer.status_code}).")
+            folder = answer.json()["id"]
+        for outlook_id in outlook_ids:
+            answer = _post(client, f"{_mailbox()}/messages/{quote(outlook_id)}/move", {"destinationId": folder})
+            if answer.status_code in (201, 404):  # 404: the coach already moved or deleted it for good
+                done.append(outlook_id)
+    return done
+
+
+def _post(client: httpx.Client, url: str, body: dict) -> httpx.Response:
+    answer = client.post(url, headers=_headers(client), json=body)
+    if answer.status_code in (401, 403):
+        raise NotAllowed("Answered emails stay in your Recruiting folder, because IT hasn't allowed the app to move "
+                         "email. Ask them for Mail.ReadWrite in place of Mail.Read.")
+    return answer
 
 
 def reply(outlook_id: str, text: str):

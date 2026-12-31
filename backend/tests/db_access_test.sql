@@ -63,7 +63,7 @@ from unnest(array['sim_settings', 'bay_bookings', 'sim_combines', 'sim_tournamen
 
 select pg_temp.expect(who || ' cannot touch ' || t || ' (' || verb || ')', pg_temp.try(who, null, format(verb, t)), 'denied')
 from unnest(array['campaigns', 'campaign_people', 'donations', 'pledges', 'birdie_events',
-                  'recruiting_settings', 'recruits', 'recruit_messages', 'recruit_drafts',
+                  'recruiting_settings', 'recruits', 'recruit_messages', 'recruit_drafts', 'ai_usage',
                   'coach_settings', 'prospects', 'prospect_results', 'prospect_rankings', 'prospect_decisions',
                   'aid_awards', 'budget_items', 'coach_reports']) t,
      unnest(array['select 1 from %s', 'delete from %s']) verb, unnest(array['anon', 'authenticated']) who;
@@ -106,6 +106,9 @@ do $$ begin
     insert into recruiting_settings (id) values (2);
     raise exception 'FAIL: a second settings row was saved';
 exception when check_violation then null; end $$;
+
+-- An AI call's cost, with the shape backend/ai.py writes
+insert into ai_usage (job, model, tokens_in, tokens_out, searches, cost) values ('read_email', 'm', 1000, 200, 0, 0.0002);
 
 -- The one sim bay
 insert into bay_bookings (starts_at, ends_at) values ('2027-01-12 18:00-05', '2027-01-12 20:00-05'), ('2027-01-12 20:00-05', '2027-01-12 21:00-05');

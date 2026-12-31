@@ -2,12 +2,17 @@
 and leaves a reply for the coach to approve.
 
 What happens to each email, in order:
-  1. Claude reads it and pulls out the facts             (recruiting_ai.read_email)
+  1. The AI reads it and pulls out the facts             (recruiting_ai.read_email)
   2. The facts go on the recruit's record                (_save_facts)
   3. The coach's rules are applied, by plain arithmetic  (judge)
-  4. Claude checks results on public web pages           (recruiting_ai.check_online)
-  5. Claude drafts a reply                               (recruiting_ai.draft_reply)
+  4. Only for those who pass, the AI checks their
+     results on public web pages                         (recruiting_ai.check_online)
+  5. The AI drafts a reply                               (recruiting_ai.draft_reply)
   6. The coach reads it, changes it, and presses Send    (send_draft)
+  7. The answered email is filed away in Outlook         (_file_away)
+
+With no AI connected, the coach types the facts in (enter_facts), step 4 is
+skipped, and step 5 starts from a plain template. Everything else is the same.
 
 Three rules everything here follows:
   1. Nothing is sent unless the coach presses Send on that exact reply.
@@ -25,6 +30,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+import ai
 import main
 import outlook
 import recruiting_ai
@@ -183,12 +189,15 @@ def _find_recruit(message: dict, reading, facts: dict) -> Optional[dict]:
     matching conversation or email address counts: a shared name doesn't."""
     if message["recruit_id"]:  # a second try at the same email
         return _one("recruits", message["recruit_id"])
+    return _known_sender(message, facts.get("email") or (message["from_email"] if reading.kind == "recruit" else None))
+
+
+def _known_sender(message: dict, address: Optional[str]) -> Optional[dict]:
     if message["conversation_id"]:
         earlier = (_table("recruit_messages").select("recruit_id").eq("conversation_id", message["conversation_id"])
                    .not_.is_("recruit_id", "null").limit(1).execute().data)
         if earlier:
             return _one("recruits", earlier[0]["recruit_id"])
-    address = facts.get("email") or (message["from_email"] if reading.kind == "recruit" else None)
     if address:
         found = (_table("recruits").select("*").eq("email", address)
                  .eq("is_sample", message["is_sample"]).limit(1).execute().data)
@@ -202,6 +211,19 @@ def _add_new(old: list, new: list, key) -> list:
     merged = {key(item): item for item in old}
     merged.update({key(item): item for item in new})
     return list(merged.values())
+
+
+def _add_recruit(**facts) -> tuple[dict, list]:
+    """A new record, and what to tell the coach about it."""
+    # Every column is set, so the record reads the same here as from the database.
+    recruit = {**dict.fromkeys(FACTS), "id": str(uuid4()), "coach_set": [], "checks": [], "checked_at": None,
+               "results": [], "rankings": [], "links": [], "summary": None, "fit": "unknown", "fit_reasons": [],
+               "review_reasons": [], "stage": "new", "coach_notes": None, "is_sample": False,
+               "created_at": _now().isoformat(), "updated_at": _now().isoformat(), **facts}
+    _table("recruits").insert(recruit).execute()
+    same_name = (_table("recruits").select("id").eq("full_name", recruit["full_name"])
+                 .eq("is_sample", recruit["is_sample"]).neq("id", recruit["id"]).limit(1).execute().data)
+    return recruit, ["Someone with the same name is already on your list"] if same_name else []
 
 
 def _save_facts(message: dict, reading) -> tuple[dict, list, bool]:
@@ -226,18 +248,13 @@ def _save_facts(message: dict, reading) -> tuple[dict, list, bool]:
         _table("recruits").update(changes).eq("id", recruit["id"]).execute()
     else:
         changes.setdefault("full_name", f"Unknown ({message['from_name'] or message['from_email'] or 'no sender'})")
-        # Every column is set, so the record reads the same here as from the database.
-        recruit = {**dict.fromkeys(FACTS), "id": str(uuid4()), "coach_set": [], "checks": [], "checked_at": None,
-                   "fit": "unknown", "fit_reasons": [], "review_reasons": [], "stage": "new", "coach_notes": None,
-                   "is_sample": message["is_sample"], "created_at": _now().isoformat(), **changes}
-        _table("recruits").insert(recruit).execute()
-        same_name = (_table("recruits").select("id").eq("full_name", recruit["full_name"])
-                     .eq("is_sample", message["is_sample"]).neq("id", recruit["id"]).limit(1).execute().data)
-        if same_name:
-            notes.append("Someone with the same name is already on your list")
+        recruit, same_name = _add_recruit(is_sample=message["is_sample"], **changes)
+        notes += same_name
     _table("recruit_messages").update({"recruit_id": recruit["id"]}).eq("id", message["id"]).execute()
-    new_claims = any(claims[k] and claims[k] != before[k] for k in claims)
-    return {**recruit, **changes}, notes, new_claims
+    saved = {**recruit, **changes}
+    has_claims = bool(claims["results"] or claims["rankings"])
+    new_claims = not saved["checked_at"] or any(claims[k] != before[k] for k in claims)
+    return saved, notes, has_claims and new_claims
 
 
 def _process(message: dict):
@@ -265,35 +282,45 @@ def _process(message: dict):
     if len(message["body"] or "") >= MAX_BODY:
         notes.append("The email was very long, so only the first part was read")
 
+    settings = _settings()
     changes = {}
-    if new_claims:
+    changes["fit"], changes["fit_reasons"] = judge(recruit, settings["criteria"] or PLACEHOLDER)
+    if changes["fit"] == "close":
+        notes.append("Close to your standard, so it's your call")
+    if recruit["stage"] == "closed" and changes["fit"] in ("meets", "close"):
+        notes.insert(0, "You turned them down before, and they look better now")
+        changes["stage"] = "new"
+    if changes["fit"] == "meets" and new_claims:  # searching costs the most, so only for those who pass
         try:
-            changes = {"checks": recruiting_ai.check_online(recruit), "checked_at": _now().isoformat()}
-        except recruiting_ai.AiError as e:
+            changes.update(checks=recruiting_ai.check_online(recruit), checked_at=_now().isoformat())
+        except ai.AiError as e:
             notes.append(f"The online check didn't finish. {e}")
     recruit.update(changes)
-    notes += [f"Online check: {c['claim']}. {c['found']}" for c in recruit["checks"] if c["status"] == "different"]
+    notes += _differences(recruit)
+    notes += [ASKS + q for q in reading.questions]
+    _answer(message, recruit, settings, notes, reading.questions)
+    _table("recruits").update({**changes, "review_reasons": notes}).eq("id", recruit["id"]).execute()
+    _finish(message, "done")
 
-    settings = _settings()
-    recruit["fit"], recruit["fit_reasons"] = judge(recruit, settings["criteria"] or PLACEHOLDER)
-    if recruit["fit"] == "close":
-        notes.append("Close to your standard, so it's your call")
-    notes += [f"They ask: {q}" for q in reading.questions]
 
+ASKS = "They ask: "
+
+
+def _differences(recruit: dict) -> list:
+    return [f"Online check: {c['claim']}. {c['found']}" for c in recruit["checks"] if c["status"] == "different"]
+
+
+def _answer(message: dict, recruit: dict, settings: dict, notes: list, questions: list):
+    """Leaves a reply for the coach, or adds to `notes` why there isn't one."""
     if recruit["current_college"]:
         notes.insert(0, f"Enrolled at {recruit['current_college']}. Check with compliance and the transfer portal before "
                         "you answer. No reply was drafted")
     elif NO_REPLY.search(message["reply_to"] or "") or not message["reply_to"]:
         notes.insert(0, "This came from an address that can't take a reply. No reply was drafted")
     else:
-        problem = _write_draft(recruit, message, settings, reading.questions)
+        problem = _write_draft(recruit, message, settings, questions)
         if problem:
             notes.insert(0, problem)
-
-    _table("recruits").update({
-        **changes, "fit": recruit["fit"], "fit_reasons": recruit["fit_reasons"], "review_reasons": notes,
-    }).eq("id", recruit["id"]).execute()
-    _finish(message, "done")
 
 
 # An email with everything personal taken out.
@@ -312,14 +339,17 @@ def _write_draft(recruit: dict, message: dict, settings: dict, questions: list, 
             .in_("status", ["sending", "unsure"]).limit(1).execute().data)
     if busy:
         return "Sort out the last reply first: Outlook never confirmed it. Then write a new one"
-    history = [m for m in _messages(recruit["id"]) if m["id"] != message["id"] and m["sent_at"] < message["sent_at"]]
-    body = recruiting_ai.draft_reply(recruit, message, history, settings["guidance"], questions, note)
-    if settings["signature"]:
-        body = f"{body}\n\n{settings['signature']}"
+    if ai.configured():
+        history = [m for m in _messages(recruit["id"]) if m["id"] != message["id"] and m["sent_at"] < message["sent_at"]]
+        body = recruiting_ai.draft_reply(recruit, message, history, settings["guidance"], questions, note)
+        if settings["signature"]:
+            body = f"{body}\n\n{settings['signature']}"
+    else:
+        body = recruiting_ai.template_reply(recruit, message, settings["signature"])
     (_table("recruit_drafts").update({"status": "discarded"})
      .eq("recruit_id", recruit["id"]).eq("status", "waiting").execute())
     _table("recruit_drafts").insert({
-        "recruit_id": recruit["id"], "message_id": message["id"], "body": body, "warnings": _warnings(body),
+        "recruit_id": recruit["id"], "message_id": message["id"], "body": body, "warnings": _warnings(body), "fit": recruit["fit"],
         "status": "waiting", "is_sample": recruit["is_sample"], "created_at": _now().isoformat(),
     }).execute()
     return None
@@ -359,7 +389,7 @@ def _add_message(has_files: bool = False, **fields):
     _table("recruit_messages").insert({
         "id": str(uuid4()), "recruit_id": None, "direction": "in", "status": "new", "attempts": 0, "error": None,
         "outlook_id": None, "conversation_id": None, "is_sample": False, "attachments": ["(not opened yet)"] if has_files else [],
-        "status_at": _now().isoformat(), **fields,
+        "status_at": _now().isoformat(), "filing": None, **fields,
     }).execute()
 
 
@@ -392,13 +422,13 @@ def _read_next() -> bool:
         return True
     try:
         _process(message)
-    except recruiting_ai.AiDown:
-        # Not this email's fault, so it doesn't use up a try. It waits until Claude is back.
+    except ai.AiDown:
+        # Not this email's fault, so it doesn't use up a try. It waits until the AI is back.
         _finish(message, "new", attempts=message["attempts"])
         raise
     except Exception as e:
         log.exception("Couldn't read recruiting email %s", message["id"])
-        known = isinstance(e, (recruiting_ai.AiError, outlook.OutlookError))
+        known = isinstance(e, (ai.AiError, outlook.OutlookError))
         why = str(e) if known else "Something went wrong while reading this email."
         _finish(message, "failed" if attempts >= MAX_ATTEMPTS else "new", error=why)
         return attempts >= MAX_ATTEMPTS  # otherwise wait for the next round before trying again
@@ -421,22 +451,39 @@ def run_once():
             except Exception:
                 log.exception("Couldn't check Outlook")
                 problem = "Couldn't reach Outlook. It will be tried again."
+            _file_away()
         try:
-            while _read_next():
+            while ai.configured() and _read_next():
                 if _settings()["paused"]:
                     break
-        except recruiting_ai.AiDown as e:
+        except ai.AiDown as e:
             problem = str(e)
-        if _reads_today() >= MAX_READS_A_DAY:
+        if ai.configured() and _reads_today() >= MAX_READS_A_DAY:
             problem = problem or f"Today's limit of {MAX_READS_A_DAY} emails is reached. The rest will be read tomorrow."
         _save_settings(checked_at=_now().isoformat(), check_error=problem)
     finally:
         _working.release()
 
 
+def _file_away():
+    """Moves answered emails out of the coach's recruiting folder."""
+    waiting = (_table("recruit_messages").select("id, outlook_id").eq("filing", "waiting").order("sent_at").order("id")
+               .limit(50).execute().data)
+    problem = None
+    try:
+        for outlook_id in outlook.file_away([m["outlook_id"] for m in waiting]):
+            _table("recruit_messages").update({"filing": "done"}).eq("outlook_id", outlook_id).execute()
+    except outlook.OutlookError as e:
+        problem = str(e)
+    except Exception:
+        log.exception("Couldn't file away answered emails")
+        problem = "Couldn't move answered emails in Outlook. It will be tried again."
+    _save_settings(filing_error=problem)
+
+
 def start_checking():
-    """Runs for as long as the server does. Does nothing until there is a Claude key."""
-    if not recruiting_ai.configured():
+    """Runs for as long as the server does. Does nothing until there is an AI or a mailbox."""
+    if not (ai.configured() or outlook.configured()):
         return
 
     def loop():
@@ -466,11 +513,13 @@ def overview():
         lambda: _table("recruit_drafts").select("id, recruit_id, status")
         .in_("status", ["waiting", "sending", "unsure"]).order("id"))
     status_of = {d["recruit_id"]: d["status"] for d in open_drafts}
+    let_downs = {d["recruit_id"] for d in _let_downs()}
     inbox = main._fetch_all(
         lambda: _table("recruit_messages").select("id, from_name, from_email, subject, sent_at, status, error")
         .in_("status", ["new", "reading", "failed", "ignored"]).order("sent_at", desc=True).order("id"))
     return {
-        "recruits": [{**r, "draft_status": status_of.get(r["id"])} for r in _everything("recruits")],
+        "recruits": [{**r, "draft_status": status_of.get(r["id"]), "let_down": r["id"] in let_downs}
+                     for r in _everything("recruits")],
         "inbox": inbox,
         "settings": {
             "criteria": settings["criteria"] or PLACEHOLDER, "is_placeholder": not settings["criteria"],
@@ -478,9 +527,41 @@ def overview():
         },
         "status": {
             "paused": settings["paused"], "checked_at": settings["checked_at"], "check_error": settings["check_error"],
-            "claude": recruiting_ai.configured(), "outlook": outlook.configured(), "folder": outlook.folder_name(),
+            "filing_error": settings["filing_error"], "ai": ai.status(), "outlook": outlook.configured(),
+            "folder": outlook.folder_name(), "done_folder": outlook.done_folder_name(),
         },
     }
+
+
+def _let_downs() -> list:
+    """Replies to people below the standard that are safe to approve as a group:
+    nothing about the email needs a look, and nothing in the reply could sound
+    like a promise. Anyone else goes through the normal list. The reply itself
+    has to be a let-down too: saving new rules can turn a "meets" into a "below"
+    after an interested reply was written."""
+    drafts = main._fetch_all(lambda: _table("recruit_drafts").select("*").eq("status", "waiting").eq("fit", "below")
+                             .order("created_at").order("id"))
+    below = {r["id"]: r for r in main._fetch_all(
+        lambda: _table("recruits").select("id, full_name, fit_reasons, review_reasons").eq("fit", "below").order("id"))}
+    return [{**d, "recruit": below[d["recruit_id"]]} for d in drafts if d["recruit_id"] in below and not d["warnings"]
+            and all(n.startswith(ASKS) for n in below[d["recruit_id"]]["review_reasons"])]
+
+
+@router.get("/let-downs")
+def let_downs():
+    """The group, with every word that would be sent. The coach's page sends each
+    one through send_draft, so each is still exactly what the coach approved."""
+    found = []
+    for d in _let_downs():
+        message = _one("recruit_messages", d["message_id"])
+        recruit = d["recruit"]
+        found.append({
+            "id": d["id"], "recruit_id": d["recruit_id"], "name": recruit["full_name"], "body": d["body"],
+            "to": message["reply_to"], "fit_reasons": recruit["fit_reasons"], "is_sample": d["is_sample"],
+            "questions": [n.removeprefix(ASKS) for n in recruit["review_reasons"]],
+            "can_send": d["is_sample"] or bool(message["outlook_id"]) and outlook.configured(),
+        })
+    return found
 
 
 @router.get("/recruits/{recruit_id}")
@@ -493,7 +574,8 @@ def recruit_detail(recruit_id: UUID):
         answering = next(m for m in messages if m["id"] == draft["message_id"])
         draft.update(to=answering["reply_to"], subject=_reply_subject(answering),
                      by_outlook=bool(answering["outlook_id"]) and outlook.configured())
-    return {**_one("recruits", recruit_id), "messages": messages, "draft": draft}
+    return {**_one("recruits", recruit_id), "messages": messages, "draft": draft, "ai": ai.configured(),
+            "can_check_online": ai.configured() and ai.can_search()}
 
 
 def _reply_subject(message: dict) -> str:
@@ -543,6 +625,52 @@ def save_recruit(recruit_id: UUID, body: RecruitIn):
     return recruit_detail(recruit_id)
 
 
+class NewRecruitIn(RecruitIn):
+    full_name: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+def _typed(body: RecruitIn) -> dict:
+    """What the coach filled in. Blanks are left out."""
+    typed = {k: v.strip() if isinstance(v, str) else v for k, v in body.model_dump(exclude_unset=True).items()}
+    typed = {k: v for k, v in typed.items() if v not in (None, "")}
+    if "full_name" not in typed:
+        raise HTTPException(400, "The name can't be blank")
+    if "email" in typed:
+        typed["email"] = typed["email"].lower()
+    return typed
+
+
+def _judged(facts: dict) -> dict:
+    fit, reasons = judge({**dict.fromkeys(FACTS), **facts}, _settings()["criteria"] or PLACEHOLDER)
+    return {"fit": fit, "fit_reasons": reasons}
+
+
+@router.post("/recruits")
+def add_recruit(body: NewRecruitIn):
+    """Someone the coach met or heard about. No email and no AI needed."""
+    typed = _typed(body)
+    recruit, notes = _add_recruit(**typed, **_judged(typed), coach_set=sorted(set(typed) & set(FACTS)))
+    if notes:
+        _table("recruits").update({"review_reasons": notes}).eq("id", recruit["id"]).execute()
+    return recruit_detail(recruit["id"])
+
+
+@router.post("/recruits/{recruit_id}/check-online")
+def check_recruit_online(recruit_id: UUID):
+    """For someone close, or added by hand: those aren't searched for unless the coach asks."""
+    recruit = _one("recruits", recruit_id)
+    if not (recruit["results"] or recruit["rankings"]):
+        raise HTTPException(400, "They haven't given any results or rankings to check")
+    try:
+        recruit["checks"] = recruiting_ai.check_online(recruit)
+    except ai.AiError as e:
+        raise HTTPException(502, str(e))
+    notes = [n for n in recruit["review_reasons"] if not n.startswith("Online check: ")] + _differences(recruit)
+    _table("recruits").update({"checks": recruit["checks"], "checked_at": _now().isoformat(), "review_reasons": notes}
+                              ).eq("id", str(recruit_id)).execute()
+    return recruit_detail(recruit_id)
+
+
 @router.post("/recruits/{recruit_id}/reviewed")
 def mark_reviewed(recruit_id: UUID):
     _table("recruits").update({"review_reasons": []}).eq("id", str(recruit_id)).execute()
@@ -575,7 +703,7 @@ def new_draft(recruit_id: UUID, body: NoteIn):
         raise HTTPException(400, "That email has no address to answer")
     try:
         problem = _write_draft(recruit, received[-1], _settings(), [], body.note.strip())
-    except recruiting_ai.AiError as e:
+    except ai.AiError as e:
         raise HTTPException(502, str(e))
     if problem:
         raise HTTPException(409, problem)
@@ -616,14 +744,15 @@ def pause(body: PauseIn):
 @router.post("/check")
 def check_now():
     """Doesn't wait for the answer: reading an email takes a minute or two."""
-    _needs_claude()
+    if not outlook.configured():
+        _needs_ai()
     _wake.set()
     return {"started": True}
 
 
-def _needs_claude():
-    if not recruiting_ai.configured():
-        raise HTTPException(409, "Add the Claude API key on Railway first. RECRUITING.md has the steps.")
+def _needs_ai():
+    if not ai.configured():
+        raise HTTPException(409, ai.setup_problem())
 
 
 # --- emails ---
@@ -637,13 +766,50 @@ class EmailIn(BaseModel):
 
 @router.post("/emails")
 def paste_email(body: EmailIn):
-    """An email the coach copies in by hand, for before Outlook is connected."""
-    _needs_claude()
+    """An email the coach copies in by hand, for before Outlook is connected.
+    With no AI it waits for the coach to type in the facts."""
     address = body.from_email.strip().lower()
     _add_message(from_name=body.from_name.strip() or None, from_email=address, reply_to=address,
                  subject=body.subject.strip() or None, body=body.body, sent_at=_now().isoformat())
     _wake.set()
     return overview()
+
+
+@router.get("/emails/{message_id}")
+def read_waiting_email(message_id: UUID):
+    return _one("recruit_messages", message_id)
+
+
+@router.post("/emails/{message_id}/facts")
+def enter_facts(message_id: UUID, body: NewRecruitIn):
+    """The coach reads an email and types the facts in, in place of the AI."""
+    typed = _typed(body)
+    taken = (_table("recruit_messages").update({"status": "reading", "status_at": _now().isoformat()})
+             .eq("id", str(message_id)).in_("status", ["new", "failed"]).execute().data)
+    if not taken:
+        raise HTTPException(409, "That email was already dealt with. Reload the page.")
+    message = taken[0]
+    try:
+        recruit, notes = _known_sender(message, typed.get("email")), []
+        if recruit:
+            changes = {**typed, **_judged({**recruit, **typed}), "updated_at": _now().isoformat(),
+                       "coach_set": sorted({*recruit["coach_set"], *(set(typed) & set(FACTS))})}
+            _table("recruits").update(changes).eq("id", recruit["id"]).execute()
+            recruit = {**recruit, **changes}
+        else:
+            recruit, notes = _add_recruit(**typed, **_judged(typed), is_sample=message["is_sample"],
+                                          coach_set=sorted(set(typed) & set(FACTS)))
+        _table("recruit_messages").update({"recruit_id": recruit["id"]}).eq("id", message["id"]).execute()
+        try:
+            _answer(message, recruit, _settings(), notes, [])
+        except ai.AiError as e:
+            notes.insert(0, f"No reply was drafted. {e}")
+        _table("recruits").update({"review_reasons": notes}).eq("id", recruit["id"]).execute()
+    except Exception:
+        _finish(message, "failed", error="Something went wrong while saving this. Try again.")
+        raise
+    _finish(message, "done")
+    return recruit_detail(recruit["id"])
 
 
 @router.post("/emails/{message_id}/retry")
@@ -660,7 +826,7 @@ def retry_email(message_id: UUID):
 def dismiss_email(message_id: UUID):
     """Clears an email off the list. The row stays, empty, so it isn't read again."""
     message = _one("recruit_messages", message_id)
-    if message["status"] not in ("failed", "ignored"):
+    if message["status"] == "reading" or message["status"] == "new" and ai.configured():
         raise HTTPException(409, "That email is still being read")
     _finish(message, "done", **EMPTY)
     return overview()
@@ -669,7 +835,7 @@ def dismiss_email(message_id: UUID):
 @router.post("/samples")
 def add_samples():
     """Made-up emails, read by the real assistant. Their replies never leave the app."""
-    _needs_claude()
+    _needs_ai()
     remove_samples()
     for m in recruiting_samples.emails():
         _add_message(**m, is_sample=True)
@@ -740,7 +906,13 @@ def _sent(draft_id: UUID, was: list, draft: dict, message: dict, text: str, **ch
         "attachments": [], "is_sample": draft["is_sample"],
     }).execute()
     _table("recruits").update({"review_reasons": []}).eq("id", draft["recruit_id"]).execute()  # answered
-    _table("recruits").update({"stage": "contacted"}).eq("id", draft["recruit_id"]).in_("stage", ["new", "watching"]).execute()
+    turned_down = _one("recruits", draft["recruit_id"])["fit"] == "below"
+    (_table("recruits").update({"stage": "closed" if turned_down else "contacted"})
+     .eq("id", draft["recruit_id"]).in_("stage", ["new", "watching"]).execute())
+    # Outlook files these away on the next check, so a slow mailbox can't hold up the button.
+    (_table("recruit_messages").update({"filing": "waiting"}).eq("recruit_id", draft["recruit_id"]).eq("direction", "in")
+     .eq("status", "done").not_.is_("outlook_id", "null").is_("filing", "null").lte("sent_at", message["sent_at"]).execute())
+    _wake.set()
     return recruit_detail(draft["recruit_id"])
 
 

@@ -1021,6 +1021,34 @@ alter table recruit_drafts enable row level security;
 revoke all on recruiting_settings, recruits, recruit_messages, recruit_drafts from anon, authenticated;
 grant all on recruiting_settings, recruits, recruit_messages, recruit_drafts to service_role;
 
+-- ---------------------------------------------------------------------------
+-- What every AI call cost, so all of them together stop at one monthly limit
+-- (backend/ai.py). Only the kind of work is kept here, never what was said.
+-- ---------------------------------------------------------------------------
+create table if not exists ai_usage (
+    id bigint generated always as identity primary key,
+    created_at timestamptz not null default now(),
+    job text not null,              -- such as read_email
+    model text not null,
+    tokens_in int not null default 0,
+    tokens_out int not null default 0,
+    searches int not null default 0,
+    cost numeric(12,6) not null check (cost >= 0)       -- dollars
+);
+create index if not exists ai_usage_created_idx on ai_usage (created_at);
+
+alter table ai_usage enable row level security;
+revoke all on ai_usage from anon, authenticated;
+grant all on ai_usage to service_role;
+
+-- Answered emails are moved out of the way in Outlook
+alter table recruit_messages add column if not exists filing text check (filing in ('waiting', 'done'));
+create index if not exists recruit_messages_filing_idx on recruit_messages (filing) where filing = 'waiting';
+alter table recruiting_settings add column if not exists filing_error text;
+
+-- How the recruit compared with the rules when the reply was written
+alter table recruit_drafts add column if not exists fit text check (fit in ('meets', 'close', 'below', 'unknown'));
+
 
 -- ---------------------------------------------------------------------------
 -- Assistant coach: prospects, aid, budget and reports
