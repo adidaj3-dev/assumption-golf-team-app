@@ -389,7 +389,7 @@ giving link, deadline and Athletics' approval are in, and the sample numbers are
 
 ## Coach: recruiting
 
-**Coach tools > Recruiting** has four tabs. **Review** holds replies waiting for you and anything to look at,
+**Coach tools > Recruiting** has four tabs. **Review** holds replies waiting for you, with kind declines grouped to send together,
 **Recruits** lists everyone by graduation year, **My rules** has your standards and what replies should say, and
 **Setup** shows what is connected. No email is sent until you press **Send** on that reply.
 [RECRUITING.md](RECRUITING.md) has the setup steps and how it works.
