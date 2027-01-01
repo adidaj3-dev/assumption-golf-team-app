@@ -207,7 +207,9 @@ function CombinesTab({ api, playerId }) {
             <div style={ui.rowSub}>
               {c.category} · {c.attempts_count} attempt{c.attempts_count === 1 ? '' : 's'} · best {c.best}
               <br />
-              {c.benchmarks.map((b) => `${b.level} ${b.range}`).join(' · ')}
+              {c.level_points != null
+                ? `${c.level_points} level points · ${c.level}`
+                : c.benchmarks.map((b) => `${b.level} ${b.range}`).join(' · ')}
             </div>
           </div>
           <div style={ui.rowValue}>{c.average} / {c.max_points}</div>

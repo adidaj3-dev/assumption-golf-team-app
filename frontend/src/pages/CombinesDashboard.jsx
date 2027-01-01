@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
 import { shared } from '../ui.js'
+import CombineTargets, { LevelLine } from '../components/CombineTargets.jsx'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -82,14 +83,13 @@ export default function CombinesDashboard({ onBack }) {
                         <Stat label="Average" value={`${c.average} / ${c.max_points}`} />
                         <Stat label="Best" value={`${c.best} / ${c.max_points}`} />
                       </div>
-                      <div style={styles.benchmarkTier}>{benchmarkTierLabel(c.average, c.benchmarks)}</div>
+                      <LevelLine result={c}>{triesNote(c)}</LevelLine>
+                      {!c.standards && <div style={styles.benchmarkTier}>{benchmarkTierLabel(c.average, c.benchmarks)}</div>}
                     </>
                   )}
 
-                  <div style={styles.benchmarkList}>
-                    {c.benchmarks.map((b) => (
-                      <span key={b.level} style={styles.benchmarkChip}>{b.level}: {b.range}</span>
-                    ))}
+                  <div style={styles.targets}>
+                    <CombineTargets combine={c} team={selectedPlayer.team} />
                   </div>
                 </div>
               ))}
@@ -107,7 +107,7 @@ export default function CombinesDashboard({ onBack }) {
     <div style={styles.page}>
       {onBack && <button style={styles.linkBtn} onClick={onBack}>← Back to stats</button>}
       <h2>Combine Stats</h2>
-      <p style={styles.subtitle}>Tap a player to see all their combine results vs. D1/PGA benchmarks</p>
+      <p style={styles.subtitle}>Tap a player to see all their combine results next to D3, D2, D1 and Tour scores</p>
 
       {players.map((p) => (
         <button key={p.id} style={styles.playerCard} onClick={() => openPlayer(p)}>
@@ -125,6 +125,13 @@ function Stat({ label, value }) {
       <div style={styles.statLabel}>{label}</div>
     </div>
   )
+}
+
+// A level needs a full set of tries; until then it is only a first look.
+function triesNote({ recent_count: n, tries_for_a_level: needed }) {
+  return n < needed
+    ? `From ${n} of the ${needed} tries a level needs`
+    : `Average of the last ${n} tries`
 }
 
 // Finds the highest benchmark tier whose range the average meets or exceeds
@@ -153,15 +160,7 @@ const styles = {
   statValue: { ...shared.statValue, fontSize: '1.3rem' },
   statLabel: shared.statLabel,
   benchmarkTier: { marginTop: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: colors.primary },
-  benchmarkList: { display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' },
-  benchmarkChip: {
-    fontSize: '0.75rem',
-    background: 'white',
-    border: '1px solid #ddd',
-    borderRadius: '1rem',
-    padding: '0.2rem 0.6rem',
-    color: '#555',
-  },
+  targets: { marginTop: '0.6rem' },
   linkBtn: shared.back,
   error: shared.error,
 }

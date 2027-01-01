@@ -171,7 +171,7 @@ export default function Stats({ player }) {
         </button>
         <button style={styles.navBtn} onClick={() => setView('combines')}>
           <div style={styles.navBtnTitle}>Combine Stats</div>
-          <div style={styles.navBtnSub}>Every player vs. D1/PGA benchmarks</div>
+          <div style={styles.navBtnSub}>Every player next to D3, D2, D1 and Tour scores</div>
         </button>
         <button style={styles.navBtn} onClick={() => setView('roster')}>
           <div style={styles.navBtnTitle}>Team Roster</div>

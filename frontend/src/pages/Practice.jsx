@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient.js'
 import { colors } from '../theme.js'
 import Drills from './Drills.jsx'
 import { shared } from '../ui.js'
+import CombineTargets, { LevelLine } from '../components/CombineTargets.jsx'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 
@@ -146,14 +147,10 @@ function Combines({ player, combine, onTeam }) {
           <div style={styles.scoreValue}>{result.total_points} / {result.max_points}</div>
           <div style={styles.scoreLabel}>{unitLabel}</div>
         </div>
+        <LevelLine result={result}>This is one try. Your level is the average of your last 5.</LevelLine>
 
-        <h3 style={styles.sectionTitle}>Benchmarks</h3>
-        {selected.benchmarks.map((b) => (
-          <div key={b.level} style={styles.benchmarkRow}>
-            <span>{b.level}</span>
-            <span>{b.range} {isLadder ? '' : 'pts'}</span>
-          </div>
-        ))}
+        <h3 style={styles.sectionTitle}>Average score for each level</h3>
+        <CombineTargets combine={result} team={targetPlayer.team} unit={isLadder ? '' : ' pts'} />
 
         <button style={styles.button} onClick={() => setView('list')}>Done</button>
       </div>
@@ -254,13 +251,8 @@ function Combines({ player, combine, onTeam }) {
           ))
         )}
 
-        <h3 style={styles.sectionTitle}>Benchmarks</h3>
-        {selected.benchmarks.map((b) => (
-          <div key={b.level} style={styles.benchmarkRow}>
-            <span>{b.level}</span>
-            <span>{b.range}{isLadder ? '' : ' pts'}</span>
-          </div>
-        ))}
+        <h3 style={styles.sectionTitle}>Average score for each level</h3>
+        <CombineTargets combine={selected} team={targetPlayer.team} unit={isLadder ? '' : ' pts'} />
 
         <button style={styles.button} onClick={startCombine}>Start Combine</button>
       </div>
@@ -320,11 +312,6 @@ const styles = {
     borderBottom: '1px solid #eee',
   },
   scoringPoints: { fontWeight: 600, color: colors.primary },
-  benchmarkRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    padding: '0.4rem 0',
-  },
   button: shared.primary,
   linkBtn: shared.back,
   topRow: {

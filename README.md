@@ -192,6 +192,13 @@ A combine is a scored practice test with college and tour numbers to compare aga
 | Mid Irons / Woods | College Combine (6-Iron & 4-Iron), Fairway Finder Challenge |
 | Any Club | Trajectory Triathlon Combine |
 
+Each combine shows the average score it takes to make a D3, D2 or D1 team, to make the lineup, and the Tour
+average, for men or women. Your score also becomes **level points** that mean the same on every combine: 40 makes a
+D3 team, 50 a D3 lineup, 60 and 70 are D2, 80 and 90 are D1, and 100 is the Tour average. Your level is the average
+of your last 5 tries. Pressure Ladder shows its targets but gives no level points, because five distances are too few
+to tell levels apart. Speed + Accuracy Ladder, Tournament Putting Challenge and Trajectory Triathlon still show their
+older targets. The college scores are estimates worked out from Tour and handicap results.
+
 To compare anyone on the team with those numbers, open **My Stats > Combine Stats**.
 
 ## Drills
