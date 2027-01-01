@@ -412,12 +412,12 @@ team would save in the year they arrive.
 
 - **Team**: each player's scoring, how often they count, how many strokes they are worth, and what next year's
   team looks like after the seniors leave.
-- **Aid**: what a year would cost a family, and how much athletic aid is used each year. It is for planning. The
-  financial aid office gives the official figure.
+- **Aid**: how much athletic aid is used and left each year. What a family would pay stays "Not known yet" until you
+  enter the merit and need-based aid the school gives them. The financial aid office gives the official figure.
 - **Budget**: planned and real costs by kind and by tournament.
 - **Reports**: written advice each Monday, and answers to your questions. This part needs an AI connected, and
   players' names are never sent to it.
-- **Setup**: your aid budget, players wanted in each class, the cost of a year and merit levels. Start here.
+- **Setup**: the athletic aid you can give, players wanted in each class, and the cost of a year. Start here.
 
 # Reference
 

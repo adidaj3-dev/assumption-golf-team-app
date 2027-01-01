@@ -1079,7 +1079,7 @@ create table if not exists prospects (
     scoring_average numeric(5,2),       -- typed or imported, used until there are results
     status text not null default 'new' check (status in ('new', 'yes', 'maybe', 'no')),
     notes text,
-    need_aid numeric(10,2),             -- the family's own estimate for one year
+    need_aid numeric(10,2),             -- merit and need-based aid for one year, once the school says
     athletic_aid numeric(10,2),         -- what the coach is thinking of, for one year
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()

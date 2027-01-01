@@ -5,7 +5,7 @@ import { money, numberOrNull, QuoteLines, schoolYear, YearField, yearName } from
 import { useForm, useSaving } from './fundraiserUi.jsx'
 import { Field, FormActions, ui } from './scheduleUi.jsx'
 
-const BLANK = { gpa: '', merit: '', need_aid: '', athletic_aid: '' }
+const BLANK = { need_aid: '', athletic_aid: '' }
 
 // What a year costs a family, and what athletic aid is already spoken for.
 export default function AidPlanner({ team, run }) {
@@ -20,8 +20,7 @@ export default function AidPlanner({ team, run }) {
   async function work(e) {
     e.preventDefault()
     const body = {
-      team, year: form.year, gpa: numberOrNull(form.gpa), merit: numberOrNull(form.merit),
-      need_aid: Number(form.need_aid || 0), athletic_aid: Number(form.athletic_aid || 0),
+      team, year: form.year, need_aid: numberOrNull(form.need_aid), athletic_aid: Number(form.athletic_aid || 0),
     }
     const answer = await once(() => run(() => api('/assistant/aid/quote', { method: 'POST', body })))
     if (answer) setQuote(answer)
@@ -36,19 +35,17 @@ export default function AidPlanner({ team, run }) {
   const number = { type: 'number', inputMode: 'decimal', min: 0, step: 'any' }
   return (
     <>
-      <h3 style={ui.sectionTitle}>What would a family pay?</h3>
+      <h3 style={ui.sectionTitle}>Try an athletic aid offer</h3>
       <form onSubmit={work}>
         <div style={ui.pair}>
           <YearField label="School year" value={form.year} onChange={(year) => set({ year })} />
-          <Field label="GPA"><input {...number} max={5} {...bind('gpa')} /></Field>
-          <Field label="Need-based aid"><input {...number} {...bind('need_aid')} placeholder="If known" /></Field>
           <Field label="Athletic aid"><input {...number} {...bind('athletic_aid')} /></Field>
         </div>
-        <Field label="Merit award, if you know it"><input {...number} {...bind('merit')} placeholder="Otherwise worked out from the GPA" /></Field>
+        <Field label="Merit and need-based aid, from the school"><input {...number} {...bind('need_aid')} placeholder="Leave empty until they tell you" /></Field>
         <button style={shared.primary} disabled={saving}>Work it out</button>
       </form>
       {quote && <QuoteLines quote={quote} />}
-      <p style={ui.muted}>For planning only. The official figure comes from the financial aid office, so don't quote this one to a family.</p>
+      <p style={ui.muted}>For planning only. The financial aid office gives a family its official figure.</p>
 
       <h3 style={ui.sectionTitle}>Athletic aid by year</h3>
       {!page && <p style={ui.muted}>Loading…</p>}
