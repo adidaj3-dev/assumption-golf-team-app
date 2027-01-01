@@ -110,7 +110,7 @@ def with_numbers(prospects: list) -> list:
             p["strokes_saved"] = round(worth[known], 1)
         p["ranking"] = _climb(rankings.get(p["id"], []))
         p["contact"] = CONTACT.get(p["kind"])
-        p["aid"] = quote(QuoteIn(team=p["team"], year=start, gpa=p["gpa"], need_aid=p["need_aid"] or 0,
+        p["aid"] = quote(QuoteIn(team=p["team"], year=start, need_aid=p["need_aid"],
                                  athletic_aid=p["athletic_aid"] or 0), s, awards)
         p["strokes_per_1000"] = (round(1000 * p["strokes_saved"] / p["athletic_aid"], 2)
                                  if p["athletic_aid"] and p["strokes_saved"] is not None else None)

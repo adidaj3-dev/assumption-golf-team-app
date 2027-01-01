@@ -65,11 +65,6 @@ class TeamSettings(BaseModel):
     junior_strokes: float = Field(default=0, ge=0, le=15)                          # added to junior scores
 
 
-class MeritLevel(BaseModel):
-    gpa_min: float = Field(ge=0, le=5)
-    amount: float = Field(ge=0, le=200_000)
-
-
 class Settings(BaseModel):
     """The starting values are public: Assumption's published 2027-28 cost for a
     new student living on campus, its rise from the year before, and the NCAA
@@ -79,7 +74,6 @@ class Settings(BaseModel):
     cost: float = Field(default=78_650, gt=0, le=500_000)
     cost_year: int = Field(default=2027, ge=2020, le=2050)
     cost_growth: float = Field(default=3.7, ge=0, le=20)        # percent a year
-    merit: list[MeritLevel] = Field(default=[], max_length=12)
 
 
 def settings() -> Settings:
@@ -290,33 +284,25 @@ def cost_in(s: Settings, year: int) -> float:
     return s.cost * (1 + s.cost_growth / 100) ** (year - s.cost_year)
 
 
-def merit_for(s: Settings, gpa: Optional[float]) -> Optional[float]:
-    """None when it can't be known: no levels entered yet, or no GPA."""
-    if gpa is None or not s.merit:
-        return None
-    return max((m.amount for m in s.merit if gpa >= m.gpa_min), default=0)
-
-
 class QuoteIn(BaseModel):
     team: Team
     year: int = Field(ge=2020, le=2050)
-    gpa: Optional[float] = Field(default=None, ge=0, le=5)
-    merit: Optional[float] = Field(default=None, ge=0, le=500_000)      # typed in: used instead of the levels
-    need_aid: float = Field(default=0, ge=0, le=500_000)
+    need_aid: Optional[float] = Field(default=None, ge=0, le=500_000)   # merit and need together, once the school says
     athletic_aid: float = Field(default=0, ge=0, le=500_000)
 
 
 def quote(q: QuoteIn, s: Settings, awards: list) -> dict:
+    """What a family pays is None until the school gives its merit and need-based
+    aid. Without it the number would be far too high, and look real."""
     cost = cost_in(s, q.year)
-    merit = q.merit if q.merit is not None else merit_for(s, q.gpa)
     used = sum(a["amount"] for a in awards if a["team"] == q.team and a["first_year"] <= q.year <= a["last_year"])
     rules = getattr(s, q.team)
     left = None if rules.athletic_budget is None else rules.athletic_budget - used - q.athletic_aid
-    family = cost - (merit or 0) - q.need_aid - q.athletic_aid
+    family = cost - (q.need_aid or 0) - q.athletic_aid
     return {
-        "year_name": year_name(q.year), "cost": round(cost), "merit": merit, "merit_known": merit is not None,
+        "year_name": year_name(q.year), "cost": round(cost),
         "need_aid": q.need_aid, "athletic_aid": q.athletic_aid,
-        "family_pays": round(max(0, family)), "over_cost": family < 0,
+        "family_pays": None if q.need_aid is None else round(max(0, family)), "over_cost": family < 0,
         "budget_left": None if left is None else round(left),
         "scholarships_used": round((used + q.athletic_aid) / cost, 2), "scholarship_limit": rules.scholarship_limit,
     }

@@ -35,9 +35,8 @@ export function YearField({ label, value, onChange, from = 0, count = 6 }) {
 export function QuoteLines({ quote: q }) {
   const rows = [
     ['Cost of attendance', money(q.cost)],
-    ['Merit', q.merit_known ? `− ${money(q.merit)}` : 'Not known yet'],
-    ['Need-based aid', `− ${money(q.need_aid)}`],
     ['Athletic aid', `− ${money(q.athletic_aid)}`],
+    ['Merit and need aid', q.need_aid == null ? 'Not known yet' : `− ${money(q.need_aid)}`],
   ]
   return (
     <div style={ui.card}>
@@ -45,9 +44,9 @@ export function QuoteLines({ quote: q }) {
         <div key={label} style={{ ...ui.cardTop, padding: '0.2rem 0' }}><span>{label}</span><span>{value}</span></div>
       ))}
       <div style={{ ...ui.cardTop, marginTop: '0.4rem', paddingTop: '0.6rem', borderTop: '1px solid #c9d1d9' }}>
-        <span style={ui.cardName}>Family pays, {q.year_name}</span><span style={ui.finish}>{money(q.family_pays)}</span>
+        <span style={ui.cardName}>Family pays, {q.year_name}</span><span style={ui.finish}>{q.family_pays == null ? 'Not known yet' : money(q.family_pays)}</span>
       </div>
-      {!q.merit_known && <div style={ui.cardMeta}>Merit isn't taken off. It needs a GPA, and your merit levels under Assistant Coach &gt; Setup.</div>}
+      {q.family_pays == null && <div style={ui.cardMeta}>The school works this out after the family files. Enter its merit and need-based aid when you hear.</div>}
       {q.over_cost && <div style={{ ...ui.cardMeta, fontWeight: 650 }}>This is more aid than the full cost.</div>}
       {q.budget_left != null && (
         <div style={{ ...ui.cardMeta, fontWeight: q.budget_left < 0 ? 650 : 400 }}>

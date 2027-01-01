@@ -36,9 +36,9 @@ export default function ProspectForm({ initial, run, onSaved, onCancel }) {
         <Field label="Scoring average"><input {...number} min={55} max={130} {...bind('scoring_average')} placeholder="74.5" /></Field>
         <Field label="GPA"><input {...number} max={5} {...bind('gpa')} /></Field>
         <Field label="Hometown"><input maxLength={120} {...bind('hometown')} placeholder="City, state" /></Field>
-        <Field label="Need-based aid a year"><input {...number} {...bind('need_aid')} placeholder="If you know it" /></Field>
         <Field label="Athletic aid in mind"><input {...number} {...bind('athletic_aid')} /></Field>
       </div>
+      <Field label="Merit and need-based aid, from the school"><input {...number} {...bind('need_aid')} placeholder="Leave empty until they tell you" /></Field>
       <Field label="School"><input maxLength={120} {...bind('school')} /></Field>
       <Field label="Link"><input type="url" pattern="https?://.*" maxLength={500} {...bind('link')} placeholder="https://" /></Field>
       <Field label="Your notes"><textarea rows={4} maxLength={5000} {...bind('notes')} /></Field>

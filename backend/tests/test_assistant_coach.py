@@ -92,18 +92,20 @@ def save_settings(api, **changes):
 
 
 def test_what_a_family_pays(db, api):
-    limits = {"athletic_budget": 50_000, "scholarship_limit": 3.6}
-    save_settings(api, cost=80_000, cost_year=2027, cost_growth=5, men=limits,
-                  merit=[{"gpa_min": 3.0, "amount": 20_000}, {"gpa_min": 3.5, "amount": 30_000}])
+    save_settings(api, cost=80_000, cost_year=2027, cost_growth=5, men={"athletic_budget": 50_000, "scholarship_limit": 3.6})
     api.post("/assistant/aid/awards", json={"team": "men", "name": "A", "amount": 12_000, "first_year": 2026, "last_year": 2028})
-    quote = api.post("/assistant/aid/quote", json={"team": "men", "year": 2028, "gpa": 3.6, "need_aid": 5_000, "athletic_aid": 10_000}).json()
-    assert (quote["cost"], quote["merit"], quote["family_pays"], quote["budget_left"]) == (84_000, 30_000, 39_000, 28_000)
+    quote = api.post("/assistant/aid/quote", json={"team": "men", "year": 2028, "need_aid": 35_000, "athletic_aid": 10_000}).json()
+    assert (quote["cost"], quote["family_pays"], quote["budget_left"]) == (84_000, 39_000, 28_000)
     assert quote["scholarships_used"] == 0.26
 
 
-def test_merit_is_unknown_until_the_levels_are_entered(db, api):
-    quote = api.post("/assistant/aid/quote", json={"team": "women", "year": 2027, "gpa": 3.9}).json()
-    assert quote["merit_known"] is False and quote["family_pays"] == 78_650 and quote["budget_left"] is None
+def test_no_family_cost_until_the_school_gives_its_aid(db, api):
+    asked = {"team": "men", "year": 2027, "athletic_aid": 10_000}
+    save_settings(api, men={"athletic_budget": 50_000, "scholarship_limit": 3.6})
+    quote = api.post("/assistant/aid/quote", json=asked).json()
+    assert quote["family_pays"] is None and quote["budget_left"] == 40_000
+    none = api.post("/assistant/aid/quote", json={**asked, "need_aid": 0}).json()
+    assert none["family_pays"] == 68_650  # the school said no other aid, which isn't the same as not knowing
 
 
 def test_an_award_cannot_end_before_it_starts(db, api):

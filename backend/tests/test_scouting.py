@@ -100,6 +100,12 @@ def test_junior_scores_can_be_marked_up(db, api):
     assert add(api, kind="transfer", scoring_average=74)["average"] == 2
 
 
+def test_a_prospect_has_no_family_cost_until_the_school_says(db, api):
+    p = add(api, gpa=3.9, athletic_aid=10_000)
+    assert p["aid"]["family_pays"] is None and p["aid"]["athletic_aid"] == 10_000
+    assert add(api, full_name="Ben Ito", athletic_aid=10_000, need_aid=30_000)["aid"]["family_pays"] > 0
+
+
 def test_value_for_the_aid(db, api):
     add_team(db)
     p = add(api, scoring_average=73, athletic_aid=10_000)
