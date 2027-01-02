@@ -192,6 +192,8 @@ function RoundsTab({ api, playerId, onOpen }) {
   )
 }
 
+const scored = (test, value) => `${test.signed && value > 0 ? '+' : ''}${value}`
+
 function CombinesTab({ api, playerId }) {
   const { data, error } = useLoad(api, `/players/${playerId}/combines/summary`)
   if (!data) return <Pending error={error} />
@@ -205,12 +207,12 @@ function CombinesTab({ api, playerId }) {
           <div>
             <div style={ui.rowTitle}>{c.name}</div>
             <div style={ui.rowSub}>
-              {c.category} · {c.attempts_count} attempt{c.attempts_count === 1 ? '' : 's'} · best {c.best}
+              {c.category} · {c.attempts_count} attempt{c.attempts_count === 1 ? '' : 's'} · best {scored(c, c.best)}
               <br />
               {c.level_points != null && `${c.level_points} level points · ${c.level}`}
             </div>
           </div>
-          <div style={ui.rowValue}>{c.average} / {c.max_points}</div>
+          <div style={{ ...ui.rowValue, textAlign: 'right' }}>{scored(c, c.average)}<div style={ui.rowSub}>{c.max_points ? `of ${c.max_points}` : c.unit}</div></div>
         </div>
       ))}
     </div>

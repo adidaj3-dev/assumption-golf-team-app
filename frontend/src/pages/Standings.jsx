@@ -26,7 +26,7 @@ const SECTIONS = [
   {
     key: 'combine',
     title: 'Skills Test Standings',
-    subtitle: 'Average result on the 13 tests your team started with',
+    subtitle: 'Average level on every skills test done. 100 is the Tour average',
     endpoint: '/combine-standings',
     hasTiers: true,
   },
@@ -122,16 +122,16 @@ function Board({ section, team }) {
   if (entries.length === 0) return <p style={styles.muted}>No players assigned to this team yet.</p>
 
   return entries.map((e) => {
-    const value = section.hasTiers ? e.combine_score_pct : e.scoring_avg_to_par
+    const value = section.hasTiers ? e.level_points : e.scoring_avg_to_par
     return (
       <div key={e.player_id} style={{ ...styles.row, ...tierRowStyle(e.tier) }}>
         <div style={{ ...styles.rankBadge, ...tierBadgeStyle(e.tier) }}>{e.rank}</div>
         <div style={styles.nameCol}>
           <div style={styles.name}>{e.full_name}</div>
-          {e.tier && <div style={styles.tierLabel}>{e.tier}</div>}
+          {e.tier && <div style={styles.tierLabel}>{e.tier}{e.tests_done ? ` · ${e.tests_done} ${e.tests_done === 1 ? 'test' : 'tests'}` : ''}</div>}
         </div>
         <div style={styles.avgCol}>
-          {value == null ? '—' : section.hasTiers ? `${value}%` : formatToPar(value)}
+          {value == null ? '—' : section.hasTiers ? value : formatToPar(value)}
         </div>
       </div>
     )

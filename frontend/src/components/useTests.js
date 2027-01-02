@@ -3,10 +3,11 @@ import { api } from '../api.js'
 
 // All the tests and sets, the team, and the results of whoever is picked.
 // A player starts as themselves. The coach picks someone first.
-export function useTests(player, onTeam) {
+// `start` opens on someone else.
+export function useTests(player, onTeam, start) {
   const [program, setProgram] = useState(null)
   const [players, setPlayers] = useState([])
-  const [who, setWho] = useState(player.role === 'coach' ? null : player.id)
+  const [who, setWho] = useState(start || (player.role === 'coach' ? null : player.id))
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState(null)
   const wanted = useRef(who)

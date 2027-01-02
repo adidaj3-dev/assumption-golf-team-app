@@ -28,11 +28,12 @@ export function TestRow({ test, mine, onOpen }) {
 }
 
 // One test: how to do it, what each level scores, and the player's own results.
-// `tests` comes from useTests. `practice` hides the results, since nothing is saved.
-export default function TestPage({ test, tests, player, practice, branded, onBack, onStart }) {
+// `tests` comes from useTests. `official` is for the Pre22ure sets: it has no everyday results
+// and is only taken on a test day. `practice` saves nothing.
+export default function TestPage({ test, tests, player, practice, official, branded, onBack, onStart }) {
   const { players, who, pick, progress, reload } = tests
   const [error, setError] = useState(null)
-  const mine = practice ? null : progress?.tests[test.slug]
+  const mine = practice || official ? null : progress?.tests[test.slug]
   const tries = test.skill === 'Playing tests' ? 'rounds' : 'tries'
 
   async function remove(result) {
@@ -58,6 +59,7 @@ export default function TestPage({ test, tests, player, practice, branded, onBac
         <ol>{test.steps.map((s) => <li key={s}>{s}</li>)}</ol>
         <h3>Score</h3>
         <p>{test.scoring}</p>
+        {official && <p className="note">This one counts on a test day only, with one try. Get ready for it on the Practice tab.</p>}
         {onStart && (
           <>
             {practice && <p className="note">Practice only. Your score shows at the end, then it's gone.</p>}
@@ -68,10 +70,10 @@ export default function TestPage({ test, tests, player, practice, branded, onBac
       </div>
 
       <div className="card">
-        <h3>Average score for each level</h3>
+        <h3>{branded ? 'Score for each level' : 'Average score for each level'}</h3>
         <CombineTargets combine={test} team={progress?.team} signed={test.signed} />
         <p className="soft">
-          {test.lower_is_better && 'Lower is better. '}{test.tries > 1 && `A level is the average of ${test.tries} ${tries}. `}{BASIS[test.basis]}
+          {test.lower_is_better && 'Lower is better. '}{!branded && test.tries > 1 && `A level is the average of ${test.tries} ${tries}. `}{BASIS[test.basis]}
         </p>
       </div>
 

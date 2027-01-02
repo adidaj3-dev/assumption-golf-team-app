@@ -1,6 +1,7 @@
 import { colors } from '../theme.js'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
+import SkillsTestStats from './SkillsTestStats.jsx'
 import Scorecard from './Scorecard.jsx'
 import { shared } from '../ui.js'
 
@@ -25,12 +26,11 @@ async function authedFetch(path, options = {}) {
 const CUT_LINE = 5
 
 export default function CoachDashboard({ onTeam }) {
-  const [view, setView] = useState('players') // players, live, rounds, scorecard, combines
+  const [view, setView] = useState('players') // players, live, rounds, scorecard, skillsTests
   const [players, setPlayers] = useState(null)
   const [live, setLive] = useState(null)
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   const [playerRounds, setPlayerRounds] = useState(null)
-  const [combines, setCombines] = useState(null)
   const [selectedRoundId, setSelectedRoundId] = useState(null)
   const [returnView, setReturnView] = useState('players')
   const [team, setTeam] = useState(null) // of the player on screen
@@ -78,26 +78,6 @@ export default function CoachDashboard({ onTeam }) {
     setView('scorecard')
   }
 
-  function openCombines(p) {
-    setSelectedPlayer(p)
-    setCombines(null)
-    setError(null)
-    setView('combines')
-    authedFetch(`/players/${p.id}/combines`)
-      .then(setCombines)
-      .catch((err) => setError(err.message))
-  }
-
-  async function deleteCombineSession(sessionId) {
-    if (!window.confirm('Delete this score permanently?')) return
-    try {
-      await authedFetch(`/combines/sessions/${sessionId}`, { method: 'DELETE' })
-      setCombines((prev) => prev.filter((c) => c.id !== sessionId))
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
   if (error) {
     return (
       <div style={styles.page}>
@@ -123,32 +103,8 @@ export default function CoachDashboard({ onTeam }) {
     )
   }
 
-  if (view === 'combines') {
-    return (
-      <div style={styles.page}>
-        <button style={styles.linkBtn} onClick={() => setView('players')}>← Back to team</button>
-        <h2>{selectedPlayer.full_name}'s Skills Tests</h2>
-        <p style={styles.subtitle}>Tap "Delete" to remove a bad, duplicate, or test entry.</p>
-
-        {!combines ? (
-          <p>Loading…</p>
-        ) : combines.length === 0 ? (
-          <p>No skills tests logged yet.</p>
-        ) : (
-          combines.map((c) => (
-            <div key={c.id} style={styles.roundRow}>
-              <div>
-                <div style={styles.roundCourse}>{c.combine_type.replace(/_/g, ' ')}</div>
-                <div style={styles.roundDate}>
-                  {c.completed_at ? new Date(c.completed_at).toLocaleDateString() : ''} · {c.total_points} pts
-                </div>
-              </div>
-              <button style={styles.deleteBtn} onClick={() => deleteCombineSession(c.id)}>Delete</button>
-            </div>
-          ))
-        )}
-      </div>
-    )
+  if (view === 'skillsTests') {
+    return <SkillsTestStats player={{ role: 'coach' }} start={selectedPlayer.id} backLabel="← Back" onBack={() => setView('rounds')} />
   }
 
   if (view === 'rounds') {
@@ -165,7 +121,7 @@ export default function CoachDashboard({ onTeam }) {
         <button style={styles.linkBtn} onClick={() => setView('players')}>← Back to team</button>
         <div style={styles.headerRow}>
           <h2 style={{ margin: 0 }}>{selectedPlayer.full_name}'s Rounds</h2>
-          <button style={styles.secondaryBtn} onClick={() => openCombines(selectedPlayer)}>View Skills Tests</button>
+          <button style={styles.secondaryBtn} onClick={() => setView('skillsTests')}>View Skills Tests</button>
         </div>
 
         {!playerRounds ? (

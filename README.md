@@ -28,7 +28,7 @@ want to see where they stand. This app puts all of it in one place.
 | **Tournament Results** | Every tournament of the year, with each player's scores filled in from the school's recap |
 | **Team events** | 13 formats with live leaderboards, and a link families can follow without a login |
 | **Standings** | Men's and women's boards for scoring, qualifying and skills tests |
-| **The Pre22ure Program** | 22 levels, four sets of tests, and leaderboards for men and women |
+| **The Pre22ure Program** | 22 levels earned on test days, four sets of tests, and leaderboards for men and women |
 | **Skills Tests & Drills** | 61 scored practice tests, and 74 drills with a video for each |
 | **Off Season Training** | Sim bay bookings, weekly tournaments, weekly skills tests, and a course finder |
 | **Player Profiles** | Photo, bio and stats, plus private notes and swing videos between a player and the coach |
@@ -172,8 +172,8 @@ Open **Standings** and pick **Men** or **Women**.
 - **Lineup** is the newest lineup, with the cut line and the qualifier scores behind it.
 - **Individual Standings** ranks everyone by scoring average over every full round.
 - **Qualifier Leaderboard** uses qualifiers, tournament rounds, and any other round the coach counts.
-- **Skills Test Standings** ranks everyone's average on the 13 tests the team started with, as a percentage of the most
-  points possible.
+- **Skills Test Standings** ranks everyone by level points, averaged over every skills test they have done. 100 is the
+  Tour average.
 
 ## Skills tests
 
@@ -200,18 +200,26 @@ score.
 
 22 levels from high school golf to the Tour. Open **The Pre22ure Program** in the menu.
 
-- **4 Sets** has four groups of tests that each cover the whole game. Take a test here when you want it to count.
+- **Test Day** shows your next test day and where you stand on each test.
+- **4 Sets** has four groups of tests that each cover the whole game: six skills tests and a playing test.
 - **Practice** has every test from the four sets, one at a time, to get ready for the real one. It shows your score, but
   nothing is saved and nothing counts.
 - **Levels** shows all 22 and the next one to work on. Levels 1 to 18 are six skills in each of three divisions: high
-  school and D3, D2, D1. Each has two stamps, one for making the team and one for making the lineup. Each division also
-  has a playing test. Levels 19 to 21 are Tour skills, and Level 22 is the Tour Playing Test. A stamp is kept once earned.
+  school and D3, D2, D1. Each has two stamps, one for making the team and one for making the lineup. Levels 19 to 21 are
+  Tour skills, and Level 22 is four Tour Playing Test rounds that average 100 points.
 - **Leaders** ranks the men or the women, by Pre22ure points or by levels.
 
-**Pre22ure points** are your level points on every test in the four sets, added up. Each test is the average of your
-latest tries, and tries you haven't done yet count as 0. So doing every test matters as much as doing one well.
+**How a test day works**
 
-The same test taken under **Skills Tests** counts here too.
+1. The coach picks the day and the set. You get one try at each skills test you haven't passed.
+2. A partner or the coach picks your name and enters your scores. You can't enter your own.
+3. Reach the level points you need and that skill stays passed, even if the next test day uses another set.
+4. Miss, and that test is locked until the coach gives you another test day.
+5. Pass all six and the playing test opens. That is one try too. Pass it and you move up, first from team to lineup, then
+   to the next division.
+
+**Pre22ure points** are your best test day result on every test, in level points, added up. Scores from **Skills Tests**
+don't count here. They go to your own stats, profile, the weekly list and Skills Test Standings.
 
 ## Drills
 
@@ -366,9 +374,12 @@ leaderboard without a login. **Turn off link** stops it right away.
 
 ## Coach: The Pre22ure Program
 
-- **Swap the tests in a set:** on **4 Sets**, tap **Change tests**, tick the ones you want and save. **Use the original
-  tests** puts a set back. The Core Six can't be changed, because its tests decide the levels.
-- **Delete a score:** pick the player, open the test, and tap **Delete** beside the score.
+- **Set a test day:** on **Test Day**, tap **Add a test day**. Pick the date, the set, and a team or just some players.
+  Untick the playing test box if there is no time for it that day. **Change** moves or deletes a day.
+- **Enter scores:** pick the player, then tap **Start** beside a test. You can still enter one after the day is over.
+- **Give a try back:** pick the player and tap **Delete** beside the score.
+- **Swap the tests in a set:** on **4 Sets**, tap **Change tests** and pick one for each skill. **Use the original tests**
+  puts a set back. Test days you already added keep the tests they had.
 
 ## Coach: off season
 

@@ -2548,55 +2548,39 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
     team = next(iter(
         supabase.table("players").select("team").eq("id", str(player_id)).execute().data
     ), {}).get("team")
-    sessions = _fetch_all(
-        lambda: (
-            supabase.table("combine_sessions")
-            .select("combine_type, attempts, total_points, completed_at")
-            .eq("player_id", str(player_id))
-            .order("id")
-        )
-    )
-
-    by_type = {}
-    for s in sessions:
-        by_type.setdefault(s["combine_type"], []).append(s)
+    logged = program._results([str(player_id)])[str(player_id)]
 
     results = []
-    for slug, defn in COMBINE_DEFINITIONS.items():
-        attempts_list = by_type.get(slug, [])
-        if not attempts_list:
-            results.append({
-                "slug": slug,
-                "name": defn["name"],
-                "category": defn["category"],
-                "max_points": defn["max_points"],
-                "benchmarks": OLD_BENCHMARKS,
-                "standards": combine_levels.standards(slug, team),
-                "attempts_count": 0,
-                "average": None,
-                "best": None,
-                "last_completed_at": None,
-            })
+    for slug, test in combine_levels.TESTS.items():
+        definition, rows = COMBINE_DEFINITIONS.get(slug), logged.get(slug, [])
+        if not rows and not definition:
             continue
-
-        attempts_list.sort(key=lambda a: a["completed_at"])
-        points = [_combine_points(a, defn) for a in attempts_list]
-        recent = points[-combine_levels.tries_for_a_level(slug):]
-        results.append({
+        entry = {
             "slug": slug,
-            "name": defn["name"],
-            "category": defn["category"],
-            "max_points": defn["max_points"],
+            "name": test["name"],
+            "category": test["skill"],
+            "unit": test["unit"],
+            "signed": test["signed"],
+            "max_points": definition and definition["max_points"],
             "benchmarks": OLD_BENCHMARKS,
             "standards": combine_levels.standards(slug, team),
-            "recent_count": len(recent),
-            "tries_for_a_level": combine_levels.tries_for_a_level(slug),
-            **combine_levels.rating(slug, team, sum(recent) / len(recent)),
-            "attempts_count": len(points),
-            "average": round(sum(points) / len(points), 1),
-            "best": max(points),
-            "last_completed_at": max(a["completed_at"] for a in attempts_list),
-        })
+            "attempts_count": len(rows),
+            "average": None,
+            "best": None,
+            "last_completed_at": None,
+        }
+        if rows:
+            points = [r["score"] for r in rows]
+            recent = points[-test["tries"]:]
+            entry.update({
+                "recent_count": len(recent),
+                "tries_for_a_level": test["tries"],
+                **combine_levels.rating(slug, team, sum(recent) / len(recent)),
+                "average": round(sum(points) / len(points), max(1, test["decimals"])),
+                "best": (min if test["lower_is_better"] else max)(points),
+                "last_completed_at": rows[-1]["at"],
+            })
+        results.append(entry)
 
     return results
 
@@ -2828,70 +2812,14 @@ def round_leaderboard(team: str, round_type: str, player=Depends(get_current_pla
 
 
 # ---------------------------------------------------------------------------
-# Combine Standings — same men's/women's tiering as Individual Standings,
-# but ranked by season-wide combine performance instead of scoring average.
+# Skills Test Standings — same men's/women's tiering as Individual Standings,
+# but ranked by skills tests instead of scoring average.
 # ---------------------------------------------------------------------------
-
-def _combine_standings_score(player_id: str) -> Optional[float]:
-    """Average, across every combine attempt this player has ever logged, of
-    what percentage of that combine's max possible points they scored.
-    Averaging percentages (not raw points) is what makes attempts across
-    different combines comparable on one scale."""
-    sessions = (
-        supabase.table("combine_sessions")
-        .select("combine_type, attempts, total_points")
-        .eq("player_id", player_id)
-        .execute()
-        .data
-    )
-    if not sessions:
-        return None
-
-    percentages = []
-    for s in sessions:
-        definition = COMBINE_DEFINITIONS.get(s["combine_type"])
-        if not definition:
-            continue
-        percentages.append(100 * _combine_points(s, definition) / definition["max_points"])
-
-    if not percentages:
-        return None
-    return round(sum(percentages) / len(percentages), 1)
-
-
-def _compute_combine_standings_scores(player_ids: list[str]) -> dict:
-    """Batched version of calling _combine_standings_score() once per
-    player — batched instead of 1 query per roster player."""
-    if not player_ids:
-        return {}
-
-    sessions = _fetch_all(
-        lambda: (
-            supabase.table("combine_sessions")
-            .select("player_id, combine_type, attempts, total_points")
-            .in_("player_id", player_ids)
-            .order("id")
-        )
-    )
-
-    percentages_by_player = {}
-    for s in sessions:
-        definition = COMBINE_DEFINITIONS.get(s["combine_type"])
-        if not definition:
-            continue
-        percentages_by_player.setdefault(s["player_id"], []).append(
-            100 * _combine_points(s, definition) / definition["max_points"]
-        )
-
-    results = {}
-    for pid in player_ids:
-        vals = percentages_by_player.get(pid)
-        results[pid] = round(sum(vals) / len(vals), 1) if vals else None
-    return results
-
 
 @app.get("/combine-standings")
 def combine_standings(team: str, player=Depends(get_current_player)):
+    """Each player's level on every test they have done, averaged. A level is
+    the average of their latest tries, so repeating one test doesn't add weight."""
     if team not in ("men", "women"):
         raise HTTPException(400, "team must be 'men' or 'women'")
 
@@ -2905,12 +2833,22 @@ def combine_standings(team: str, player=Depends(get_current_player)):
     )
 
     entries = []
-    scores = _compute_combine_standings_scores([p["id"] for p in roster])
+    logged = program._results([p["id"] for p in roster])
     for p in roster:
-        entries.append({"player_id": p["id"], "full_name": p["full_name"], "combine_score_pct": scores[p["id"]]})
+        levels = []
+        for slug, rows in logged[p["id"]].items():
+            recent = [r["score"] for r in rows[-combine_levels.tries_for_a_level(slug):]]
+            levels.append(combine_levels.level_points(slug, team, sum(recent) / len(recent)))
+        # Copies of the app saved on phones before all 61 tests counted read combine_score_pct.
+        pct = [100 * r["score"] / COMBINE_DEFINITIONS[slug]["max_points"]
+               for slug, rows in logged[p["id"]].items() if slug in COMBINE_DEFINITIONS for r in rows]
+        entries.append({
+            "player_id": p["id"], "full_name": p["full_name"], "tests_done": len(levels),
+            "level_points": round(sum(levels) / len(levels), 1) if levels else None,
+            "combine_score_pct": round(sum(pct) / len(pct), 1) if pct else None,
+        })
 
-    # Higher percentage is better, so sort descending (None goes last).
-    entries.sort(key=lambda e: (e["combine_score_pct"] is None, -(e["combine_score_pct"] or 0)))
+    entries.sort(key=lambda e: (e["level_points"] is None, -(e["level_points"] or 0), e["full_name"]))
 
     for i, e in enumerate(entries):
         e["rank"] = i + 1

@@ -1170,8 +1170,9 @@ grant all on coach_settings, prospects, prospect_results, prospect_rankings, pro
     budget_items, coach_reports to service_role;
 
 -- ---------------------------------------------------------------------------
--- The Pre22ure Program: scores on the tests that aren't practice combines
--- (those stay in combine_sessions). Only the backend reads or writes it.
+-- The Pre22ure Program and its skills tests. Only the backend reads or writes
+-- these. program_results has everyday scores on the tests that aren't in
+-- combine_sessions.
 -- ---------------------------------------------------------------------------
 create table if not exists program_results (
     id uuid primary key default gen_random_uuid(),
@@ -1191,7 +1192,37 @@ create table if not exists program_sets (
     updated_at timestamptz not null default now()
 );
 
+-- Test days, the only way to earn Pre22ure levels. For a team, or for player_ids.
+create table if not exists program_test_days (
+    id uuid primary key default gen_random_uuid(),
+    day date not null,
+    set_key text not null,
+    tests jsonb not null,               -- the set's tests when the day was made
+    playing_open boolean not null default true,
+    team text check (team in ('men', 'women', 'all')),
+    player_ids uuid[],
+    note text,
+    created_at timestamptz not null default now(),
+    check (team is not null or player_ids is not null)
+);
+
+create table if not exists program_test_results (
+    id uuid primary key default gen_random_uuid(),
+    test_day_id uuid not null references program_test_days(id),
+    player_id uuid not null references players(id) on delete cascade,
+    logged_by uuid references players(id) on delete set null,
+    test text not null,
+    score numeric(7,2) not null,
+    detail jsonb,
+    level_points integer not null,      -- as rated that day, so a later change of targets never takes a pass away
+    completed_at timestamptz not null default now(),
+    unique (test_day_id, player_id, test)   -- one try each
+);
+create index if not exists program_test_results_player on program_test_results (player_id);
+
 alter table program_results enable row level security;
 alter table program_sets enable row level security;
-revoke all on program_results, program_sets from anon, authenticated;
-grant all on program_results, program_sets to service_role;
+alter table program_test_days enable row level security;
+alter table program_test_results enable row level security;
+revoke all on program_results, program_sets, program_test_days, program_test_results from anon, authenticated;
+grant all on program_results, program_sets, program_test_days, program_test_results to service_role;

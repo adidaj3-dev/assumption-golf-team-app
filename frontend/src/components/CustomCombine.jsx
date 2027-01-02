@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { TestChecks } from '../pages/Program.jsx'
 import PlayerPicker from './PlayerPicker.jsx'
 import { formatScore } from './TestPage.jsx'
 import TestRun from './TestRun.jsx'
@@ -87,7 +86,7 @@ export default function CustomCombine({ tests, player, running, setRunning }) {
         <PlayerPicker label="Scoring for" players={players} value={who} onChange={pick} me={player.id} />
         {picked.length > 0 && <button className="plain" style={{ marginTop: '0.75rem' }} onClick={() => setPicked([])}>Clear my list</button>}
       </section>
-      <TestChecks program={program} picked={picked} onToggle={toggle} numbered />
+      <TestChecks program={program} picked={picked} onToggle={toggle} />
       <div className="card actions">
         <button className="go wide" onClick={start} disabled={!picked.length || !progress}>
           {!picked.length ? 'Tick at least one test' : !who ? 'Choose a player first' : `Start ${picked.length} ${picked.length === 1 ? 'test' : 'tests'}`}
@@ -95,4 +94,20 @@ export default function CustomCombine({ tests, player, running, setRunning }) {
       </div>
     </>
   )
+}
+
+// Every test with a tick box, by skill. The number is the order they were picked in.
+function TestChecks({ program, picked, onToggle }) {
+  return program.skills.map((skill) => (
+    <fieldset className="card" key={skill}>
+      <legend><h2>{skill}</h2></legend>
+      {program.tests.filter((t) => t.skill === skill).map((t) => (
+        <label className="check" key={t.slug}>
+          <input type="checkbox" checked={picked.includes(t.slug)} onChange={() => onToggle(t.slug)} />
+          {t.name}
+          {picked.includes(t.slug) && <span className="num done">{picked.indexOf(t.slug) + 1}</span>}
+        </label>
+      ))}
+    </fieldset>
+  ))
 }
