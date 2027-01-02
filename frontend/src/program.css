@@ -54,6 +54,10 @@
 .program .tap { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .program .tap button { min-width: 44px; min-height: 44px; padding: 0.3rem 0.7rem; border: 1px solid #c8d1dc; border-radius: 0.6rem; background: #fff; color: var(--navy); font-weight: 600; font-size: 0.9rem; }
 .program label { display: block; margin-top: 0.8rem; font-weight: 650; }
+.program label > input:not([type='checkbox']), .program select { display: block; margin-top: 0.4rem; }
+.program select { width: 100%; min-height: 48px; padding: 0.5rem 0.8rem; border: 1px solid #98a4b1; border-radius: 0.7rem; background: #fff; color: #15202b; font: inherit; }
+.program .plain-list { margin: 0; padding-left: 1.2rem; line-height: 1.5; }
+.program .verdict { font-size: 1.3rem; font-weight: 780; }
 .program label > input:not([type='checkbox']) { display: block; margin-top: 0.4rem; }
 .program input { width: 100%; min-height: 48px; padding: 0.5rem 0.8rem; border: 1px solid #98a4b1; border-radius: 0.7rem; background: #fff; font: inherit; }
 .program .error { color: #b00020; }

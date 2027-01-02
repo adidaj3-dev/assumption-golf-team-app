@@ -4,9 +4,9 @@ import TestPage, { formatScore } from '../components/TestPage.jsx'
 import { useTests } from '../components/useTests.js'
 import '../program.css'
 
-// Anyone's results on every skills test they have done, next to D3, D2, D1 and Tour scores.
-export default function SkillsTestStats({ player, onBack }) {
-  const tests = useTests(player)
+// `start` opens on one player. Anyone's results on every skills test they have done, next to D3, D2, D1 and Tour scores.
+export default function SkillsTestStats({ player, start, backLabel = '← Back to stats', onBack }) {
+  const tests = useTests(player, null, start)
   const { program, players, who, pick, progress, error, retry } = tests
   const [open, setOpen] = useState(null)
   useEffect(() => { window.scrollTo(0, 0) }, [open])
@@ -18,7 +18,7 @@ export default function SkillsTestStats({ player, onBack }) {
   return (
     <div className="program">
       <section className="card">
-        <button className="plain" onClick={onBack}>← Back to stats</button>
+        <button className="plain" onClick={onBack}>{backLabel}</button>
         <h2 className="after-back">Skills test stats</h2>
         <PlayerPicker players={players} value={who} onChange={pick} me={player.id} />
         {error && <><p className="error" role="alert">{error}</p><button className="plain" onClick={retry}>Try again</button></>}

@@ -1,5 +1,5 @@
 """
-Off Season Training (kind 'winter'): the bay schedule, weekly combines, weekly tournaments, and the
+Off Season Training (kind 'winter'): the bay schedule, weekly skills tests, weekly tournaments, and the
 formula that turns a sim score into an outdoor one.
 
 Included at the bottom of main.py, like profiles.py, and for the same reason
@@ -18,6 +18,8 @@ from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
 
 import main
+import program
+from combine_levels import TESTS
 
 router = APIRouter()
 
@@ -319,13 +321,13 @@ def cancel_as_guest(booking_id: UUID, body: GuestCancelIn) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Weekly combines
+# Weekly skills tests ("combines" in the database)
 # ---------------------------------------------------------------------------
 
 class CombineWeekIn(BaseModel):
     team: Literal["men", "women"]
     week_start: date
-    combines: list[str] = Field(max_length=13)
+    combines: list[str] = Field(max_length=61)
     through: Optional[date] = None  # also give the weeks up to here the same list
 
 
@@ -340,28 +342,33 @@ def _combine_week(week_start: date) -> dict:
         main.supabase.table("sim_combines").select("team, combine_type")
         .eq("week_start", week_start.isoformat()).execute().data
     )
-    order = list(main.COMBINE_DEFINITIONS)
-    sessions = main._fetch_all(lambda: (
-        main.supabase.table("combine_sessions").select("id, player_id, combine_type, total_points")
-        .gte("completed_at", _day_start(week_start))
+    order = list(TESTS)
+    week = lambda query: (
+        query.gte("completed_at", _day_start(week_start))
         .lt("completed_at", _day_start(week_start + timedelta(days=7)))
         .order("id")
-    )) if assigned else []
+    )
+    done = [(s["player_id"], s["combine_type"], s["total_points"]) for s in main._fetch_all(lambda: week(
+        main.supabase.table("combine_sessions").select("id, player_id, combine_type, total_points")))] if assigned else []
+    done += [(r["player_id"], r["test"], float(r["score"])) for r in program._or_empty(lambda: main._fetch_all(lambda: week(
+        main.supabase.table("program_results").select("id, player_id, test, score"))))] if assigned else []
     best: dict = {}
-    for s in sessions:
-        spot = (s["player_id"], s["combine_type"])
-        best[spot] = max(best.get(spot, 0), s["total_points"])
+    for who, slug, score in done:
+        if slug in TESTS:
+            better = min if TESTS[slug]["lower_is_better"] else max
+            best[who, slug] = better(best.get((who, slug), score), score)
 
     roster = _roster()
     teams = {}
     for team in TEAMS:
         slugs = sorted(
-            (a["combine_type"] for a in assigned if a["team"] == team and a["combine_type"] in main.COMBINE_DEFINITIONS),
+            (a["combine_type"] for a in assigned if a["team"] == team and a["combine_type"] in TESTS),
             key=order.index,
         )
         teams[team] = {
             "combines": [
-                {"slug": s, **{f: main.COMBINE_DEFINITIONS[s][f] for f in ("name", "category", "max_points")}}
+                {"slug": s, "name": TESTS[s]["name"], "category": TESTS[s]["skill"], "unit": TESTS[s]["unit"],
+                 "signed": TESTS[s]["signed"], "max_points": main.COMBINE_DEFINITIONS.get(s, {}).get("max_points")}
                 for s in slugs
             ],
             "players": [
@@ -381,7 +388,7 @@ def get_combine_week(week: Optional[date] = None, player=Depends(main.get_curren
 @router.put("/sim/combines")
 def set_combine_week(body: CombineWeekIn, player=Depends(main.get_current_player)):
     main._require_coach(player)
-    if any(slug not in main.COMBINE_DEFINITIONS for slug in body.combines):
+    if any(slug not in TESTS for slug in body.combines):
         raise HTTPException(400, "One of those tests doesn't exist")
     first = _monday(body.week_start)
     last = max(_monday(body.through or first), first)
@@ -397,7 +404,7 @@ def set_combine_week(body: CombineWeekIn, player=Depends(main.get_current_player
             [{"team": body.team, "week_start": w, "combine_type": s} for w in weeks for s in slugs],
             on_conflict="team,week_start,combine_type",
         ).execute()
-    dropped = [s for s in main.COMBINE_DEFINITIONS if s not in slugs]
+    dropped = [s for s in TESTS if s not in slugs]
     if dropped:
         (
             main.supabase.table("sim_combines").delete()

@@ -36,16 +36,23 @@ export default function TestRun(props) {
   )
 }
 
+function dayNote({ passed, needed, moved_up, left, now }, who) {
+  if (!passed) return `${who.full_name} needed ${needed} points. This test is locked until their next test day.`
+  if (moved_up) return `${who.full_name} moved up${now ? ` to ${now.division}${now.stamp ? ` ${now.stamp}` : ''} level` : ''}.`
+  return left.length ? `${left.length} skills ${left.length === 1 ? 'test' : 'tests'} to go before the playing test.` : 'All six are passed, so the playing test is open.'
+}
+
 const shotLabels = ({ groups, sub_attempts_per_group: per, attempts, attempt_labels: labels }) => (groups
   ? groups.flatMap((g) => Array.from({ length: per }, (_, i) => `${g.label}, putt ${i + 1}`))
   : labels?.map((l) => l.replace(' — ', ', ')) || Array.from({ length: attempts }, (_, i) => `Shot ${i + 1}`))
 
 // One try at a test. Each kind of test has its own form; the server works out the score.
 //   practice   scores it without saving
+//   day        the test day, when it is the player's one real try
 //   branded    shows the Pre22ure logos
 //   step       such as "Test 2 of 4", when it is part of a custom combine
 //   onSaved    gets the result once it is saved
-function Run({ test, definition, who, practice, branded, step, backLabel = '← Back', doneLabel = 'Done', onBack, onSaved, onDone }) {
+function Run({ test, definition, who, practice, day, branded, step, backLabel = '← Back', doneLabel = 'Done', onBack, onSaved, onDone }) {
   const women = who.team === 'women'
   const labels = {
     combine: definition && shotLabels(definition),
@@ -95,7 +102,7 @@ function Run({ test, definition, who, practice, branded, step, backLabel = '← 
       total: () => ({ total: nums[0] }),
     }[test.entry]()
     try {
-      const path = practice ? `/program/tests/${test.slug}/practice`
+      const path = practice ? `/program/tests/${test.slug}/practice` : day ? `/program/days/${day.id}/tests/${test.slug}`
         : definition ? `/combines/${test.slug}/submit` : `/program/tests/${test.slug}/results`
       const saved = await api(path, { method: 'POST', body: { ...body, player_id: who.id } })
       const scored = { ...saved, score: saved.score ?? saved.total_points }
@@ -115,11 +122,12 @@ function Run({ test, definition, who, practice, branded, step, backLabel = '← 
         {branded && <img src={PROGRAM_LOGOS.ballOnBlue} alt="" width="900" height="997" />}
         {step && <p className="soft">{step}</p>}
         <h2>{test.name}</h2>
+        {day && <p className="verdict">{result.passed ? 'Passed' : 'Not passed'}</p>}
         <div className="big">{formatScore(test, result.score)}</div>
         <p className="soft">{test.unit}</p>
         {result.level_points != null && <p><strong>{result.level_points} level points · {result.level}</strong></p>}
         <p className="soft">
-          {practice ? "Practice only, so this wasn't saved." : test.tries > 1 ? `Saved for ${who.full_name}. This is one try. A level is the average of ${test.tries}.` : `Saved for ${who.full_name}.`}
+          {day ? dayNote(result, who) : practice ? "Practice only, so this wasn't saved." : test.tries > 1 ? `Saved for ${who.full_name}. This is one try. A level is the average of ${test.tries}.` : `Saved for ${who.full_name}.`}
         </p>
         <button className="go wide" onClick={onDone}>{doneLabel}</button>
       </div>
@@ -162,6 +170,7 @@ function Run({ test, definition, who, practice, branded, step, backLabel = '← 
       {/* In a custom combine this is the only page a player sees for the test. */}
       {step && <><p>{test.setup}</p><ol>{test.steps.map((s) => <li key={s}>{s}</li>)}</ol></>}
       {practice && <p className="note">Practice only. Nothing is saved.</p>}
+      {day && <p className="note">This is {who.full_name}&apos;s one try. It counts as soon as you save it.</p>}
       {test.entry === 'misses' && <p>Type how many feet each shot finished from the pin.</p>}
 
       {taps ? labels.map((label, i) => (

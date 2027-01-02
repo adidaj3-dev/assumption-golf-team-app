@@ -1,4 +1,5 @@
-"""The Pre22ure Program: the 61 tests, their scores and the 22 levels."""
+"""The Pre22ure Program: the 61 tests, test days and the 22 levels."""
+from datetime import date
 from uuid import UUID, uuid4
 
 import httpx
@@ -17,7 +18,7 @@ def add_player(db, team="men", player_id=PLAYER, name="Player One"):
 
 
 def log(db, slug, *scores):
-    """Saved tries, oldest first."""
+    """Saved everyday tries, oldest first."""
     combine = TESTS[slug]["entry"] == "combine"
     for i, score in enumerate(scores):
         row = {"id": str(uuid4()), "player_id": PLAYER, "completed_at": f"2027-01-01T12:{i:02}:00+00:00"}
@@ -25,10 +26,6 @@ def log(db, slug, *scores):
             db.add("combine_sessions", {**row, "combine_type": slug, "attempts": None, "total_points": score})
         else:
             db.add("program_results", {**row, "test": slug, "score": score})
-
-
-def level_scores(team, column):
-    return {slug: TESTS[slug]["standards"][team][column] for slug in program.SKILL_TESTS}
 
 
 def test_every_test_is_complete():
@@ -86,88 +83,210 @@ def test_bad_scores_are_refused(db, api, slug, body, status):
     assert not db.tables.get("program_results")
 
 
-def progress(api):
-    return api.get(f"/program/players/{PLAYER}").json()
+def progress(api, player_id=PLAYER):
+    return api.get(f"/program/players/{player_id}").json()
 
 
-def test_a_new_player_starts_at_level_1(db, api):
-    add_player(db)
-    p = progress(api)
-    assert (p["now"]["number"], p["now"]["stamp"], p["passed"], p["tests"]) == (1, "team", 0, {})
+def results(*tries):
+    """Test day results as (skill, points), oldest first."""
+    slugs = {TESTS[t]["skill"]: t for t in program.SETS["winter"]} | {"Tour": program.TOUR_PLAYING_TEST}
+    return [{"id": str(i), "test_day_id": "d", "test": slugs[skill], "level_points": points} for i, (skill, points) in enumerate(tries)]
+
+
+def standing(*tries):
+    state = program._replay(results(*tries))
+    return program._levels(state), state
+
+
+def all_six(points):
+    return [(s, points) for s in program.SKILLS]
+
+
+def test_a_new_player_starts_at_level_1():
+    p, _ = standing()
+    assert (p["now"]["number"], p["now"]["stamp"], p["passed"], p["now"]["left"]) == (1, "team", 0, program.SKILLS)
     assert [lv["number"] for d in p["divisions"] for lv in d["levels"]] + [t["number"] for t in p["tour"]] == list(range(1, 23))
 
 
-def test_a_level_needs_enough_tries_and_is_kept(db, api):
-    add_player(db)
-    log(db, "make_percentage_test", 30, 30, 30, 30)
-    assert progress(api)["passed"] == 0
-    log(db, "par_36", 46, 45, 45, 46, 45)  # 45.4 average: the D3 team needs 45.5
-    assert progress(api)["divisions"][0]["levels"][2] == {
-        "number": 3, "skill": "Short game", "tests": ["par_36"], "team": True, "lineup": False}
-    db.tables["program_results"] += [{"id": str(uuid4()), "player_id": PLAYER, "test": "par_36", "score": 60,
-                                      "completed_at": f"2027-01-02T12:0{i}:00+00:00"} for i in range(5)]
-    p = progress(api)
-    assert p["divisions"][0]["levels"][2]["team"]
-    assert p["tests"]["par_36"]["average"] == 60 and p["tests"]["par_36"]["best"] == 45
+def test_the_path_through_a_division():
+    p, _ = standing(*all_six(45))
+    assert (p["passed"], p["now"]["number"], p["now"]["left"]) == (6, None, [])  # only the playing test is left
+    p, _ = standing(*all_six(45), ("Playing tests", 39))
+    assert p["now"]["division"] == "D3" and p["now"]["stamp"] == "team"
+    p, _ = standing(*all_six(45), ("Playing tests", 42))
+    assert (p["now"]["division"], p["now"]["stamp"], p["now"]["left"]) == ("D3", "lineup", program.SKILLS)
+    p, _ = standing(*all_six(45), ("Playing tests", 42), *all_six(50), ("Playing tests", 50))
+    assert (p["now"]["division"], p["now"]["stamp"], p["passed"]) == ("D2", "team", 6)
 
 
-def test_the_path_through_a_division(db, api):
-    add_player(db, team="women")
-    for slug, score in level_scores("women", 0).items():
-        # Combine scores are whole numbers, so these average just over the standard.
-        log(db, slug, *[int(score) + 1 if TESTS[slug]["entry"] == "combine" else score] * 5)
-    now = progress(api)["now"]
-    assert (now["number"], now["test"], now["stamp"]) == (None, "division_playing_test", "team")
-    log(db, "division_playing_test", 13, 12, 14)
-    assert progress(api)["now"]["stamp"] == "lineup"
+def test_one_hot_score_only_counts_in_its_own_division():
+    p, state = standing(*all_six(95), ("Playing tests", 95))
+    assert (p["now"]["division"], p["passed"]) == ("D2", 6)  # D3 team and lineup at once, nothing in D2
+    assert all(r["passed"] for r in state["results"])
 
 
-def test_the_lineup_playing_test_is_twice_in_a_row(db, api):
-    add_player(db)
-    log(db, "division_playing_test", 4, 4, 4, 9, 9, 9)
-    assert progress(api)["divisions"][0]["playing"] == {"test": "division_playing_test", "team": True, "lineup": False}
-    db.tables["program_results"].clear()
-    log(db, "division_playing_test", 4, 4, 4, 4, 4, 4)
-    assert progress(api)["divisions"][0]["playing"]["lineup"]
+def test_a_miss_keeps_what_was_passed():
+    p, state = standing(("Driver", 44), ("Wedges", 20), ("Driver", 10))
+    assert [lv["team"] for lv in p["divisions"][0]["levels"]] == [False, False, False, False, False, True]
+    assert [r["passed"] for r in state["results"]] == [True, False, False]
 
 
-def test_all_22_levels(db, api):
-    add_player(db)
-    for slug, score in level_scores("men", 6).items():
-        log(db, slug, *[int(score) + 1 if TESTS[slug]["entry"] == "combine" else score] * 10)
-    log(db, "division_playing_test", *[-3] * 6)
-    p = progress(api)
+def test_all_22_levels():
+    divisions = [t for points in (50, 70, 90) for t in (*all_six(points), ("Playing tests", points))]
+    p, _ = standing(*divisions, *all_six(100))
     assert (p["passed"], p["now"]["number"]) == (21, 22)
-    log(db, "tour_playing_test_level_22", -3, -4, -2, -3)
-    p = progress(api)
+    p, state = standing(*divisions, *all_six(100), *[("Tour", 120)] * 3)
+    assert p["passed"] == 21 and not state["results"][-1]["passed"]  # four rounds, however good three are
+    p, _ = standing(*divisions, *all_six(100), *[("Tour", v) for v in (90, 100, 120, 90)])
     assert (p["passed"], p["now"]) == (22, None)
 
 
-def test_the_coach_can_change_a_set(db, api):
+DAY = {"day": "2027-01-14", "set_key": "winter", "team": "men"}
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = {"today": date(2027, 1, 14)}
+    monkeypatch.setattr(program, "_today", lambda: now["today"])
+    return now
+
+
+def sign_in(player_id=None):
+    me = {"id": player_id, "role": "player", "team": "men"} if player_id else {"id": "coach", "role": "coach", "team": None}
+    main.app.dependency_overrides[main.get_current_player] = lambda: me
+
+
+def body_for(slug, good=True):
+    """A perfect or hopeless try at a Winter Sim Set test."""
+    t = TESTS[slug]
+    if t["entry"] == "combine":
+        d = main.COMBINE_DEFINITIONS[slug]
+        return {"attempts": [d["results"][0 if good else -1]["code"]] * d["attempts"]}
+    if t["entry"] == "misses":
+        return {"misses": [{"yards": y, "feet": 0 if good else 700} for y in t["yards"]]}
+    return {"total": t["high"] if good else t["low"]}
+
+
+def take(api, day, slug, good=True, player_id=PLAYER):
+    return api.post(f"/program/days/{day}/tests/{slug}", json={**body_for(slug, good), "player_id": player_id})
+
+
+def statuses(api, index=0):
+    return [t["status"] for t in progress(api)["days"][index]["tests"]]
+
+
+def test_a_test_day_from_start_to_finish(db, api, clock):
+    add_player(db)
+    day = api.post("/program/days", json=DAY).json()[0]["id"]
+    *skills, playing = program.SETS["winter"]
+    assert statuses(api) == ["open"] * 6 + ["locked"]
+    assert take(api, day, playing).status_code == 409
+    for slug in skills[1:]:
+        done = take(api, day, slug)
+        assert done.status_code == 200 and done.json()["passed"], done.text
+    missed = take(api, day, skills[0], good=False).json()
+    assert (missed["passed"], missed["needed"], missed["left"]) == (False, 40, ["Short putting"])
+    assert take(api, day, skills[0]).status_code == 409  # one try
+    assert take(api, day, skills[1]).status_code == 409
+    assert statuses(api) == ["failed"] + ["passed"] * 5 + ["locked"]
+
+    # Still locked until the coach makes another day, where only that one is left.
+    clock["today"] = date(2027, 1, 28)
+    api.post("/program/days", json={"day": "2027-01-28", "set_key": "winter", "player_ids": [PLAYER]})
+    assert statuses(api, 1) == ["open"] + ["passed"] * 5 + ["locked"]
+    again = progress(api)["days"][1]["id"]
+    assert take(api, again, skills[0]).json()["passed"]
+    assert statuses(api, 1)[-1] == "open"
+    up = take(api, again, playing).json()
+    assert up["passed"] and up["moved_up"] and up["now"]["division"] == "D2"
+    assert api.get("/program/team?team=men").json()[0]["passed"] == 6
+    assert db.tables.get("combine_sessions") is None  # nothing leaks into the everyday stats
+
+
+def test_passes_carry_over_to_another_set(db, api, clock):
+    add_player(db)
+    day = api.post("/program/days", json=DAY).json()[0]["id"]
+    take(api, day, program.SETS["winter"][0])
+    clock["today"] = date(2027, 4, 1)
+    api.post("/program/days", json={"day": "2027-04-01", "set_key": "core", "team": "all", "playing_open": False})
+    assert statuses(api, 1) == ["passed"] + ["open"] * 5 + ["closed"]
+
+
+def test_who_can_score_a_test_day(db, api, clock):
+    partner, woman = str(UUID(int=2)), str(UUID(int=3))
+    add_player(db)
+    add_player(db, player_id=partner, name="Partner")
+    add_player(db, player_id=woman, team="women", name="Woman")
+    day = api.post("/program/days", json=DAY).json()[0]["id"]
+    slug, other = program.SETS["winter"][:2]
+    assert take(api, day, slug, player_id=woman).status_code == 400
+    sign_in(PLAYER)
+    assert take(api, day, slug).status_code == 403  # not your own
+    sign_in(partner)
+    saved = take(api, day, slug).json()
+    assert api.delete(f"/program/official/{saved['id']}").status_code == 403
+    assert api.post("/program/days", json=DAY).status_code == 403
+    clock["today"] = date(2027, 1, 15)
+    assert take(api, day, other).status_code == 409
+    sign_in()
+    assert take(api, day, other).status_code == 200  # the coach can catch up
+    assert api.delete(f"/program/days/{day}").status_code == 400
+    assert api.delete(f"/program/official/{saved['id']}").status_code == 200
+    assert statuses(api)[0] == "missed"
+
+
+def test_changing_a_test_day(db, api, clock):
+    add_player(db)
+    day = api.post("/program/days", json=DAY).json()[0]["id"]
+    later = {**DAY, "day": "2027-01-21", "set_key": "grass"}
+    assert api.put(f"/program/days/{day}", json=later).json()[0]["day"] == "2027-01-21"
+    assert statuses(api) == ["upcoming"] * 6 + ["locked"]
+    assert take(api, day, "par_18").status_code == 409
+    assert api.post("/program/days", json={**DAY, "team": None}).status_code == 400
+    assert api.post("/program/days", json={**DAY, "set_key": "nope"}).status_code == 400
+    assert api.delete(f"/program/days/{day}").json() == []
+
+
+def test_the_coach_can_change_a_set(db, api, clock):
+    add_player(db)
     sets = lambda: {s["key"]: s["tests"] for s in api.get("/program").json()["sets"]}
     original = sets()
-    swapped = ["par_18", *original["winter"][1:]]
+    made_before = api.post("/program/days", json=DAY).json()[0]
+    swapped = ["18_putt_test", *original["winter"][1:]]
     assert api.put("/program/sets/winter", json={"tests": swapped}).status_code == 200
     assert sets() == {**original, "winter": swapped}
-    for key, tests in (("core", swapped), ("nope", swapped), ("winter", ["nope"])):
-        assert api.put(f"/program/sets/{key}", json={"tests": tests}).status_code == 400
-    assert api.put("/program/sets/winter", json={"tests": []}).status_code == 422
-    main.app.dependency_overrides[main.get_current_player] = lambda: {"id": PLAYER, "role": "player", "team": "men"}
+    assert [t["test"] for t in progress(api)["days"][0]["tests"]] == original["winter"] and made_before["set_key"] == "winter"
+    for key, tests, status in (("nope", swapped, 404), ("winter", ["nope"], 400), ("winter", swapped[1:], 400),
+                               ("winter", [*swapped[:6], program.TOUR_PLAYING_TEST], 400)):
+        assert api.put(f"/program/sets/{key}", json={"tests": tests}).status_code == status
+    sign_in(PLAYER)
     assert api.put("/program/sets/winter", json={"tests": swapped}).status_code == 403
 
 
-def test_pre22ure_points(db, api):
+def test_everyday_scores_stay_out_of_the_program(db, api):
     add_player(db)
-    assert progress(api)["points"] == 0
-    needed = TESTS["par_36"]["standards"]["men"]
-    log(db, "par_36", needed[6], needed[6])  # 2 of 5 tries at 100 points
-    assert progress(api)["points"] == 40
-    log(db, "q_school_test", TESTS["q_school_test"]["standards"]["men"][2])  # one try is a full set
-    assert progress(api)["points"] == 100
-    log(db, "36_putt_skill_test", TESTS["36_putt_skill_test"]["standards"]["men"][6])  # not in a set
-    assert progress(api)["points"] == 100
-    api.put("/program/sets/winter", json={"tests": ["36_putt_skill_test"]})
-    assert progress(api)["points"] == 120
+    log(db, "par_36", *[40] * 5)
+    log(db, "make_percentage_test", *[40] * 5)
+    p = progress(api)
+    assert (p["points"], p["passed"], p["tests"]["par_36"]["count"]) == (0, 0, 5)
+
+
+def test_pre22ure_points_add_up_the_best_of_each_test():
+    assert program._pre22ure_points(results(("Driver", 30), ("Driver", 55), ("Driver", 41), ("Wedges", 20))) == 75
+
+
+def test_everyday_scores_count_everywhere_else(db, api):
+    add_player(db)
+    log(db, "par_36", 44, 42)       # lower is better
+    log(db, "wedge_combine", 23)
+    summary = {c["slug"]: c for c in api.get(f"/players/{PLAYER}/combines/summary").json()}
+    assert (summary["par_36"]["best"], summary["par_36"]["average"], summary["par_36"]["unit"]) == (42, 43, "strokes")
+    assert len(summary) == 14  # the original 13, plus what has been done
+    row = api.get("/combine-standings?team=men").json()[0]
+    points = [combine_levels.level_points("par_36", "men", 43), combine_levels.level_points("wedge_combine", "men", 23)]
+    assert (row["tests_done"], row["level_points"]) == (2, sum(points) / 2)
+    week = api.put("/sim/combines", json={"team": "men", "week_start": "2026-12-28", "combines": ["par_36", "wedge_combine"]}).json()
+    assert week["teams"]["men"]["players"][0]["scores"] == {"par_36": 42, "wedge_combine": 23}
 
 
 def test_practice_is_scored_but_never_saved(db, api):
@@ -179,14 +298,6 @@ def test_practice_is_scored_but_never_saved(db, api):
     assert api.post("/program/tests/make_percentage_test/practice", json={"attempts": ["make"]}).status_code == 400
     assert not db.tables.get("program_results") and not db.tables.get("combine_sessions")
     assert progress(api)["points"] == 0
-
-
-def test_team_board_ranks_by_points(db, api):
-    add_player(db, name="Ahead")
-    add_player(db, player_id=str(UUID(int=2)), name="A Beginner")
-    log(db, "par_36", *[42] * 5)
-    board = api.get("/program/team?team=men").json()
-    assert [(p["full_name"], p["passed"]) for p in board] == [("Ahead", 3), ("A Beginner", 0)]
 
 
 def test_only_the_coach_deletes_scores(db, api):
@@ -205,7 +316,7 @@ def test_it_opens_before_the_database_file_is_run(db, api, monkeypatch):
     handle = db.handle
 
     def no_table(request):
-        if request.url.path.endswith(("/program_results", "/program_sets")):
+        if request.url.path.endswith(("/program_results", "/program_sets", "/program_test_days", "/program_test_results")):
             return httpx.Response(404, json={"message": "no table", "code": "PGRST205", "hint": None, "details": None})
         return handle(request)
     monkeypatch.setattr(db, "handle", no_table)
@@ -214,4 +325,7 @@ def test_it_opens_before_the_database_file_is_run(db, api, monkeypatch):
     assert progress(api)["passed"] == 0
     failed = api.post("/program/tests/q_school_test/results", json={"total": 3, "player_id": PLAYER})
     assert (failed.status_code, failed.json()["detail"]) == (503, program.NOT_READY)
-    assert api.put("/program/sets/winter", json={"tests": ["par_18"]}).status_code == 503
+    assert api.put("/program/sets/winter", json={"tests": program.SETS["winter"]}).status_code == 503
+    assert api.get("/program/days").json() == []
+    assert api.post("/program/days", json=DAY).status_code == 503
+    assert api.get("/combine-standings?team=men").json()[0]["level_points"] is None

@@ -6,6 +6,9 @@ import { formatDateRange } from '../scheduleApi.js'
 import { colors } from '../theme.js'
 import { shared } from '../ui.js'
 
+// A score as it is counted, such as "23 of 30" or "42 strokes".
+const shown = (test, value) => `${test.signed && value > 0 ? '+' : ''}${value} ${test.max_points ? `of ${test.max_points}` : test.unit}`
+
 const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]
 
 // What each team has to do this week and who has done it. Any skills test logged
@@ -67,7 +70,7 @@ export default function WinterCombines({ player, go, onTeam }) {
               <>
                 <div style={shared.rowTitle}>{c.name}</div>
                 <div style={shared.rowSub}>
-                  {c.category}{me ? ` · ${best != null ? `Done, ${best} of ${c.max_points}` : 'Not done yet'}` : ''}
+                  {c.category}{me ? ` · ${best != null ? `Done, ${shown(c, best)}` : 'Not done yet'}` : ''}
                 </div>
               </>
             )
@@ -95,7 +98,7 @@ export default function WinterCombines({ player, go, onTeam }) {
                   {done(p) > 0 && (
                     <div style={shared.rowSub}>
                       {board.combines.filter((c) => c.slug in p.scores)
-                        .map((c) => `${c.name} ${p.scores[c.slug]}/${c.max_points}`).join(' · ')}
+                        .map((c) => `${c.name} ${shown(c, p.scores[c.slug])}`).join(' · ')}
                     </div>
                   )}
                 </div>
@@ -115,7 +118,7 @@ function WeekForm({ team, week, chosen, onSaved, onCancel }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
-  useEffect(() => { api('/combines').then(setAll).catch((err) => setError(err.message)) }, [])
+  useEffect(() => { api('/program').then((d) => setAll(d.tests)).catch((err) => setError(err.message)) }, [])
 
   async function submit(e) {
     e.preventDefault()
@@ -132,7 +135,7 @@ function WeekForm({ team, week, chosen, onSaved, onCancel }) {
   }
 
   const toggle = (slug) => setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]))
-  const categories = all ? [...new Set(all.map((c) => c.category))] : []
+  const categories = all ? [...new Set(all.map((c) => c.skill))] : []
 
   return (
     <form style={ui.page} onSubmit={submit}>
@@ -142,7 +145,7 @@ function WeekForm({ team, week, chosen, onSaved, onCancel }) {
       {categories.map((cat) => (
         <div key={cat}>
           <h3 style={{ margin: '1rem 0 0.4rem' }}>{cat}</h3>
-          {all.filter((c) => c.category === cat).map((c) => (
+          {all.filter((c) => c.skill === cat).map((c) => (
             <label key={c.slug} style={styles.check}>
               <input type="checkbox" style={styles.box} checked={picked.includes(c.slug)} onChange={() => toggle(c.slug)} />
               {c.name}
