@@ -7,6 +7,7 @@ import Fundraiser from '../pages/Fundraiser.jsx'
 import Lineup from '../pages/Lineup.jsx'
 import Practice from '../pages/Practice.jsx'
 import Profiles from '../pages/Profiles.jsx'
+import Program from '../pages/Program.jsx'
 import QualifierGroups from '../pages/QualifierGroups.jsx'
 import QualifierRound from '../pages/QualifierRound.jsx'
 import Recruiting from '../pages/Recruiting.jsx'
@@ -110,6 +111,10 @@ export const SECTIONS = [
     render: (p) => <Standings player={p.player} onTeam={p.onTeam} />,
   },
 
+  {
+    key: 'program', label: 'The Pre22ure Program', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'flag', group: 'Improve', seasons: ALL,
+    render: (p) => <Program player={p.player} go={p.go} onTeam={p.onTeam} />,
+  },
   {
     key: 'training', label: 'Combines & Drills', photo: 'puttingGreen', menPhoto: 'mensWarmup', womenPhoto: 'womensFinish', icon: 'target', group: 'Improve', seasons: ALL,
     render: (p) => <Practice player={p.player} combine={p.params.combine} onTeam={p.onTeam} />,

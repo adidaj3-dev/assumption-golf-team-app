@@ -1987,9 +1987,11 @@ def team_stats(player=Depends(get_current_player)):
 # entry to COMBINE_DEFINITIONS with its own attempt count and result/point
 # options; the submit/list endpoints and the frontend both work generically
 # off this definition, no new code needed for the simple attempt-based ones.
-# The score each level needs is in combine_levels.py. "benchmarks" holds the
-# older unsourced ranges of the few combines that have no standards yet.
+# The score each level needs is in program_tests.json, read by combine_levels.py.
 # ---------------------------------------------------------------------------
+
+# Copies of the app saved on phones before level points still read this list.
+OLD_BENCHMARKS = []
 
 COMBINE_DEFINITIONS = {
     "tour_level_driver": {
@@ -2007,13 +2009,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [],
     },
     "speed_accuracy_ladder": {
         "name": "Speed + Accuracy Ladder",
         "category": "Driver",
         "objective": "Improve swing speed and accuracy.",
-        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide.",
+        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide. Near is within 10 yards of the edge.",
         "scoring_type": "sum_points",
         "attempts": 15,
         "attempt_labels": [
@@ -2026,10 +2027,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D1", "range": "12-16"},
-            {"level": "PGA", "range": "16-20"},
-        ],
     },
     "three_six_nine_circle": {
         "name": "3-6-9 Circle Drill",
@@ -2044,7 +2041,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [],
     },
     "lag_putting": {
         "name": "Lag Putting Combine",
@@ -2061,7 +2057,6 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 90,
-        "benchmarks": [],
     },
     "pressure_ladder": {
         "name": "Pressure Ladder",
@@ -2082,7 +2077,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 5,  # max possible completions
-        "benchmarks": [],
     },
     "make_percentage_test": {
         "name": "Make-Percentage Test",
@@ -2097,13 +2091,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 40,
-        "benchmarks": [],
     },
     "tournament_putting_challenge": {
         "name": "Tournament Putting Challenge",
         "category": "Putting",
         "objective": "Simulate real course putting conditions.",
-        "instructions": "Putt 5 balls each on a left-to-right breaker, right-to-left breaker, uphill putt, and downhill putt (20 total). Score each putt by how close it finishes.",
+        "instructions": "Putt 5 balls each from 30 feet on a left-to-right breaker, right-to-left breaker, uphill putt, and downhill putt (20 total). Use a new line after every putt. Score each putt by how close it finishes.",
         "scoring_type": "sum_points",
         "attempts": 20,
         "attempt_labels": [
@@ -2118,11 +2111,6 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [
-            {"level": "D2", "range": "18-26"},
-            {"level": "D1", "range": "22-30"},
-            {"level": "PGA", "range": "30-36"},
-        ],
     },
     "ladder_distance_control": {
         "name": "Ladder Distance Control",
@@ -2139,7 +2127,6 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [],
     },
     "up_and_down_gauntlet": {
         "name": "Up-and-Down Gauntlet",
@@ -2154,7 +2141,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 9,
-        "benchmarks": [],
     },
     "wedge_combine": {
         "name": "Wedge Combine",
@@ -2171,13 +2157,12 @@ COMBINE_DEFINITIONS = {
             {"code": "outside20", "label": "Outside 20 ft", "points": 0},
         ],
         "max_points": 90,
-        "benchmarks": [],
     },
     "trajectory_triathlon": {
         "name": "Trajectory Triathlon Combine",
         "category": "Any Club",
         "objective": "Master trajectory control.",
-        "instructions": "Hit 5 shots each with low, medium, and high trajectories (15 total).",
+        "instructions": "Hit 5 shots each with low, medium, and high trajectories at a target 150 yards away (15 total). A hit finishes inside 30 feet. A near miss finishes inside 45 feet.",
         "scoring_type": "sum_points",
         "attempts": 15,
         "attempt_labels": [f"{traj} — Shot {i}" for traj in ("Low", "Medium", "High") for i in range(1, 6)],
@@ -2187,10 +2172,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D1", "range": "18-24"},
-            {"level": "PGA", "range": "24-30"},
-        ],
     },
     "mid_iron_college_combine": {
         "name": "College Combine (6-Iron & 4-Iron)",
@@ -2207,7 +2188,6 @@ COMBINE_DEFINITIONS = {
             {"code": "outside30", "label": "Outside 30 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [],
     },
     "fairway_finder_challenge": {
         "name": "Fairway Finder Challenge",
@@ -2223,7 +2203,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 20,
-        "benchmarks": [],
     },
 }
 
@@ -2247,7 +2226,7 @@ def get_combine(slug: str):
     definition = COMBINE_DEFINITIONS.get(slug)
     if not definition:
         raise HTTPException(404, "Combine not found")
-    return {"slug": slug, **definition, "standards": combine_levels.standards(slug)}
+    return {"slug": slug, **definition, "standards": combine_levels.standards(slug), "benchmarks": OLD_BENCHMARKS}
 
 
 def _score_combine_attempts(slug: str, attempts: list[str]) -> int:
@@ -2358,7 +2337,7 @@ def submit_combine(slug: str, submission: CombineSubmitIn, player=Depends(get_cu
     }).execute().data[0]
 
     return {
-        **row, "max_points": definition["max_points"], "benchmarks": definition["benchmarks"],
+        **row, "max_points": definition["max_points"], "benchmarks": OLD_BENCHMARKS,
         "standards": combine_levels.standards(slug, team), **combine_levels.rating(slug, team, total_points),
     }
 
@@ -2591,7 +2570,7 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
                 "name": defn["name"],
                 "category": defn["category"],
                 "max_points": defn["max_points"],
-                "benchmarks": defn["benchmarks"],
+                "benchmarks": OLD_BENCHMARKS,
                 "standards": combine_levels.standards(slug, team),
                 "attempts_count": 0,
                 "average": None,
@@ -2602,16 +2581,16 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
 
         attempts_list.sort(key=lambda a: a["completed_at"])
         points = [_combine_points(a, defn) for a in attempts_list]
-        recent = points[-combine_levels.TRIES_FOR_A_LEVEL:]
+        recent = points[-combine_levels.tries_for_a_level(slug):]
         results.append({
             "slug": slug,
             "name": defn["name"],
             "category": defn["category"],
             "max_points": defn["max_points"],
-            "benchmarks": defn["benchmarks"],
+            "benchmarks": OLD_BENCHMARKS,
             "standards": combine_levels.standards(slug, team),
             "recent_count": len(recent),
-            "tries_for_a_level": combine_levels.TRIES_FOR_A_LEVEL,
+            "tries_for_a_level": combine_levels.tries_for_a_level(slug),
             **combine_levels.rating(slug, team, sum(recent) / len(recent)),
             "attempts_count": len(points),
             "average": round(sum(points) / len(points), 1),
@@ -4566,3 +4545,8 @@ app.include_router(assistant_coach.router)
 app.include_router(coach_ai.router)
 app.include_router(scouting.router)
 app.router.on_startup.append(coach_ai.start_writing)
+
+# The Pre22ure Program: 22 levels and the 61 tests behind them.
+import program  # noqa: E402
+
+app.include_router(program.router)

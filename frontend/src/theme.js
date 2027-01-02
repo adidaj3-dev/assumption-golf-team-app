@@ -28,6 +28,13 @@ export const SEAL_URL = '/branding/assumption-seal.png'
 export const NE10_URL = '/branding/ne10-logo.jpg'
 export const NE10_CHAMPIONSHIP_URL = '/branding/ne10-championship.jpg'
 
+// The Pre22ure Program's logos. To swap one, replace its file and keep the name.
+// 1 and 3 are for white, 2 and 6 for navy. 1 and 2 are the plain word, 3 and 6 the golf ball.
+export const PROGRAM_LOGOS = {
+  word: '/program/logo-1.webp', wordOnNavy: '/program/logo-2.webp',
+  ball: '/program/logo-3.webp', ballOnNavy: '/program/logo-6.webp',
+}
+
 // The photos behind the app (files in /public/photos). `position` keeps the
 // player in frame when a phone crops the sides off.
 const photo = (name, position) => ({ url: `/photos/${name}.webp`, position })

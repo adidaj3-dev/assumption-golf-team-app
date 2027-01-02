@@ -215,22 +215,10 @@ def test_combine_targets_are_reachable():
     for slug, combine in main.COMBINE_DEFINITIONS.items():
         shots = combine.get("attempts") or len(combine["groups"])
         assert combine["max_points"] == shots * max(r["points"] for r in combine["results"]), slug
-        assert all(float(b["range"].split("-")[1]) <= combine["max_points"] for b in combine["benchmarks"]), slug
         labels = combine.get("attempt_labels")
         assert not labels or len(labels) == shots, slug
-        assert combine["benchmarks"] or slug in combine_levels.STANDARDS, slug
-
-
-def test_combine_standards_rise_level_by_level():
-    for slug, teams in combine_levels.STANDARDS.items():
-        for team, scores in teams.items():
-            assert len(scores) == len(combine_levels.LEVELS), (slug, team)
-            assert scores[-1] <= main.COMBINE_DEFINITIONS[slug]["max_points"], (slug, team)
-            assert scores == sorted(scores), (slug, team)
-            if slug not in combine_levels.TARGETS_ONLY:
-                assert len(set(scores)) == len(scores), (slug, team)
-                points = [combine_levels.level_points(slug, team, s) for s in scores]
-                assert points == [needed for _, _, needed in combine_levels.LEVELS], (slug, team)
+        test = combine_levels.TESTS[slug]
+        assert (test["entry"], test["high"]) == ("combine", combine["max_points"]), slug
 
 
 @pytest.mark.parametrize("team, score, points, level", [
@@ -253,7 +241,7 @@ def test_a_logged_combine_is_rated_for_the_player_it_is_for(db, api):
     assert (done["total_points"], done["level_points"], done["level"]) == (23, 90, "D1 lineup level")
     assert list(done["standards"]) == ["women"]
     ladder = api.post("/combines/pressure_ladder/submit", json={**body, "attempts": ["make"] * 10}).json()
-    assert ladder["level_points"] is None and ladder["standards"]["women"][-1]["score"] == 1.5
+    assert ladder["level_points"] == 120 and ladder["standards"]["women"][-1]["score"] == 1.46
 
 
 def test_level_is_the_average_of_the_last_five_tries(db, api):

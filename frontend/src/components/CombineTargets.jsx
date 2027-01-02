@@ -2,7 +2,7 @@ import { shared } from '../ui.js'
 
 const DIVISIONS = ['D3', 'D2', 'D1']
 
-// A level number, such as "74 points · D2 lineup level". Nothing for the few combines without levels.
+// A level number, such as "74 level points · D2 lineup level". Nothing for someone not on a team.
 export function LevelLine({ result, children }) {
   if (result.level_points == null) return null
   return (
@@ -14,17 +14,16 @@ export function LevelLine({ result, children }) {
 }
 
 // The score each level needs. `standards` has one team's targets, or both.
-export default function CombineTargets({ combine, team, unit = '' }) {
-  const { standards, benchmarks } = combine
-  if (!standards) {
-    return benchmarks.map((b) => (
-      <div key={b.level} style={styles.old}><span>{b.level}</span><span>{b.range}{unit}</span></div>
-    ))
-  }
+// `signed` is for scores against par or the course rating.
+export default function CombineTargets({ combine, team, signed }) {
+  const { standards } = combine
   const teams = standards[team] ? [team] : Object.keys(standards)
   return teams.map((t) => {
-    const places = standards[t].every((s) => Number.isInteger(s.score)) ? 0 : 1
-    const score = (level, spot) => standards[t].find((s) => s.level === level && s.for === spot).score.toFixed(places)
+    const places = Math.max(...standards[t].map((s) => (String(s.score).split('.')[1] || '').length))
+    const score = (level, spot) => {
+      const value = standards[t].find((s) => s.level === level && s.for === spot).score
+      return `${signed && value > 0 ? '+' : ''}${value.toFixed(places)}`
+    }
     return (
       <table key={t} style={styles.table}>
         <thead>
@@ -57,5 +56,4 @@ const styles = {
   table: { width: '100%', borderCollapse: 'collapse', margin: '0.4rem 0 0.8rem' },
   left: { ...line, textAlign: 'left', fontWeight: 650 },
   cell: { ...line, textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
-  old: { display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0' },
 }

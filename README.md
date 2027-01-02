@@ -41,7 +41,7 @@ want to see where they stand. This app puts all of it in one place.
 **Everyone:** [Getting started](#getting-started) · [Finding your way around](#finding-your-way-around) ·
 [Practice rounds](#practice-rounds) · [Qualifiers](#qualifiers) · [Schedule](#schedule) ·
 [Tournament results](#tournament-results) · [Team events](#team-events) · [Standings](#standings) ·
-[Combines](#combines) · [Drills](#drills) · [My Stats](#my-stats) ·
+[Combines](#combines) · [The Pre22ure Program](#the-pre22ure-program) · [Drills](#drills) · [My Stats](#my-stats) ·
 [Profiles, notes and swing videos](#profiles-notes-and-swing-videos) · [Off Season Training](#off-season-training)
 
 **Coach:** [Seasons and calendar](#coach-seasons-and-calendar) · [Qualifier groups](#coach-qualifier-groups) ·
@@ -195,11 +195,24 @@ A combine is a scored practice test with college and tour numbers to compare aga
 Each combine shows the average score it takes to make a D3, D2 or D1 team, to make the lineup, and the Tour
 average, for men or women. Your score also becomes **level points** that mean the same on every combine: 40 makes a
 D3 team, 50 a D3 lineup, 60 and 70 are D2, 80 and 90 are D1, and 100 is the Tour average. Your level is the average
-of your last 5 tries. Pressure Ladder shows its targets but gives no level points, because five distances are too few
-to tell levels apart. Speed + Accuracy Ladder, Tournament Putting Challenge and Trajectory Triathlon still show their
-older targets. The college scores are estimates worked out from Tour and handicap results.
+of your last 5 tries (10 for Pressure Ladder and Trajectory Triathlon). The college scores are estimates worked out
+from Tour and handicap results.
 
 To compare anyone on the team with those numbers, open **My Stats > Combine Stats**.
+
+## The Pre22ure Program
+
+22 levels from high school golf to the Tour. Open **The Pre22ure Program** in the menu.
+
+- **Levels** shows all 22 and the next one to work on. Levels 1 to 18 are six skills in each of three divisions: high
+  school and D3, D2, D1. Each has two stamps, one for making the team and one for making the lineup. Each division also
+  has a playing test. Levels 19 to 21 are Tour skills, and Level 22 is the Tour Playing Test. A stamp is kept once earned.
+- **Tests** has all 61 tests by skill, with instructions, the score each level needs and where the numbers come from.
+- **Best Sets** has four groups of tests that each cover the whole game.
+- **Team** ranks the men or the women by levels passed.
+
+To log a score, open a test and tap **Log a score**. Pick a teammate at the top to log for them. The 13 tests that are
+also practice combines open on the combines page, and scores count in both places. Only the coach can delete a score.
 
 ## Drills
 

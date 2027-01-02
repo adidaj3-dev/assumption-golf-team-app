@@ -84,7 +84,6 @@ export default function CombinesDashboard({ onBack }) {
                         <Stat label="Best" value={`${c.best} / ${c.max_points}`} />
                       </div>
                       <LevelLine result={c}>{triesNote(c)}</LevelLine>
-                      {!c.standards && <div style={styles.benchmarkTier}>{benchmarkTierLabel(c.average, c.benchmarks)}</div>}
                     </>
                   )}
 
@@ -134,17 +133,6 @@ function triesNote({ recent_count: n, tries_for_a_level: needed }) {
     : `Average of the last ${n} tries`
 }
 
-// Finds the highest benchmark tier whose range the average meets or exceeds
-// (ranges are like "18-24" — meeting the low end of a tier counts).
-function benchmarkTierLabel(average, benchmarks) {
-  let best = null
-  for (const b of benchmarks) {
-    const low = parseFloat(b.range.split('-')[0])
-    if (average >= low) best = b.level
-  }
-  return best ? `At or above ${best} level` : 'Below all benchmark levels'
-}
-
 const styles = {
   page: shared.page,
   subtitle: shared.lead,
@@ -159,7 +147,6 @@ const styles = {
   stat: { textAlign: 'center' },
   statValue: { ...shared.statValue, fontSize: '1.3rem' },
   statLabel: shared.statLabel,
-  benchmarkTier: { marginTop: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: colors.primary },
   targets: { marginTop: '0.6rem' },
   linkBtn: shared.back,
   error: shared.error,
