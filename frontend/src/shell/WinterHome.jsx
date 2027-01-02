@@ -20,7 +20,7 @@ export default function WinterHome({ player, go }) {
           icon="trophy" title="Weekly Tournament" note={tournamentNote(now?.tournament, player)}
           live={!!now?.tournament} onClick={() => go('sim-tournament', now?.tournament ? { tournament: now.tournament.id } : {})}
         />
-        <Band icon="target" title="Weekly Combines" note={combineNote(now?.combines)} onClick={() => go('sim-combines')} />
+        <Band icon="target" title="Weekly Skills Tests" note={combineNote(now?.combines)} onClick={() => go('sim-combines')} />
         <Band icon="flag" title="Find a Course" note="Search any course and see every tee" onClick={() => go('courses')} />
       </nav>
     </div>

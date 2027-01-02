@@ -382,7 +382,7 @@ def get_combine_week(week: Optional[date] = None, player=Depends(main.get_curren
 def set_combine_week(body: CombineWeekIn, player=Depends(main.get_current_player)):
     main._require_coach(player)
     if any(slug not in main.COMBINE_DEFINITIONS for slug in body.combines):
-        raise HTTPException(400, "One of those combines doesn't exist")
+        raise HTTPException(400, "One of those tests doesn't exist")
     first = _monday(body.week_start)
     last = max(_monday(body.through or first), first)
     count = (last - first).days // 7 + 1

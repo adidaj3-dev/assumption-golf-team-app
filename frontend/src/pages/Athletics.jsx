@@ -285,7 +285,7 @@ function Standings({ api, onOpen }) {
   const boards = [
     ['Scoring average, all rounds', `/round-leaderboard?team=${team}&round_type=individual`, (e) => toPar(e.scoring_avg_to_par)],
     ['Qualifying average', `/round-leaderboard?team=${team}&round_type=qualifier`, (e) => toPar(e.scoring_avg_to_par)],
-    ['Practice combines', `/combine-standings?team=${team}`, (e) => (e.combine_score_pct == null ? '—' : `${e.combine_score_pct}%`)],
+    ['Skills tests', `/combine-standings?team=${team}`, (e) => (e.combine_score_pct == null ? '—' : `${e.combine_score_pct}%`)],
   ]
   return (
     <>

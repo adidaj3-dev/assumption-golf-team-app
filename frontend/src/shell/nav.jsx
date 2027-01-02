@@ -7,6 +7,7 @@ import Fundraiser from '../pages/Fundraiser.jsx'
 import Lineup from '../pages/Lineup.jsx'
 import Practice from '../pages/Practice.jsx'
 import Profiles from '../pages/Profiles.jsx'
+import Program from '../pages/Program.jsx'
 import QualifierGroups from '../pages/QualifierGroups.jsx'
 import QualifierRound from '../pages/QualifierRound.jsx'
 import Recruiting from '../pages/Recruiting.jsx'
@@ -56,7 +57,7 @@ export const SECTIONS = [
     render: (p) => <WinterTournaments player={p.player} tournamentId={p.params.tournament} go={p.go} onTeam={p.onTeam} />,
   },
   {
-    key: 'sim-combines', label: 'Weekly Combines', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'target', group: 'Off Season', seasons: WINTER,
+    key: 'sim-combines', label: 'Weekly Skills Tests', photo: 'mensSim', womenPhoto: 'womensSim', icon: 'target', group: 'Off Season', seasons: WINTER,
     render: (p) => <WinterCombines player={p.player} go={p.go} onTeam={p.onTeam} />,
   },
   {
@@ -111,8 +112,12 @@ export const SECTIONS = [
   },
 
   {
-    key: 'training', label: 'Combines & Drills', photo: 'puttingGreen', menPhoto: 'mensWarmup', womenPhoto: 'womensFinish', icon: 'target', group: 'Improve', seasons: ALL,
-    render: (p) => <Practice player={p.player} combine={p.params.combine} onTeam={p.onTeam} />,
+    key: 'program', label: 'The Pre22ure Program', photo: 'puttingGreen', menPhoto: 'mensRange', womenPhoto: 'womensDrive', icon: 'flag', group: 'Improve', seasons: ALL,
+    render: (p) => <Program player={p.player} onTeam={p.onTeam} />,
+  },
+  {
+    key: 'training', label: 'Skills Tests & Drills', photo: 'puttingGreen', menPhoto: 'mensWarmup', womenPhoto: 'womensFinish', icon: 'target', group: 'Improve', seasons: ALL,
+    render: (p) => <Practice player={p.player} test={p.params.test} onTeam={p.onTeam} />,
   },
   {
     key: 'stats', label: 'My Stats', photo: 'puttingGreen', menPhoto: 'readingPutt', womenPhoto: 'fullSwing', icon: 'chart', bottom: 'Stats', group: 'Improve', seasons: ALL,

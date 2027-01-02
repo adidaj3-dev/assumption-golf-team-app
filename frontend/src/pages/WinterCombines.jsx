@@ -8,7 +8,7 @@ import { shared } from '../ui.js'
 
 const TEAMS = [{ value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]
 
-// What each team has to do this week and who has done it. Any combine logged
+// What each team has to do this week and who has done it. Any skills test logged
 // Monday to Sunday counts on its own, so there is nothing extra to mark.
 export default function WinterCombines({ player, go, onTeam }) {
   const isCoach = player.role === 'coach'
@@ -45,7 +45,7 @@ export default function WinterCombines({ player, go, onTeam }) {
 
   return (
     <div style={ui.page}>
-      <h2 style={ui.heading}>Weekly combines</h2>
+      <h2 style={ui.heading}>Weekly skills tests</h2>
       <Choice label="Team" options={TEAMS} value={team} onChange={setTeam} />
       {error && <p style={ui.error} role="alert">{error}</p>}
       {!data && !error && <p style={ui.muted}>Loading…</p>}
@@ -60,7 +60,7 @@ export default function WinterCombines({ player, go, onTeam }) {
             <button style={shared.small} onClick={() => setWeek(addDays(data.week_start, 7))} aria-label="Week after">›</button>
           </div>
 
-          {board.combines.length === 0 && <p style={ui.muted}>No combines are set for the {team} this week.</p>}
+          {board.combines.length === 0 && <p style={ui.muted}>No skills tests are set for the {team} this week.</p>}
           {board.combines.map((c) => {
             const best = me?.scores[c.slug]
             const body = (
@@ -72,12 +72,12 @@ export default function WinterCombines({ player, go, onTeam }) {
               </>
             )
             return me && isThisWeek
-              ? <button key={c.slug} style={shared.link} onClick={() => go('training', { combine: c.slug })}>{body}</button>
+              ? <button key={c.slug} style={shared.link} onClick={() => go('training', { test: c.slug })}>{body}</button>
               : <div key={c.slug} style={shared.row}>{body}</div>
           })}
           {isCoach && (
             <button style={shared.secondary} onClick={() => setEditing(true)}>
-              {board.combines.length ? 'Change this list' : 'Set combines for this week'}
+              {board.combines.length ? 'Change this list' : 'Set skills tests for this week'}
             </button>
           )}
 
@@ -136,7 +136,7 @@ function WeekForm({ team, week, chosen, onSaved, onCancel }) {
 
   return (
     <form style={ui.page} onSubmit={submit}>
-      <h2>{team === 'men' ? "Men's" : "Women's"} combines</h2>
+      <h2>{team === 'men' ? "Men's" : "Women's"} skills tests</h2>
       <p style={shared.lead}>Week of {formatDateRange(week, addDays(week, 6))}. Tick what every player should do.</p>
       {!all && !error && <p style={ui.muted}>Loading…</p>}
       {categories.map((cat) => (

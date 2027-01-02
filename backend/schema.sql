@@ -1168,3 +1168,30 @@ revoke all on coach_settings, prospects, prospect_results, prospect_rankings, pr
     budget_items, coach_reports from anon, authenticated;
 grant all on coach_settings, prospects, prospect_results, prospect_rankings, prospect_decisions, aid_awards,
     budget_items, coach_reports to service_role;
+
+-- ---------------------------------------------------------------------------
+-- The Pre22ure Program: scores on the tests that aren't practice combines
+-- (those stay in combine_sessions). Only the backend reads or writes it.
+-- ---------------------------------------------------------------------------
+create table if not exists program_results (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references players(id) on delete cascade,
+    logged_by uuid references players(id) on delete set null,
+    test text not null,                 -- a slug from backend/program_tests.json
+    score numeric(7,2) not null,
+    detail jsonb,                       -- each shot, or the round's score, rating and slope
+    completed_at timestamptz not null default now()
+);
+create index if not exists program_results_player on program_results (player_id, test, completed_at);
+
+-- The coach's changes to the program's sets of tests. No row = the original set.
+create table if not exists program_sets (
+    key text primary key,               -- a set's key from backend/program_tests.json
+    tests jsonb not null,               -- test slugs, in order
+    updated_at timestamptz not null default now()
+);
+
+alter table program_results enable row level security;
+alter table program_sets enable row level security;
+revoke all on program_results, program_sets from anon, authenticated;
+grant all on program_results, program_sets to service_role;

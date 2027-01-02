@@ -25,8 +25,8 @@ const SECTIONS = [
   },
   {
     key: 'combine',
-    title: 'Combine Standings',
-    subtitle: 'Season results from every practice combine',
+    title: 'Skills Test Standings',
+    subtitle: 'Average result on the 13 tests your team started with',
     endpoint: '/combine-standings',
     hasTiers: true,
   },

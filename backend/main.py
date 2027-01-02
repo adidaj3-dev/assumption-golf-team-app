@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
+import combine_levels
 import open_golf
 
 load_dotenv()
@@ -1986,14 +1987,18 @@ def team_stats(player=Depends(get_current_player)):
 # entry to COMBINE_DEFINITIONS with its own attempt count and result/point
 # options; the submit/list endpoints and the frontend both work generically
 # off this definition, no new code needed for the simple attempt-based ones.
+# The score each level needs is in program_tests.json, read by combine_levels.py.
 # ---------------------------------------------------------------------------
+
+# Copies of the app saved on phones before level points still read this list.
+OLD_BENCHMARKS = []
 
 COMBINE_DEFINITIONS = {
     "tour_level_driver": {
-        "name": "Tour-Level Driver Combine",
+        "name": "Tour-Level Driver Test",
         "category": "Driver",
         "objective": "Improve driver accuracy and distance.",
-        "instructions": "Hit 10 drives.",
+        "instructions": "Hit 10 drives at a fairway 30 yards wide. Long is 270 yards or more for men, 230 for women. Near is within 10 yards of the edge.",
         "scoring_type": "sum_points",
         "attempts": 10,
         "attempt_labels": None,  # default labels "Attempt 1", "Attempt 2", ...
@@ -2004,16 +2009,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D1", "range": "18-24"},
-            {"level": "PGA", "range": "24-30"},
-        ],
     },
     "speed_accuracy_ladder": {
         "name": "Speed + Accuracy Ladder",
         "category": "Driver",
         "objective": "Improve swing speed and accuracy.",
-        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide.",
+        "instructions": "Hit one drive each at 70%, 80%, 90% and 100% of your playing speed, then one at max intent. Go through all five speeds 3 times (15 total). Use a virtual fairway 30 yards wide. Near is within 10 yards of the edge.",
         "scoring_type": "sum_points",
         "attempts": 15,
         "attempt_labels": [
@@ -2026,16 +2027,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Missed Fairway", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D1", "range": "12-16"},
-            {"level": "PGA", "range": "16-20"},
-        ],
     },
     "three_six_nine_circle": {
         "name": "3-6-9 Circle Drill",
         "category": "Putting",
         "objective": "Build consistency putting from inside 10 feet.",
-        "instructions": "Putt 10 balls each from 3, 6, and 9 feet (30 total).",
+        "instructions": "Putt 10 balls each from 3, 6, and 9 feet (30 total). Move to a new spot after every putt.",
         "scoring_type": "sum_points",
         "attempts": 30,
         "attempt_labels": [f"{d} ft — Putt {i}" for d in (3, 6, 9) for i in range(1, 11)],
@@ -2044,17 +2041,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D2", "range": "15-20"},
-            {"level": "D1", "range": "18-22"},
-            {"level": "PGA", "range": "22-26"},
-        ],
     },
     "lag_putting": {
-        "name": "Lag Putting Combine",
+        "name": "Lag Putting Test",
         "category": "Putting",
         "objective": "Improve distance control on long putts.",
-        "instructions": "Putt 10 balls each from 20, 40, and 60 feet (30 total). Score each putt by how close it finishes.",
+        "instructions": "Putt 10 balls each from 20, 40, and 60 feet (30 total). Move to a new spot or a new hole after every putt. Score each putt by how close it finishes.",
         "scoring_type": "sum_points",
         "attempts": 30,
         "attempt_labels": [f"{d} ft — Putt {i}" for d in (20, 40, 60) for i in range(1, 11)],
@@ -2065,17 +2057,12 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 90,
-        "benchmarks": [
-            {"level": "D2", "range": "35-45"},
-            {"level": "D1", "range": "42-55"},
-            {"level": "PGA", "range": "55-65"},
-        ],
     },
     "pressure_ladder": {
         "name": "Pressure Ladder",
         "category": "Putting",
         "objective": "Build pressure putting under increasing distance.",
-        "instructions": "Putt 2 balls each from 5, 7, 9, 11, and 13 feet. A distance only counts as a completion if BOTH putts are made.",
+        "instructions": "Putt 2 balls each from 5, 7, 9, 11, and 13 feet. A distance only counts as a completion if BOTH putts are made. Use a different spot for the second putt.",
         "scoring_type": "ladder_completions",
         "groups": [
             {"label": "5 ft"},
@@ -2090,17 +2077,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 5,  # max possible completions
-        "benchmarks": [
-            {"level": "D2", "range": "0-1"},
-            {"level": "D1", "range": "1-2"},
-            {"level": "PGA", "range": "3-5"},
-        ],
     },
     "make_percentage_test": {
         "name": "Make-Percentage Test",
         "category": "Putting",
         "objective": "Measure short-range make percentage under volume.",
-        "instructions": "Putt 20 balls each from 5 feet and 8 feet (40 total).",
+        "instructions": "Putt 20 balls each from 5 feet and 8 feet (40 total). Move to a new spot after every putt.",
         "scoring_type": "sum_points",
         "attempts": 40,
         "attempt_labels": [f"{d} ft — Putt {i}" for d in (5, 8) for i in range(1, 21)],
@@ -2109,17 +2091,12 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 40,
-        "benchmarks": [
-            {"level": "D2", "range": "16-22"},
-            {"level": "D1", "range": "20-26"},
-            {"level": "PGA", "range": "28-34"},
-        ],
     },
     "tournament_putting_challenge": {
         "name": "Tournament Putting Challenge",
         "category": "Putting",
         "objective": "Simulate real course putting conditions.",
-        "instructions": "Putt 5 balls each on a left-to-right breaker, right-to-left breaker, uphill putt, and downhill putt (20 total). Score each putt by how close it finishes.",
+        "instructions": "Putt 5 balls each from 30 feet on a left-to-right breaker, right-to-left breaker, uphill putt, and downhill putt (20 total). Use a new line after every putt. Score each putt by how close it finishes.",
         "scoring_type": "sum_points",
         "attempts": 20,
         "attempt_labels": [
@@ -2134,17 +2111,12 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [
-            {"level": "D2", "range": "18-26"},
-            {"level": "D1", "range": "22-30"},
-            {"level": "PGA", "range": "30-36"},
-        ],
     },
     "ladder_distance_control": {
         "name": "Ladder Distance Control",
         "category": "Short Game",
         "objective": "Improve distance control with wedges.",
-        "instructions": "Hit 5 shots each to targets at 20, 30, 40, and 50 yards (20 total).",
+        "instructions": "Hit 5 shots each to targets at 20, 30, 40, and 50 yards (20 total). Change the target after every shot.",
         "scoring_type": "sum_points",
         "attempts": 20,
         "attempt_labels": [f"{d} yds — Shot {i}" for d in (20, 30, 40, 50) for i in range(1, 6)],
@@ -2155,34 +2127,26 @@ COMBINE_DEFINITIONS = {
             {"code": "outside10", "label": "Outside 10 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [
-            {"level": "D1", "range": "18-24"},
-            {"level": "PGA", "range": "24-30"},
-        ],
     },
     "up_and_down_gauntlet": {
         "name": "Up-and-Down Gauntlet",
         "category": "Short Game",
         "objective": "Improve consistency around the green.",
-        "instructions": "Play 9 different short game shots. Score each attempt.",
+        "instructions": "Play 3 short chips (5 to 10 yards), 3 long chips (15 to 25 yards) and 3 bunker shots, each from a new spot. Putt out every ball: two shots or fewer is an up-and-down.",
         "scoring_type": "sum_points",
         "attempts": 9,
-        "attempt_labels": None,
+        "attempt_labels": [f"{shot} — Ball {i}" for shot in ("Short chip", "Long chip", "Bunker") for i in range(1, 4)],
         "results": [
             {"code": "updown", "label": "Up-and-Down", "points": 1},
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 9,
-        "benchmarks": [
-            {"level": "D1", "range": "5-7"},
-            {"level": "PGA", "range": "7-9"},
-        ],
     },
     "wedge_combine": {
-        "name": "Wedge Combine",
+        "name": "50-75-100 Wedge Test",
         "category": "Wedges",
         "objective": "Improve wedge distance control from key scoring distances.",
-        "instructions": "Hit 10 shots each from 50, 75, and 100 yards (30 total).",
+        "instructions": "Hit 10 shots each from 50, 75, and 100 yards (30 total). Change the target after every shot.",
         "scoring_type": "sum_points",
         "attempts": 30,
         "attempt_labels": [f"{d} yds — Shot {i}" for d in (50, 75, 100) for i in range(1, 11)],
@@ -2193,17 +2157,12 @@ COMBINE_DEFINITIONS = {
             {"code": "outside20", "label": "Outside 20 ft", "points": 0},
         ],
         "max_points": 90,
-        "benchmarks": [
-            {"level": "D2", "range": "35-50"},
-            {"level": "D1", "range": "45-60"},
-            {"level": "PGA", "range": "60-75"},
-        ],
     },
     "trajectory_triathlon": {
-        "name": "Trajectory Triathlon Combine",
+        "name": "Trajectory Triathlon",
         "category": "Any Club",
         "objective": "Master trajectory control.",
-        "instructions": "Hit 5 shots each with low, medium, and high trajectories (15 total).",
+        "instructions": "Hit 5 shots each with low, medium, and high trajectories at a target 150 yards away (15 total). A hit finishes inside 30 feet. A near miss finishes inside 45 feet.",
         "scoring_type": "sum_points",
         "attempts": 15,
         "attempt_labels": [f"{traj} — Shot {i}" for traj in ("Low", "Medium", "High") for i in range(1, 6)],
@@ -2213,19 +2172,15 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 30,
-        "benchmarks": [
-            {"level": "D1", "range": "18-24"},
-            {"level": "PGA", "range": "24-30"},
-        ],
     },
     "mid_iron_college_combine": {
-        "name": "College Combine (6-Iron & 4-Iron)",
+        "name": "College Iron Test (6-Iron & 4-Iron)",
         "category": "Mid Irons / Woods",
         "objective": "Improve mid-iron accuracy.",
-        "instructions": "Hit 10 shots each with 6-iron and 4-iron (20 total).",
+        "instructions": "Hit 10 shots to each of two targets (20 total). Men: 185 and 210 yards. Women: 155 and 180 yards. A 6-iron and a 4-iron are the Tour clubs for these, but use whatever club gets there.",
         "scoring_type": "sum_points",
         "attempts": 20,
-        "attempt_labels": [f"{club} — Shot {i}" for club in ("6-Iron", "4-Iron") for i in range(1, 11)],
+        "attempt_labels": [f"{target} — Shot {i}" for target in ("Shorter target", "Longer target") for i in range(1, 11)],
         "results": [
             {"code": "inside10", "label": "Inside 10 ft", "points": 3},
             {"code": "inside20", "label": "Inside 20 ft", "points": 2},
@@ -2233,16 +2188,12 @@ COMBINE_DEFINITIONS = {
             {"code": "outside30", "label": "Outside 30 ft", "points": 0},
         ],
         "max_points": 60,
-        "benchmarks": [
-            {"level": "D1", "range": "30-40"},
-            {"level": "PGA", "range": "40-50"},
-        ],
     },
     "fairway_finder_challenge": {
         "name": "Fairway Finder Challenge",
         "category": "Mid Irons / Woods",
         "objective": "Improve fairway accuracy.",
-        "instructions": "Hit 10 shots with fairway wood.",
+        "instructions": "Hit 10 shots with a fairway wood at a fairway 30 yards wide. Near is within 10 yards of the edge.",
         "scoring_type": "sum_points",
         "attempts": 10,
         "attempt_labels": None,
@@ -2252,10 +2203,6 @@ COMBINE_DEFINITIONS = {
             {"code": "miss", "label": "Miss", "points": 0},
         ],
         "max_points": 20,
-        "benchmarks": [
-            {"level": "D1", "range": "12-16"},
-            {"level": "PGA", "range": "16-20"},
-        ],
     },
 }
 
@@ -2271,7 +2218,7 @@ class CombineSubmitIn(BaseModel):
 def list_combines():
     """Returns every combine definition — the frontend builds its rules
     sheet and entry screen entirely from this, no per-combine frontend code."""
-    return [{"slug": slug, **definition} for slug, definition in COMBINE_DEFINITIONS.items()]
+    return [get_combine(slug) for slug in COMBINE_DEFINITIONS]
 
 
 @app.get("/combines/{slug}")
@@ -2279,7 +2226,7 @@ def get_combine(slug: str):
     definition = COMBINE_DEFINITIONS.get(slug)
     if not definition:
         raise HTTPException(404, "Combine not found")
-    return {"slug": slug, **definition}
+    return {"slug": slug, **definition, "standards": combine_levels.standards(slug), "benchmarks": OLD_BENCHMARKS}
 
 
 def _score_combine_attempts(slug: str, attempts: list[str]) -> int:
@@ -2375,12 +2322,12 @@ def submit_combine(slug: str, submission: CombineSubmitIn, player=Depends(get_cu
     # Who this combine is actually FOR — defaults to whoever is logged in,
     # but can be a teammate (validated as a real player) if logged on their
     # behalf during group practice.
-    target_player_id = player["id"]
+    target_player_id, team = player["id"], player.get("team")
     if submission.player_id is not None:
-        target = supabase.table("players").select("id").eq("id", str(submission.player_id)).single().execute().data
+        target = supabase.table("players").select("id, team").eq("id", str(submission.player_id)).single().execute().data
         if not target:
             raise HTTPException(400, "Selected player not found")
-        target_player_id = str(submission.player_id)
+        target_player_id, team = str(submission.player_id), target["team"]
 
     row = supabase.table("combine_sessions").insert({
         "player_id": target_player_id,
@@ -2389,7 +2336,10 @@ def submit_combine(slug: str, submission: CombineSubmitIn, player=Depends(get_cu
         "total_points": total_points,
     }).execute().data[0]
 
-    return {**row, "max_points": definition["max_points"], "benchmarks": definition["benchmarks"]}
+    return {
+        **row, "max_points": definition["max_points"], "benchmarks": OLD_BENCHMARKS,
+        "standards": combine_levels.standards(slug, team), **combine_levels.rating(slug, team, total_points),
+    }
 
 
 @app.get("/players/{player_id}/combines")
@@ -2590,11 +2540,14 @@ def delete_round(round_id: UUID, player=Depends(get_current_player)):
 @app.get("/players/{player_id}/combines/summary")
 def player_combines_summary(player_id: UUID, player=Depends(get_current_player)):
     """Every combine type this player has attempted, with their average and
-    best score plus which benchmark tier (D2/D1/PGA) their average falls
-    into — the data behind the coach's Combines tab."""
+    best score, and the level their last few tries average out to — the data
+    behind the coach's Combines tab."""
     # Any signed-in teammate can view any player's stats/rounds — small-team
     # transparency, not just coach-only.
 
+    team = next(iter(
+        supabase.table("players").select("team").eq("id", str(player_id)).execute().data
+    ), {}).get("team")
     sessions = _fetch_all(
         lambda: (
             supabase.table("combine_sessions")
@@ -2617,7 +2570,8 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
                 "name": defn["name"],
                 "category": defn["category"],
                 "max_points": defn["max_points"],
-                "benchmarks": defn["benchmarks"],
+                "benchmarks": OLD_BENCHMARKS,
+                "standards": combine_levels.standards(slug, team),
                 "attempts_count": 0,
                 "average": None,
                 "best": None,
@@ -2625,13 +2579,19 @@ def player_combines_summary(player_id: UUID, player=Depends(get_current_player))
             })
             continue
 
+        attempts_list.sort(key=lambda a: a["completed_at"])
         points = [_combine_points(a, defn) for a in attempts_list]
+        recent = points[-combine_levels.tries_for_a_level(slug):]
         results.append({
             "slug": slug,
             "name": defn["name"],
             "category": defn["category"],
             "max_points": defn["max_points"],
-            "benchmarks": defn["benchmarks"],
+            "benchmarks": OLD_BENCHMARKS,
+            "standards": combine_levels.standards(slug, team),
+            "recent_count": len(recent),
+            "tries_for_a_level": combine_levels.tries_for_a_level(slug),
+            **combine_levels.rating(slug, team, sum(recent) / len(recent)),
             "attempts_count": len(points),
             "average": round(sum(points) / len(points), 1),
             "best": max(points),
@@ -4585,3 +4545,8 @@ app.include_router(assistant_coach.router)
 app.include_router(coach_ai.router)
 app.include_router(scouting.router)
 app.router.on_startup.append(coach_ai.start_writing)
+
+# The Pre22ure Program: 22 levels and the 61 tests behind them.
+import program  # noqa: E402
+
+app.include_router(program.router)

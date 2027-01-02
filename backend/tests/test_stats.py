@@ -2,14 +2,15 @@ from uuid import UUID, uuid4
 
 import pytest
 
+import combine_levels
 import main
 
 PLAYER = str(UUID(int=1))
 COURSE = str(UUID(int=2))
 
 
-def add_player(db, player_id=PLAYER, name="Player One"):
-    db.add("players", {"id": player_id, "full_name": name, "role": "player", "team": "men"})
+def add_player(db, player_id=PLAYER, name="Player One", team="men"):
+    db.add("players", {"id": player_id, "full_name": name, "role": "player", "team": team})
 
 
 def add_course(db, course_id=COURSE):
@@ -214,7 +215,46 @@ def test_combine_targets_are_reachable():
     for slug, combine in main.COMBINE_DEFINITIONS.items():
         shots = combine.get("attempts") or len(combine["groups"])
         assert combine["max_points"] == shots * max(r["points"] for r in combine["results"]), slug
-        assert all(float(b["range"].split("-")[1]) <= combine["max_points"] for b in combine["benchmarks"]), slug
+        labels = combine.get("attempt_labels")
+        assert not labels or len(labels) == shots, slug
+        test = combine_levels.TESTS[slug]
+        assert (test["entry"], test["high"]) == ("combine", combine["max_points"]), slug
+
+
+@pytest.mark.parametrize("team, score, points, level", [
+    ("men", 0, 0, "Not at D3 team level yet"),
+    ("men", 23, 65, "D2 team level"),
+    ("women", 23, 90, "D1 lineup level"),
+    ("men", 27.9, 89, "D1 team level"),
+    ("men", 90, 120, "Tour level"),
+    (None, 23, None, None),
+])
+def test_level_points(team, score, points, level):
+    assert combine_levels.rating("wedge_combine", team, score) == {"level_points": points, "level": level}
+
+
+def test_a_logged_combine_is_rated_for_the_player_it_is_for(db, api):
+    add_player(db, team="women")
+    shots = ["inside5"] * 7 + ["inside20"] * 2 + ["outside20"] * 21
+    body = {"attempts": shots, "player_id": PLAYER}
+    done = api.post("/combines/wedge_combine/submit", json=body).json()
+    assert (done["total_points"], done["level_points"], done["level"]) == (23, 90, "D1 lineup level")
+    assert list(done["standards"]) == ["women"]
+    ladder = api.post("/combines/pressure_ladder/submit", json={**body, "attempts": ["make"] * 10}).json()
+    assert ladder["level_points"] == 120 and ladder["standards"]["women"][-1]["score"] == 1.46
+
+
+def test_level_is_the_average_of_the_last_five_tries(db, api):
+    add_player(db)
+    for day, points in enumerate([90, 90, 22, 24, 26, 28, 20], start=1):  # logged out of order on purpose
+        db.add("combine_sessions", {
+            "id": str(UUID(int=99 - day)), "player_id": PLAYER, "combine_type": "wedge_combine",
+            "attempts": ["miss"] * 30, "total_points": points, "completed_at": f"2026-10-0{day}T12:00:00+00:00",
+        })
+    summary = api.get(f"/players/{PLAYER}/combines/summary").json()
+    wedge = next(c for c in summary if c["slug"] == "wedge_combine")
+    assert (wedge["recent_count"], wedge["level_points"], wedge["level"]) == (5, 70, "D2 lineup level")
+    assert list(wedge["standards"]) == ["men"]
 
 
 def test_speed_ladder_from_when_it_was_5_drives_keeps_its_percentage(db, api):

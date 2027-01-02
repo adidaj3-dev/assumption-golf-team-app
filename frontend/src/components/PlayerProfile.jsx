@@ -37,7 +37,7 @@ export default function PlayerProfile({ api, playerId, isCoach = false, onBack, 
   const tabs = [
     ['stats', 'Stats'],
     ['rounds', 'Rounds'],
-    ['combines', 'Combines'],
+    ['combines', 'Skills Tests'],
     ...(profile?.can_see_private ? [['notes', 'Notes'], ['videos', 'Videos']] : []),
   ]
   const details = profile && [profile.class_year, profile.height, profile.hometown, profile.high_school].filter(Boolean)
@@ -198,8 +198,8 @@ function CombinesTab({ api, playerId }) {
   const done = data.filter((c) => c.attempts_count > 0)
   return (
     <div style={ui.card}>
-      <h3 style={ui.h3}>Practice combines</h3>
-      {done.length === 0 && <p style={ui.muted}>No combines logged yet.</p>}
+      <h3 style={ui.h3}>Skills tests</h3>
+      {done.length === 0 && <p style={ui.muted}>No skills tests logged yet.</p>}
       {done.map((c) => (
         <div key={c.slug} style={ui.row}>
           <div>
@@ -207,7 +207,7 @@ function CombinesTab({ api, playerId }) {
             <div style={ui.rowSub}>
               {c.category} · {c.attempts_count} attempt{c.attempts_count === 1 ? '' : 's'} · best {c.best}
               <br />
-              {c.benchmarks.map((b) => `${b.level} ${b.range}`).join(' · ')}
+              {c.level_points != null && `${c.level_points} level points · ${c.level}`}
             </div>
           </div>
           <div style={ui.rowValue}>{c.average} / {c.max_points}</div>

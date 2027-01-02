@@ -89,7 +89,7 @@ export default function CoachDashboard({ onTeam }) {
   }
 
   async function deleteCombineSession(sessionId) {
-    if (!window.confirm('Delete this combine session permanently?')) return
+    if (!window.confirm('Delete this score permanently?')) return
     try {
       await authedFetch(`/combines/sessions/${sessionId}`, { method: 'DELETE' })
       setCombines((prev) => prev.filter((c) => c.id !== sessionId))
@@ -127,13 +127,13 @@ export default function CoachDashboard({ onTeam }) {
     return (
       <div style={styles.page}>
         <button style={styles.linkBtn} onClick={() => setView('players')}>← Back to team</button>
-        <h2>{selectedPlayer.full_name}'s Combine Sessions</h2>
+        <h2>{selectedPlayer.full_name}'s Skills Tests</h2>
         <p style={styles.subtitle}>Tap "Delete" to remove a bad, duplicate, or test entry.</p>
 
         {!combines ? (
           <p>Loading…</p>
         ) : combines.length === 0 ? (
-          <p>No combine sessions logged yet.</p>
+          <p>No skills tests logged yet.</p>
         ) : (
           combines.map((c) => (
             <div key={c.id} style={styles.roundRow}>
@@ -165,7 +165,7 @@ export default function CoachDashboard({ onTeam }) {
         <button style={styles.linkBtn} onClick={() => setView('players')}>← Back to team</button>
         <div style={styles.headerRow}>
           <h2 style={{ margin: 0 }}>{selectedPlayer.full_name}'s Rounds</h2>
-          <button style={styles.secondaryBtn} onClick={() => openCombines(selectedPlayer)}>View Combines</button>
+          <button style={styles.secondaryBtn} onClick={() => openCombines(selectedPlayer)}>View Skills Tests</button>
         </div>
 
         {!playerRounds ? (
