@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
 import Scorecard from './Scorecard.jsx'
 import TeamRoster from './TeamRoster.jsx'
-import CombinesDashboard from './CombinesDashboard.jsx'
+import SkillsTestStats from './SkillsTestStats.jsx'
 import { api } from '../api.js'
 import SeasonAverages from '../components/SeasonAverages.jsx'
 import { shared } from '../ui.js'
@@ -41,8 +41,8 @@ export default function Stats({ player }) {
   if (view === 'roster') {
     return <TeamRoster onBack={() => setView('home')} player={player} />
   }
-  if (view === 'combines') {
-    return <CombinesDashboard onBack={() => setView('home')} />
+  if (view === 'skillsTests') {
+    return <SkillsTestStats player={player} onBack={() => setView('home')} />
   }
 
   if (error) return <div style={styles.page}><p style={styles.error}>{error}</p></div>
@@ -169,8 +169,8 @@ export default function Stats({ player }) {
           <div style={styles.navBtnTitle}>Incomplete Individual Rounds</div>
           <div style={styles.navBtnSub}>{incompleteIndividualRounds.length}</div>
         </button>
-        <button style={styles.navBtn} onClick={() => setView('combines')}>
-          <div style={styles.navBtnTitle}>Combine Stats</div>
+        <button style={styles.navBtn} onClick={() => setView('skillsTests')}>
+          <div style={styles.navBtnTitle}>Skills Test Stats</div>
           <div style={styles.navBtnSub}>Every player next to D3, D2, D1 and Tour scores</div>
         </button>
         <button style={styles.navBtn} onClick={() => setView('roster')}>

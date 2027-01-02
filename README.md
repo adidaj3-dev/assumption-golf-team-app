@@ -1,7 +1,7 @@
 # Assumption Golf Team App
 
 A phone-first team platform for a college golf program: live hole-by-hole scoring,
-practice combines, qualifiers, lineups, team events, and a coach dashboard that sees
+skills tests, qualifiers, lineups, team events, and a coach dashboard that sees
 every round and practice session as it happens.
 
 Built by the head men's golf coach at Assumption University (NCAA Division II) for a
@@ -27,9 +27,10 @@ want to see where they stand. This app puts all of it in one place.
 | **Schedule** | One calendar for tournaments, team events, practices, weights, travel and off days |
 | **Tournament Results** | Every tournament of the year, with each player's scores filled in from the school's recap |
 | **Team events** | 13 formats with live leaderboards, and a link families can follow without a login |
-| **Standings** | Men's and women's boards for scoring, qualifying and combines |
-| **Combines & Drills** | 13 scored practice tests, and 74 drills with a video for each |
-| **Off Season Training** | Sim bay bookings, weekly tournaments, weekly combines, and a course finder |
+| **Standings** | Men's and women's boards for scoring, qualifying and skills tests |
+| **The Pre22ure Program** | 22 levels, four sets of tests, and leaderboards for men and women |
+| **Skills Tests & Drills** | 61 scored practice tests, and 74 drills with a video for each |
+| **Off Season Training** | Sim bay bookings, weekly tournaments, weekly skills tests, and a course finder |
 | **Player Profiles** | Photo, bio and stats, plus private notes and swing videos between a player and the coach |
 | **Athletic department link** | A no-login page to look at the team and book the sim bay |
 | **Fundraiser** | A public giving page, with the coach's private gift and pledge books behind it |
@@ -41,13 +42,13 @@ want to see where they stand. This app puts all of it in one place.
 **Everyone:** [Getting started](#getting-started) · [Finding your way around](#finding-your-way-around) ·
 [Practice rounds](#practice-rounds) · [Qualifiers](#qualifiers) · [Schedule](#schedule) ·
 [Tournament results](#tournament-results) · [Team events](#team-events) · [Standings](#standings) ·
-[Combines](#combines) · [The Pre22ure Program](#the-pre22ure-program) · [Drills](#drills) · [My Stats](#my-stats) ·
+[Skills tests](#skills-tests) · [The Pre22ure Program](#the-pre22ure-program) · [Drills](#drills) · [My Stats](#my-stats) ·
 [Profiles, notes and swing videos](#profiles-notes-and-swing-videos) · [Off Season Training](#off-season-training)
 
 **Coach:** [Seasons and calendar](#coach-seasons-and-calendar) · [Qualifier groups](#coach-qualifier-groups) ·
 [Lineups](#coach-lineups) · [Tournaments and results](#coach-tournaments-and-results) ·
 [Team events](#coach-team-events) · [Rounds and live scoring](#coach-rounds-and-live-scoring) ·
-[Drills](#coach-drills) · [Off season](#coach-off-season) · [Profiles](#coach-profiles) ·
+[Drills](#coach-drills) · [The Pre22ure Program](#coach-the-pre22ure-program) · [Off season](#coach-off-season) · [Profiles](#coach-profiles) ·
 [Links to share](#coach-links-to-share) · [Fundraiser](#coach-fundraiser) · [Recruiting](#coach-recruiting) ·
 [Assistant coach](#coach-assistant-coach)
 
@@ -81,7 +82,7 @@ New accounts are always player accounts. Captain and coach access is set up sepa
   On a computer the same list is down the side.
 - **The menu changes with the season.** Practice rounds, qualifiers, the schedule, results and standings
   are under Fall and Spring. The sim bay, weekly tournaments and course finder are under Off Season.
-  Combines, drills, stats and profiles are always there.
+  Skills tests, drills, stats and profiles are always there.
 
 ## Practice rounds
 
@@ -171,52 +172,50 @@ Open **Standings** and pick **Men** or **Women**.
 - **Lineup** is the newest lineup, with the cut line and the qualifier scores behind it.
 - **Individual Standings** ranks everyone by scoring average over every full round.
 - **Qualifier Leaderboard** uses qualifiers, tournament rounds, and any other round the coach counts.
-- **Combine Standings** ranks everyone's average combine result as a percentage of the most points possible.
+- **Skills Test Standings** ranks everyone's average on the 13 tests the team started with, as a percentage of the most
+  points possible.
 
-## Combines
+## Skills tests
 
-A combine is a scored practice test with college and tour numbers to compare against.
+A skills test is a scored practice test with college and tour numbers to compare against. There are 61.
 
-1. Open **Combines & Drills**. It starts on **Combines**.
-2. Pick who it is for. If you practice in pairs, one phone can log for both: pick your partner's name.
-3. Pick a combine and read the rules, then tap **Start Combine**.
-4. Tap the result of each shot. Your points add up at the top.
-5. When every shot has a result, tap **Complete Combine**. It isn't saved until you do.
+1. Open **Skills Tests & Drills**. It starts on **Skills Tests**.
+2. Pick who it is for. Tap the name and start typing to find someone. If you practice in pairs, one phone can score
+   for both: pick your partner.
+3. Pick a skill, then a test. Each one has the set up, the steps and how it is scored. Tap **Start this test**.
+4. Tap each result, or type your score, then tap **Save**. It isn't saved until you do.
 
-| Area | Combines |
-|---|---|
-| Driver | Tour-Level Driver Combine, Speed + Accuracy Ladder |
-| Putting | 3-6-9 Circle Drill, Lag Putting Combine, Pressure Ladder, Make-Percentage Test, Tournament Putting Challenge |
-| Short Game | Ladder Distance Control, Up-and-Down Gauntlet |
-| Wedges | Wedge Combine |
-| Mid Irons / Woods | College Combine (6-Iron & 4-Iron), Fairway Finder Challenge |
-| Any Club | Trajectory Triathlon Combine |
+**Custom Combine** runs several tests back to back. Tick the tests in the order you want them, tap **Start**, and each
+score saves as you go. You can skip a test or stop early. Your phone remembers your last list.
 
-Each combine shows the average score it takes to make a D3, D2 or D1 team, to make the lineup, and the Tour
-average, for men or women. Your score also becomes **level points** that mean the same on every combine: 40 makes a
-D3 team, 50 a D3 lineup, 60 and 70 are D2, 80 and 90 are D1, and 100 is the Tour average. Your level is the average
-of your last 5 tries (10 for Pressure Ladder and Trajectory Triathlon). The college scores are estimates worked out
-from Tour and handicap results.
+Each test shows the average score it takes to make a D3, D2 or D1 team, to make the lineup, and the Tour average, for
+men or women. Your score also becomes **level points** that mean the same on every test: 40 makes a D3 team, 50 a D3
+lineup, 60 and 70 are D2, 80 and 90 are D1, and 100 is the Tour average. Your level is the average of several tries,
+usually 5, and each test says how many. The college scores are estimates worked out from Tour and handicap results.
 
-To compare anyone on the team with those numbers, open **My Stats > Combine Stats**.
+To compare anyone on the team with those numbers, open **My Stats > Skills Test Stats**. Only the coach can delete a
+score.
 
 ## The Pre22ure Program
 
 22 levels from high school golf to the Tour. Open **The Pre22ure Program** in the menu.
 
+- **4 Sets** has four groups of tests that each cover the whole game. Take a test here when you want it to count.
+- **Practice** has every test from the four sets, one at a time, to get ready for the real one. It shows your score, but
+  nothing is saved and nothing counts.
 - **Levels** shows all 22 and the next one to work on. Levels 1 to 18 are six skills in each of three divisions: high
   school and D3, D2, D1. Each has two stamps, one for making the team and one for making the lineup. Each division also
   has a playing test. Levels 19 to 21 are Tour skills, and Level 22 is the Tour Playing Test. A stamp is kept once earned.
-- **Tests** has all 61 tests by skill, with instructions, the score each level needs and where the numbers come from.
-- **Best Sets** has four groups of tests that each cover the whole game.
-- **Team** ranks the men or the women by levels passed.
+- **Leaders** ranks the men or the women, by Pre22ure points or by levels.
 
-To log a score, open a test and tap **Log a score**. Pick a teammate at the top to log for them. The 13 tests that are
-also practice combines open on the combines page, and scores count in both places. Only the coach can delete a score.
+**Pre22ure points** are your level points on every test in the four sets, added up. Each test is the average of your
+latest tries, and tries you haven't done yet count as 0. So doing every test matters as much as doing one well.
+
+The same test taken under **Skills Tests** counts here too.
 
 ## Drills
 
-Open **Combines & Drills** and tap **Drills**. There are 74 in 10 groups: putting, short game, wedges, irons,
+Open **Skills Tests & Drills** and tap **Drills**. There are 74 in 10 groups: putting, short game, wedges, irons,
 driving, course management, mental game, fitness, simulator and scoring games.
 
 - **Search for your problem,** such as "hook" or "3-putt". You can also filter by group and level, or tick
@@ -235,7 +234,7 @@ scorecard. **Team Roster** does the same for a teammate's rounds.
 ## Profiles, notes and swing videos
 
 **Player Profiles** opens on your own page. Tap **← Team roster** to see teammates. Everyone can see
-**Stats**, **Rounds** and **Combines**. **Notes** and **Videos** are private to that player and the coach.
+**Stats**, **Rounds** and **Skills Tests**. **Notes** and **Videos** are private to that player and the coach.
 Teammates and captains can't open them, and they are never on a shared link.
 
 - **Send the coach a note:** open **Notes**, type it, and tap **Send**.
@@ -266,7 +265,7 @@ Switch to **Off Season** at the top.
 
 The app adds strokes to turn the sim score into an outdoor one, so don't add them yourself.
 
-**Do the weekly combines.** **Weekly Combines** shows what your team has this week and who has finished. Tap one
+**Do the weekly skills tests.** **Weekly Skills Tests** shows what your team has this week and who has finished. Tap one
 to start it. Anything you log from Monday to Sunday counts.
 
 **Find a course.** **Find a Course** shows the par, yards and handicap of every hole. Picking a tee on a new
@@ -346,8 +345,8 @@ leaderboard without a login. **Turn off link** stops it right away.
 
 - **Watch live:** **Team & Live Rounds > ● Live Rounds** shows everyone on the course and updates every
   10 seconds.
-- **Look anyone up:** on **Team & Live Rounds**, tap a player for every round, or **View Combines** for their
-  combines, where you can delete a bad entry.
+- **Look anyone up:** on **Team & Live Rounds**, tap a player for every round, or **View Skills Tests** for
+  their scores, where you can delete a bad entry.
 - **Fix or delete a round:** open it from there, then **Edit scores** or **Delete Round**. Deleting can't be
   undone. Scores from a tournament on the schedule are changed on that tournament's page instead.
 - **Enter a round for a player:** use **Enter a Round for a Player**. **Hole by Hole** is the full card.
@@ -365,6 +364,12 @@ leaderboard without a login. **Turn off link** stops it right away.
 - **Assign** gives a drill to the whole team, one team or one player, with a due date and note.
   **Assigned** lists them all.
 
+## Coach: The Pre22ure Program
+
+- **Swap the tests in a set:** on **4 Sets**, tap **Change tests**, tick the ones you want and save. **Use the original
+  tests** puts a set back. The Core Six can't be changed, because its tests decide the levels.
+- **Delete a score:** pick the player, open the test, and tap **Delete** beside the score.
+
 ## Coach: off season
 
 - **Bay schedule:** in **Bay Schedule**, book your own times first. You can book for a team, players or a named
@@ -373,7 +378,7 @@ leaderboard without a login. **Turn off link** stops it right away.
   book. **Close booking** stops it.
 - **Weekly tournament:** open **Weekly Tournament > Add a weekly tournament**. Picking a tee fills in that
   team's par and rating. You can enter or fix anyone's score, even after it ends.
-- **Weekly combines:** open **Weekly Combines > Set combines for this week** and tick the ones to do. A date at
+- **Weekly skills tests:** open **Weekly Skills Tests > Set skills tests for this week** and tick the ones to do. A date at
   the bottom uses the same list every week through then.
 - **Sim to outdoor scores:** in **Off Season Settings**, set the strokes added for the men and women.
   **Check against fall** suggests a number once there are enough scores. **Lock for the off season** stops
@@ -445,7 +450,7 @@ team would save in the year they arrive.
 
 | | Player | Captain | Coach |
 |---|:-:|:-:|:-:|
-| Play and score rounds, combines and drills | ✓ | ✓ | ✓ |
+| Play and score rounds, skills tests and drills | ✓ | ✓ | ✓ |
 | See the schedule, results, standings and teammates' stats | ✓ | ✓ | ✓ |
 | Keep and sign a qualifier card | ✓ | ✓ | |
 | Book the sim bay once it is open | ✓ | ✓ | Any time |

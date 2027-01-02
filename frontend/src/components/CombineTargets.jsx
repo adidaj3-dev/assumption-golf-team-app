@@ -1,17 +1,4 @@
-import { shared } from '../ui.js'
-
 const DIVISIONS = ['D3', 'D2', 'D1']
-
-// A level number, such as "74 level points · D2 lineup level". Nothing for someone not on a team.
-export function LevelLine({ result, children }) {
-  if (result.level_points == null) return null
-  return (
-    <div style={{ ...shared.rowTitle, marginTop: '0.6rem' }}>
-      {result.level_points} level points · {result.level}
-      {children && <div style={{ ...shared.rowSub, fontWeight: 400 }}>{children}</div>}
-    </div>
-  )
-}
 
 // The score each level needs. `standards` has one team's targets, or both.
 // `signed` is for scores against par or the course rating.

@@ -1184,6 +1184,14 @@ create table if not exists program_results (
 );
 create index if not exists program_results_player on program_results (player_id, test, completed_at);
 
+-- The coach's changes to the program's sets of tests. No row = the original set.
+create table if not exists program_sets (
+    key text primary key,               -- a set's key from backend/program_tests.json
+    tests jsonb not null,               -- test slugs, in order
+    updated_at timestamptz not null default now()
+);
+
 alter table program_results enable row level security;
-revoke all on program_results from anon, authenticated;
-grant all on program_results to service_role;
+alter table program_sets enable row level security;
+revoke all on program_results, program_sets from anon, authenticated;
+grant all on program_results, program_sets to service_role;

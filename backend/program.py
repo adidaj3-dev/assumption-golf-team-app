@@ -4,7 +4,12 @@ tests behind them (program_tests.json).
 Levels 1 to 18 are six skills in each of three divisions. Each has two stamps,
 "team" and "lineup". A division also has a playing test, which is not a level.
 Levels 19 to 21 are Tour skills, and Level 22 is the Tour Playing Test.
-A stamp is kept once it is earned."""
+A stamp is kept once it is earned.
+
+The program itself uses four sets of tests, which the coach can change. Pre22ure
+points add up a player's level points on every test in them. Practice tries are
+scored but never saved."""
+from datetime import datetime, timezone
 from typing import Annotated, Literal, Optional
 from uuid import UUID
 
@@ -27,6 +32,11 @@ PLAYING_TEST, TOUR_PLAYING_TEST = (t["slug"] for t in TESTS.values() if t["entry
 
 DRIVE_POINTS = {"fairway_long2": 4, "fairway_long1": 3, "fairway": 2, "near_long2": 3, "near_long1": 2, "near": 1, "miss": 0}
 STROKE_SPOTS = {"par_36": 18, "par_18": 9}
+SETS = {
+    s["key"]: [next(t["slug"] for t in TESTS.values() if t["name"] == name) for name in s["tests"]]
+    for s in combine_levels.CATALOG["sets"]
+}
+LEVEL_SET = "core"  # its tests decide the levels, so it can't be changed
 NOT_READY = "Saving isn't turned on yet. Your coach has one database step to run first."
 
 
@@ -67,6 +77,18 @@ def _results(player_ids: list) -> dict:
         for rows in tests.values():
             rows.sort(key=lambda r: r["at"])
     return found
+
+
+def _sets() -> dict:
+    """{set: its tests}, with the coach's changes."""
+    try:
+        rows = main.supabase.table("program_sets").select("key, tests").execute().data
+    except APIError as err:
+        if not _missing_table(err):
+            raise
+        rows = []
+    changed = {r["key"]: [s for s in r["tests"] if s in TESTS] for r in rows}
+    return {key: changed.get(key) or tests if key != LEVEL_SET else tests for key, tests in SETS.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +143,18 @@ def _levels(tests: dict, team: Optional[str]) -> dict:
     return {"divisions": divisions, "tour": tour, "now": now, "passed": passed}
 
 
+def _pre22ure_points(tests: dict, team: Optional[str], sets: dict) -> int:
+    """Level points on every test in the sets, added up. Each test is the average
+    of its latest tries, and a try not done yet counts as 0, so neither one lucky
+    day nor one good test is worth much."""
+    total = 0
+    for slug in {s for slugs in sets.values() for s in slugs}:
+        needed = TESTS[slug]["tries"]
+        recent = [combine_levels.level_points(slug, team, r["score"]) or 0 for r in tests.get(slug, [])[-needed:]]
+        total += sum(recent) / needed
+    return int(total + 1e-6)
+
+
 def _test_summary(slug: str, team: Optional[str], rows: list) -> dict:
     test = TESTS[slug]
     recent = [r["score"] for r in rows[-test["tries"]:]]
@@ -140,10 +174,38 @@ def _test_summary(slug: str, team: Optional[str], rows: list) -> dict:
 
 @router.get("")
 def get_program(player=Depends(main.get_current_player)):
+    sets = _sets()
     return {
         **combine_levels.CATALOG,
+        "sets": [
+            {**s, "tests": sets[s["key"]], "original": SETS[s["key"]], "can_change": s["key"] != LEVEL_SET}
+            for s in combine_levels.CATALOG["sets"]
+        ],
         "tests": [{**t, "standards": combine_levels.standards(slug)} for slug, t in TESTS.items()],
     }
+
+
+class SetIn(BaseModel):
+    tests: list[str] = Field(min_length=1, max_length=12)
+
+
+@router.put("/sets/{key}")
+def change_set(key: str, body: SetIn, player=Depends(main.get_current_player)):
+    """The coach swaps the tests in a set. Scores already saved are untouched."""
+    main._require_coach(player)
+    if key not in SETS or key == LEVEL_SET:
+        raise HTTPException(400, "That set can't be changed")
+    tests = list(dict.fromkeys(body.tests))
+    if any(t not in TESTS for t in tests):
+        raise HTTPException(400, "One of those tests doesn't exist")
+    try:
+        main.supabase.table("program_sets").upsert(
+            {"key": key, "tests": tests, "updated_at": datetime.now(timezone.utc).isoformat()}, on_conflict="key").execute()
+    except APIError as err:
+        if _missing_table(err):
+            raise HTTPException(503, NOT_READY)
+        raise
+    return get_program(player)
 
 
 def _player(player_id) -> dict:
@@ -158,15 +220,16 @@ def get_progress(player_id: UUID, player=Depends(main.get_current_player)):
     # Any signed-in teammate can look, like every other result in the app.
     who = _player(player_id)
     tests = _results([who["id"]])[who["id"]]
-    return {**who, **_levels(tests, who["team"]), "tests": {s: _test_summary(s, who["team"], rows) for s, rows in tests.items()}}
+    return {**who, **_levels(tests, who["team"]), "points": _pre22ure_points(tests, who["team"], _sets()), "tests": {s: _test_summary(s, who["team"], rows) for s, rows in tests.items()}}
 
 
 @router.get("/team")
 def get_team(team: Literal["men", "women"], player=Depends(main.get_current_player)):
     roster = main.supabase.table("players").select("id, full_name").eq("team", team).neq("role", "coach").execute().data
-    results = _results([p["id"] for p in roster])
-    board = [{**p, **{k: v for k, v in _levels(results[p["id"]], team).items() if k in ("now", "passed")}} for p in roster]
-    return sorted(board, key=lambda p: (-p["passed"], p["full_name"]))
+    results, sets = _results([p["id"] for p in roster]), _sets()
+    board = [{**p, **{k: v for k, v in _levels(results[p["id"]], team).items() if k in ("now", "passed")},
+              "points": _pre22ure_points(results[p["id"]], team, sets)} for p in roster]
+    return sorted(board, key=lambda p: (-p["points"], -p["passed"], p["full_name"]))
 
 
 class Shot(BaseModel):
@@ -188,14 +251,17 @@ class ResultIn(BaseModel):
     drives: Optional[list[str]] = None
     misses: Optional[list[Shot]] = None
     round: Optional[Round] = None
+    attempts: Optional[list[str]] = None  # practice only: real ones go to the combines endpoint
 
 
 def _score(test: dict, body: ResultIn) -> tuple:
     """The test's score, and what it was worked out from."""
-    kind = test["entry"]
+    kind = "attempts" if test["entry"] == "combine" else test["entry"]
     given = getattr(body, kind, None)
     if given is None:
         raise HTTPException(400, "That isn't how this test is scored")
+    if kind == "attempts":
+        return main._score_combine_attempts(test["slug"], given), given
     if kind == "strokes":
         if len(given) != STROKE_SPOTS[test["slug"]]:
             raise HTTPException(400, "Every spot needs a score")
@@ -231,6 +297,17 @@ def log_result(slug: str, body: ResultIn, player=Depends(main.get_current_player
             raise HTTPException(503, NOT_READY)
         raise
     return {"id": row["id"], "score": score, **combine_levels.rating(slug, who["team"], score)}
+
+
+@router.post("/tests/{slug}/practice")
+def practice(slug: str, body: ResultIn, player=Depends(main.get_current_player)):
+    """Scores a practice try and forgets it."""
+    test = TESTS.get(slug)
+    if not test:
+        raise HTTPException(404, "Test not found")
+    score, _ = _score(test, body)
+    who = _player(body.player_id or player["id"])
+    return {"score": score, **combine_levels.rating(slug, who["team"], score)}
 
 
 @router.delete("/results/{result_id}")

@@ -1,46 +1,31 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import CombineTargets from '../components/CombineTargets.jsx'
-import ProgramScore from '../components/ProgramScore.jsx'
+import PlayerPicker from '../components/PlayerPicker.jsx'
+import TestPage, { TestRow } from '../components/TestPage.jsx'
+import TestRun from '../components/TestRun.jsx'
+import { useTests } from '../components/useTests.js'
 import { PROGRAM_LOGOS } from '../theme.js'
-import './program.css'
+import '../program.css'
 
-const TABS = [['levels', 'Levels'], ['tests', 'Tests'], ['sets', 'Best Sets'], ['team', 'Team']]
-const BASIS = {
-  tour: 'The Tour score is published. The college scores are worked out from it.',
-  calc: 'These are worked out from real Tour, scratch and 5-handicap results.',
-  est: 'These are starting estimates, to adjust once the team has scores.',
-  round: 'These come from real college team averages. The Tour and D3 scores are estimates.',
-}
+const TABS = [['sets', '4 Sets'], ['practice', 'Practice'], ['levels', 'Levels'], ['leaders', 'Leaders']]
 const stampName = (stamp) => (stamp === 'team' ? 'Make the team' : 'Make the lineup')
 
-// The Pre22ure Program: 22 levels, the 61 tests behind them, and where each player stands.
-export default function Program({ player, go, onTeam }) {
-  const [program, setProgram] = useState(null)
-  const [players, setPlayers] = useState([])
-  const [who, setWho] = useState(player.id)
-  const [progress, setProgress] = useState(null)
-  const [tab, setTab] = useState('levels')
-  const [skill, setSkill] = useState('Short putting')
+// The Pre22ure Program: four sets of tests, the 22 levels, and where everyone stands.
+export default function Program({ player, onTeam }) {
+  const tests = useTests(player, onTeam)
+  const { program, setProgram, players, who, pick, progress, error, reload, retry } = tests
+  const [tab, setTab] = useState('sets')
   const [open, setOpen] = useState(null) // a test's slug
-  const [scoring, setScoring] = useState(false)
-  const [error, setError] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [changing, setChanging] = useState(null) // a set's key
 
-  useEffect(() => {
-    api('/program').then(setProgram).catch((err) => setError(err.message))
-    api('/team/players').then(setPlayers).catch(() => {}) // without it, only your own levels
-  }, [])
-
-  const loadProgress = () => api(`/program/players/${who}`).then(setProgress).catch((err) => setError(err.message))
-  useEffect(() => { setProgress(null); loadProgress() }, [who])
-  useEffect(() => { if (progress?.team) onTeam?.(progress.team) }, [progress?.team, onTeam])
-  useEffect(() => { window.scrollTo(0, 0) }, [open, scoring])
+  useEffect(() => { window.scrollTo(0, 0) }, [open, running, changing])
 
   if (error) {
     return (
       <div className="program"><div className="card">
         <p className="error" role="alert">{error}</p>
-        <button className="plain" onClick={() => { setError(null); loadProgress() }}>Try again</button>
+        <button className="plain" onClick={retry}>Try again</button>
       </div></div>
     )
   }
@@ -48,15 +33,14 @@ export default function Program({ player, go, onTeam }) {
 
   const bySlug = Object.fromEntries(program.tests.map((t) => [t.slug, t]))
   const test = bySlug[open]
-  const openTest = (slug) => { setOpen(slug); setScoring(false) }
-  const row = (t) => <TestRow key={t.slug} test={t} mine={progress?.tests[t.slug]} onOpen={() => openTest(t.slug)} />
+  const practice = tab === 'practice'
 
-  if (test && scoring) {
+  if (test && running) {
     return (
       <div className="program">
-        <ProgramScore
-          test={test} who={progress} onBack={() => setScoring(false)}
-          onSaved={loadProgress} onDone={() => setScoring(false)}
+        <TestRun
+          branded test={test} who={progress} practice={practice} onBack={() => setRunning(false)}
+          onSaved={reload} onDone={() => setRunning(false)}
         />
       </div>
     )
@@ -64,25 +48,32 @@ export default function Program({ player, go, onTeam }) {
   if (test) {
     return (
       <div className="program">
-        <Test
-          test={test} progress={progress} isCoach={player.role === 'coach'} onBack={() => setOpen(null)} onChanged={loadProgress}
-          onScore={() => (test.entry === 'combine' ? go('training', who === player.id ? { combine: test.slug } : {}) : setScoring(true))}
+        <TestPage
+          branded test={test} tests={tests} player={player} practice={practice}
+          onBack={() => setOpen(null)} onStart={() => setRunning(true)}
+        />
+      </div>
+    )
+  }
+  if (changing) {
+    return (
+      <div className="program">
+        <ChangeSet
+          set={program.sets.find((s) => s.key === changing)} program={program}
+          onSaved={(d) => { setProgram(d); setChanging(null); reload() }} onCancel={() => setChanging(null)}
         />
       </div>
     )
   }
 
+  const inSets = new Set(program.sets.flatMap((s) => s.tests))
   return (
     <div className="program">
       <header className="program-hero">
-        <img src={PROGRAM_LOGOS.ballOnNavy} alt="Assumption University Golf, Pre22ure: 22 roads to the top" width="800" height="863" />
+        <img src={PROGRAM_LOGOS.ball} alt="Assumption University Golf, Pre22ure: 22 roads to the top" width="900" height="997" />
         <div>
-          {players.length > 1 && (
-            <select className="who" aria-label="Player" value={who} onChange={(e) => setWho(e.target.value)}>
-              {players.map((p) => <option key={p.id} value={p.id}>{p.full_name}{p.id === player.id ? ' (me)' : ''}</option>)}
-            </select>
-          )}
-          <Now progress={progress} bySlug={bySlug} onOpen={openTest} />
+          <PlayerPicker players={players} value={who} onChange={pick} me={player.id} />
+          <Now who={who} progress={progress} bySlug={bySlug} onOpen={(slug) => { setTab('levels'); setOpen(slug) }} />
         </div>
       </header>
 
@@ -90,35 +81,108 @@ export default function Program({ player, go, onTeam }) {
         {TABS.map(([key, label]) => <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
       </div>
 
-      {tab === 'levels' && progress && <Levels progress={progress} bySlug={bySlug} onOpen={openTest} />}
-      {tab === 'tests' && (
-        <section className="card">
-          <h2>All {program.tests.length} tests</h2>
-          <div className="skills">
-            {program.skills.map((s) => <button key={s} aria-pressed={skill === s} onClick={() => setSkill(s)}>{s}</button>)}
-          </div>
-          <ul className="rows">
-            {program.tests.filter((t) => t.skill === skill).sort((a, b) => b.core - a.core || a.practice - b.practice).map(row)}
-          </ul>
-        </section>
-      )}
       {tab === 'sets' && program.sets.map((s) => (
         <section className="card" key={s.key}>
-          <h2>{s.name}</h2>
+          <div className="head">
+            <h2>{s.name}</h2>
+            {player.role === 'coach' && s.can_change && <button className="plain" onClick={() => setChanging(s.key)}>Change tests</button>}
+          </div>
           <p><strong>{s.tag}</strong></p>
-          <p className="soft">{s.why}</p>
-          <p className="soft">{s.time}. You need: {s.needs.charAt(0).toLowerCase() + s.needs.slice(1)}.</p>
-          <ul className="rows">{s.tests.map((name) => row(program.tests.find((t) => t.name === name)))}</ul>
+          {/* These describe the original tests, so they go once the coach swaps some. */}
+          {String(s.tests) === String(s.original) && (
+            <>
+              <p className="soft">{s.why}</p>
+              <p className="soft">{s.time}. You need: {s.needs.charAt(0).toLowerCase() + s.needs.slice(1)}.</p>
+            </>
+          )}
+          <ul className="rows">
+            {s.tests.map((slug) => <TestRow key={slug} test={bySlug[slug]} mine={progress?.tests[slug]} onOpen={() => setOpen(slug)} />)}
+          </ul>
         </section>
       ))}
-      {tab === 'team' && <TeamBoard start={progress?.team || 'men'} onPick={(id) => { setWho(id); setTab('levels') }} />}
+
+      {practice && (
+        <>
+          <p className="card note">Get ready for the real test here. Nothing is saved and nothing counts.</p>
+          {program.skills.map((skill) => {
+            const list = program.tests.filter((t) => t.skill === skill && inSets.has(t.slug))
+            return list.length > 0 && (
+              <section className="card" key={skill}>
+                <h2>{skill}</h2>
+                <ul className="rows">{list.map((t) => <TestRow key={t.slug} test={t} onOpen={() => setOpen(t.slug)} />)}</ul>
+              </section>
+            )
+          })}
+        </>
+      )}
+
+      {tab === 'levels' && (progress
+        ? <Levels progress={progress} bySlug={bySlug} onOpen={setOpen} />
+        : <p className="card">{who ? 'Loading…' : 'Choose a player above to see their levels.'}</p>)}
+      {tab === 'leaders' && <Leaders start={progress?.team || 'men'} onPick={(id) => { pick(id); setTab('levels') }} />}
     </div>
   )
 }
 
-function Now({ progress, bySlug, onOpen }) {
-  if (!progress) return <p>Loading…</p>
-  if (!progress.team) return <p>Pick a player to see their levels.</p>
+// The coach swaps the tests in a set.
+function ChangeSet({ set, program, onSaved, onCancel }) {
+  const [picked, setPicked] = useState(set.tests)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  const toggle = (slug) => setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]))
+
+  async function save(e) {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    // Kept in the order of the skills, like the original.
+    const tests = program.tests.map((t) => t.slug).filter((slug) => picked.includes(slug))
+    try {
+      onSaved(await api(`/program/sets/${set.key}`, { method: 'PUT', body: { tests: String(tests) === String(set.original) ? set.original : tests } }))
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save}>
+      <div className="card">
+        <button type="button" className="plain" onClick={onCancel}>← Back</button>
+        <h2 className="after-back">{set.name}</h2>
+        <p>Tick the tests you want in this set, up to 12. Scores already saved stay saved.</p>
+        <button type="button" className="plain" onClick={() => setPicked(set.original)}>Use the original tests</button>
+      </div>
+      <TestChecks program={program} picked={picked} onToggle={toggle} />
+      <div className="card actions">
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="go wide" disabled={saving || !picked.length || picked.length > 12}>
+          {saving ? 'Saving…' : `Save ${picked.length} ${picked.length === 1 ? 'test' : 'tests'}`}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// Every test with a tick box, by skill. `numbered` shows the order they were picked in.
+export function TestChecks({ program, picked, onToggle, numbered }) {
+  return program.skills.map((skill) => (
+    <fieldset className="card" key={skill}>
+      <legend><h2>{skill}</h2></legend>
+      {program.tests.filter((t) => t.skill === skill).map((t) => (
+        <label className="check" key={t.slug}>
+          <input type="checkbox" checked={picked.includes(t.slug)} onChange={() => onToggle(t.slug)} />
+          {t.name}
+          {numbered && picked.includes(t.slug) && <span className="num done">{picked.indexOf(t.slug) + 1}</span>}
+        </label>
+      ))}
+    </fieldset>
+  ))
+}
+
+function Now({ who, progress, bySlug, onOpen }) {
+  if (!progress) return <p>{who ? 'Loading…' : 'See their points and levels, or score a test for them.'}</p>
+  if (!progress.team) return <p>Levels are for players on the men's or women's team.</p>
   const { now } = progress
   if (!now) return <div className="now">All 22 levels done</div>
   const goal = now.stamp ? `${now.division}: ${stampName(now.stamp).toLowerCase()}` : 'Tour average'
@@ -126,6 +190,7 @@ function Now({ progress, bySlug, onOpen }) {
     <>
       <div className="now">{now.number ? `Level ${now.number}: ${now.skill}` : `${now.division} playing test`}</div>
       <p>{goal}</p>
+      <p>{progress.points.toLocaleString()} Pre22ure points, {progress.passed} of 22 levels</p>
       <button className="go" onClick={() => onOpen(now.test)}>Open {bySlug[now.test].name}</button>
     </>
   )
@@ -188,103 +253,9 @@ function Levels({ progress, bySlug, onOpen }) {
   )
 }
 
-function TestRow({ test, mine, onOpen }) {
-  const kind = test.core ? 'Decides the level' : test.practice ? 'Practice game' : test.setup
-  return (
-    <li>
-      <button className="line" onClick={onOpen}>
-        <span className="main"><strong>{test.name}</strong><span className="soft">{kind}</span></span>
-        {mine?.level_points != null && <span className="pts">{mine.level_points}<small>points</small></span>}
-      </button>
-    </li>
-  )
-}
-
-export function formatScore(test, value) {
-  return `${test.signed && value > 0 ? '+' : ''}${value}`
-}
-
-function Test({ test, progress, isCoach, onBack, onScore, onChanged }) {
-  const [error, setError] = useState(null)
-  const mine = progress?.tests[test.slug]
-  const tries = test.skill === 'Playing tests' ? 'rounds' : 'tries'
-
-  async function remove(result) {
-    if (!window.confirm('Delete this score?')) return
-    try {
-      await api(result.combine ? `/combines/sessions/${result.id}` : `/program/results/${result.id}`, { method: 'DELETE' })
-      onChanged()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  return (
-    <>
-      <div className="card">
-        <button className="plain" onClick={onBack}>← Back</button>
-        <img className="strip" src={PROGRAM_LOGOS.word} alt="" width="900" height="389" />
-        <h2>{test.name}</h2>
-        <p className="soft">{test.skill}{test.core ? '. Decides the level.' : test.practice ? '. Practice game.' : ''}</p>
-        <h3>Set up</h3>
-        <p>{test.setup}</p>
-        <h3>How to do it</h3>
-        <ol>{test.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-        <h3>Score</h3>
-        <p>{test.scoring}</p>
-        <button className="go wide" onClick={onScore} disabled={!progress}>
-          {test.entry === 'combine' ? 'Start this test' : `Log a score${progress ? ` for ${progress.full_name}` : ''}`}
-        </button>
-      </div>
-
-      <div className="card">
-        <h3>Average score for each level</h3>
-        <CombineTargets combine={test} team={progress?.team} signed={test.signed} />
-        <p className="soft">
-          {test.lower_is_better && 'Lower is better. '}{test.tries > 1 && `A level is the average of ${test.tries} ${tries}. `}{BASIS[test.basis]}
-        </p>
-      </div>
-
-      {mine && (
-        <div className="card">
-          <h3>{progress.full_name}</h3>
-          <p>
-            <strong>{mine.level_points != null && `${mine.level_points} level points · ${mine.level}`}</strong><br />
-            <span className="soft">
-              Average {formatScore(test, mine.average)} {test.unit}, best {formatScore(test, mine.best)}.
-              {mine.recent_count < mine.tries_for_a_level && ` ${mine.recent_count} of the ${mine.tries_for_a_level} ${tries} a level needs.`}
-            </span>
-          </p>
-          <ul className="rows">
-            {mine.results.map((r) => (
-              <li key={r.id} className="line">
-                <span className="main">
-                  <strong>{formatScore(test, r.score)}</strong>
-                  <span className="soft">{new Date(r.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                </span>
-                {r.level_points != null && <span className="pts">{r.level_points}<small>points</small></span>}
-                {isCoach && <button className="plain" onClick={() => remove(r)}>Delete</button>}
-              </li>
-            ))}
-          </ul>
-          {error && <p className="error" role="alert">{error}</p>}
-        </div>
-      )}
-
-      <div className="card">
-        <h3>Why use it</h3>
-        <p>{test.note}</p>
-        {test.published && <p className="soft">Published: {test.published}</p>}
-        {test.sources.length > 0 && (
-          <p className="soft">Source: {test.sources.map(([name, url], i) => <span key={url}>{i > 0 && ', '}<a href={url} target="_blank" rel="noreferrer">{name}</a></span>)}</p>
-        )}
-      </div>
-    </>
-  )
-}
-
-function TeamBoard({ start, onPick }) {
+function Leaders({ start, onPick }) {
   const [team, setTeam] = useState(start)
+  const [by, setBy] = useState('points')
   const [board, setBoard] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => {
@@ -294,28 +265,38 @@ function TeamBoard({ start, onPick }) {
     api(`/program/team?team=${team}`).then((d) => active && setBoard(d)).catch((err) => active && setError(err.message))
     return () => { active = false }
   }, [team])
+  const other = by === 'points' ? 'passed' : 'points'
+  const rows = board && [...board].sort((a, b) => b[by] - a[by] || b[other] - a[other])
+  const place = (p) => rows.findIndex((r) => r[by] === p[by]) + 1 // ties share a place
+  const level = (p) => (p.now ? (p.now.number ? `Working on Level ${p.now.number}` : `Working on the ${p.now.division} playing test`) : 'All 22 levels done')
+  const pressed = (key, label, now, set) => <button key={key} aria-pressed={now === key} onClick={() => set(key)}>{label}</button>
   return (
     <section className="card">
-      <h2>Team levels</h2>
-      <div className="skills">
-        {[['men', 'Men'], ['women', 'Women']].map(([key, label]) => <button key={key} aria-pressed={team === key} onClick={() => setTeam(key)}>{label}</button>)}
-      </div>
+      <h2>{team === 'men' ? "Men's" : "Women's"} leaderboard</h2>
+      <div className="skills">{pressed('men', 'Men', team, setTeam)}{pressed('women', 'Women', team, setTeam)}</div>
+      <div className="skills">{pressed('points', 'Pre22ure points', by, setBy)}{pressed('passed', 'Levels', by, setBy)}</div>
+      <p className="soft">
+        {by === 'points'
+          ? 'Your level points on every test in the four sets, added up. Each test is your average, and tries you have not done yet count as 0.'
+          : 'How many of the 22 levels each player has passed.'}
+      </p>
       {error && <p className="error" role="alert">{error}</p>}
       {!board && !error && <p>Loading…</p>}
-      {board?.length === 0 && <p>No players on this team yet.</p>}
-      <ul className="rows">
-        {board?.map((p) => (
+      {rows?.length === 0 && <p>No players on this team yet.</p>}
+      <ol className="rows">
+        {rows?.map((p) => (
           <li key={p.id}>
             <button className="line" onClick={() => onPick(p.id)}>
+              <span className="place">{place(p)}</span>
               <span className="main">
                 <strong>{p.full_name}</strong>
-                <span className="soft">{p.now ? `Working on ${p.now.number ? `Level ${p.now.number}, ${p.now.skill.toLowerCase()}` : `the ${p.now.division} playing test`}` : 'All done'}</span>
+                <span className="soft">{by === 'points' ? `${p.passed} of 22 levels` : level(p)}</span>
               </span>
-              <span className="pts">{p.passed}<small>of 22</small></span>
+              <span className="pts">{p[by].toLocaleString()}<small>{by === 'points' ? 'points' : 'of 22'}</small></span>
             </button>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   )
 }

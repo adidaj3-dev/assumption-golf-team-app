@@ -143,7 +143,45 @@ def test_all_22_levels(db, api):
     assert (p["passed"], p["now"]) == (22, None)
 
 
-def test_team_board_ranks_by_levels_passed(db, api):
+def test_the_coach_can_change_a_set(db, api):
+    sets = lambda: {s["key"]: s["tests"] for s in api.get("/program").json()["sets"]}
+    original = sets()
+    swapped = ["par_18", *original["winter"][1:]]
+    assert api.put("/program/sets/winter", json={"tests": swapped}).status_code == 200
+    assert sets() == {**original, "winter": swapped}
+    for key, tests in (("core", swapped), ("nope", swapped), ("winter", ["nope"])):
+        assert api.put(f"/program/sets/{key}", json={"tests": tests}).status_code == 400
+    assert api.put("/program/sets/winter", json={"tests": []}).status_code == 422
+    main.app.dependency_overrides[main.get_current_player] = lambda: {"id": PLAYER, "role": "player", "team": "men"}
+    assert api.put("/program/sets/winter", json={"tests": swapped}).status_code == 403
+
+
+def test_pre22ure_points(db, api):
+    add_player(db)
+    assert progress(api)["points"] == 0
+    needed = TESTS["par_36"]["standards"]["men"]
+    log(db, "par_36", needed[6], needed[6])  # 2 of 5 tries at 100 points
+    assert progress(api)["points"] == 40
+    log(db, "q_school_test", TESTS["q_school_test"]["standards"]["men"][2])  # one try is a full set
+    assert progress(api)["points"] == 100
+    log(db, "36_putt_skill_test", TESTS["36_putt_skill_test"]["standards"]["men"][6])  # not in a set
+    assert progress(api)["points"] == 100
+    api.put("/program/sets/winter", json={"tests": ["36_putt_skill_test"]})
+    assert progress(api)["points"] == 120
+
+
+def test_practice_is_scored_but_never_saved(db, api):
+    add_player(db)
+    for slug, body, score in (("q_school_test", {"total": -7}, -7), ("make_percentage_test", {"attempts": ["make"] * 30 + ["miss"] * 10}, 30)):
+        done = api.post(f"/program/tests/{slug}/practice", json={**body, "player_id": PLAYER})
+        assert done.status_code == 200, done.text
+        assert done.json() == {"score": score, **combine_levels.rating(slug, "men", score)}
+    assert api.post("/program/tests/make_percentage_test/practice", json={"attempts": ["make"]}).status_code == 400
+    assert not db.tables.get("program_results") and not db.tables.get("combine_sessions")
+    assert progress(api)["points"] == 0
+
+
+def test_team_board_ranks_by_points(db, api):
     add_player(db, name="Ahead")
     add_player(db, player_id=str(UUID(int=2)), name="A Beginner")
     log(db, "par_36", *[42] * 5)
@@ -167,7 +205,7 @@ def test_it_opens_before_the_database_file_is_run(db, api, monkeypatch):
     handle = db.handle
 
     def no_table(request):
-        if request.url.path.endswith("/program_results"):
+        if request.url.path.endswith(("/program_results", "/program_sets")):
             return httpx.Response(404, json={"message": "no table", "code": "PGRST205", "hint": None, "details": None})
         return handle(request)
     monkeypatch.setattr(db, "handle", no_table)
@@ -176,3 +214,4 @@ def test_it_opens_before_the_database_file_is_run(db, api, monkeypatch):
     assert progress(api)["passed"] == 0
     failed = api.post("/program/tests/q_school_test/results", json={"total": 3, "player_id": PLAYER})
     assert (failed.status_code, failed.json()["detail"]) == (503, program.NOT_READY)
+    assert api.put("/program/sets/winter", json={"tests": ["par_18"]}).status_code == 503

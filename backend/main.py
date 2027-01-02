@@ -1995,7 +1995,7 @@ OLD_BENCHMARKS = []
 
 COMBINE_DEFINITIONS = {
     "tour_level_driver": {
-        "name": "Tour-Level Driver Combine",
+        "name": "Tour-Level Driver Test",
         "category": "Driver",
         "objective": "Improve driver accuracy and distance.",
         "instructions": "Hit 10 drives at a fairway 30 yards wide. Long is 270 yards or more for men, 230 for women. Near is within 10 yards of the edge.",
@@ -2043,7 +2043,7 @@ COMBINE_DEFINITIONS = {
         "max_points": 30,
     },
     "lag_putting": {
-        "name": "Lag Putting Combine",
+        "name": "Lag Putting Test",
         "category": "Putting",
         "objective": "Improve distance control on long putts.",
         "instructions": "Putt 10 balls each from 20, 40, and 60 feet (30 total). Move to a new spot or a new hole after every putt. Score each putt by how close it finishes.",
@@ -2143,7 +2143,7 @@ COMBINE_DEFINITIONS = {
         "max_points": 9,
     },
     "wedge_combine": {
-        "name": "Wedge Combine",
+        "name": "50-75-100 Wedge Test",
         "category": "Wedges",
         "objective": "Improve wedge distance control from key scoring distances.",
         "instructions": "Hit 10 shots each from 50, 75, and 100 yards (30 total). Change the target after every shot.",
@@ -2159,7 +2159,7 @@ COMBINE_DEFINITIONS = {
         "max_points": 90,
     },
     "trajectory_triathlon": {
-        "name": "Trajectory Triathlon Combine",
+        "name": "Trajectory Triathlon",
         "category": "Any Club",
         "objective": "Master trajectory control.",
         "instructions": "Hit 5 shots each with low, medium, and high trajectories at a target 150 yards away (15 total). A hit finishes inside 30 feet. A near miss finishes inside 45 feet.",
@@ -2174,7 +2174,7 @@ COMBINE_DEFINITIONS = {
         "max_points": 30,
     },
     "mid_iron_college_combine": {
-        "name": "College Combine (6-Iron & 4-Iron)",
+        "name": "College Iron Test (6-Iron & 4-Iron)",
         "category": "Mid Irons / Woods",
         "objective": "Improve mid-iron accuracy.",
         "instructions": "Hit 10 shots to each of two targets (20 total). Men: 185 and 210 yards. Women: 155 and 180 yards. A 6-iron and a 4-iron are the Tour clubs for these, but use whatever club gets there.",

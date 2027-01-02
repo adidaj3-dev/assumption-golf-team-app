@@ -607,7 +607,7 @@
   },
   {
    "slug": "lag_putting",
-   "name": "Lag Putting Combine",
+   "name": "Lag Putting Test",
    "skill": "Lag putting",
    "core": true,
    "practice": false,
@@ -664,7 +664,7 @@
    ],
    "scoring": "1 point for each putt that stops inside 3 ft. Max 40.",
    "published": null,
-   "note": "Simple to run without measuring. A bit less precise than the Lag Putting Combine.",
+   "note": "Simple to run without measuring. A bit less precise than the Lag Putting Test.",
    "sources": [
     [
      "Foy Golf Academy, skills tests",
@@ -1702,7 +1702,7 @@
   },
   {
    "slug": "wedge_combine",
-   "name": "Wedge Combine",
+   "name": "50-75-100 Wedge Test",
    "skill": "Wedges",
    "core": false,
    "practice": false,
@@ -2177,7 +2177,7 @@
   },
   {
    "slug": "mid_iron_college_combine",
-   "name": "College Combine (6-iron and 4-iron)",
+   "name": "College Iron Test (6-iron and 4-iron)",
    "skill": "Approach irons",
    "core": false,
    "practice": false,
@@ -2395,8 +2395,8 @@
    ]
   },
   {
-   "slug": "full_swing_combine",
-   "name": "Full Swing Combine",
+   "slug": "full_swing_test",
+   "name": "Full Swing Test",
    "skill": "Approach irons",
    "core": false,
    "practice": false,
@@ -2588,7 +2588,7 @@
   },
   {
    "slug": "tour_level_driver",
-   "name": "Tour-Level Driver Combine",
+   "name": "Tour-Level Driver Test",
    "skill": "Driver",
    "core": false,
    "practice": false,
@@ -3129,7 +3129,7 @@
    "watch": "It takes the most time, and Par 36 has to wait for grass.",
    "tests": [
     "Make-Percentage Test",
-    "Lag Putting Combine",
+    "Lag Putting Test",
     "Par 36",
     "Wedge Points Test",
     "Approach Points Test",
@@ -3169,7 +3169,7 @@
     "18-Putt Test",
     "Inside-Three Test",
     "Par 18",
-    "Wedge Combine",
+    "50-75-100 Wedge Test",
     "150-Yard Spread Test",
     "Go-To Club Test",
     "Worst Ball"
